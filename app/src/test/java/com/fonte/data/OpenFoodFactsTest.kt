@@ -10,7 +10,8 @@ class OpenFoodFactsTest {
 
     private val skyr = """
         {"code":"3033490004750","product_name":"Skyr nature","product_name_fr":"Skyr","brands":"Danone,Yoplait",
-         "quantity":"450 g","nutriments":{"energy-kcal_100g":57,"proteins_100g":10.2,"energy_100g":241}}
+         "quantity":"450 g","nutriments":{"energy-kcal_100g":57,"proteins_100g":10.2,"energy_100g":241,
+         "fat_100g":0.2,"carbohydrates_100g":3.94}}
     """.trimIndent()
 
     @Test
@@ -21,6 +22,8 @@ class OpenFoodFactsTest {
         assertEquals("Skyr (Danone)", product.fullName)
         assertEquals(57, product.kcalPer100)
         assertEquals(10.2, product.proteinPer100!!, 0.0)
+        assertEquals(0.2, product.fatPer100!!, 0.0)
+        assertEquals(3.9, product.carbsPer100!!, 0.0)
         assertFalse(product.liquid)
         assertEquals(MealUnit.GRAMME, product.unit)
         assertEquals(100.0, product.refQuantity, 0.0)
@@ -46,6 +49,8 @@ class OpenFoodFactsTest {
         val product = OpenFoodFacts.parseProduct("""{"product":{"product_name":"Truc","nutriments":{}}}""")!!
         assertNull(product.kcalPer100)
         assertNull(product.proteinPer100)
+        assertNull(product.fatPer100)
+        assertNull(product.carbsPer100)
         assertFalse(product.complete)
     }
 

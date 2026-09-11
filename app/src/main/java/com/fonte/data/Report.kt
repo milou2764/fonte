@@ -98,6 +98,10 @@ object Report {
         val volume get() = setGroups.sumOf { it.count * it.reps * it.weight }
         val calories get() = meals.sumOf { it.totalCalories }
         val protein get() = meals.sumOf { it.totalProtein }
+        val fat get() = meals.sumOf { it.totalFat ?: 0.0 }
+        val carbs get() = meals.sumOf { it.totalCarbs ?: 0.0 }
+        /** Vrai si tous les plats du jour renseignent lipides et glucides. */
+        val macrosComplete get() = meals.all { it.fat != null && it.carbs != null }
         val hasSession get() = setGroups.isNotEmpty()
         val hasMeals get() = meals.isNotEmpty()
         val isEmpty get() = !hasSession && !hasMeals && weight == null
@@ -167,6 +171,14 @@ object Report {
                 "- Protéines : ${num(avgProt)} g/jour en moyenne" +
                     goalGap(avgProt, profile.proteinGoal, "g") +
                     proteinPerKg(avgProt)
+            )
+            val avgFat = eatingDays.sumOf { it.fat } / eatingDays.size
+            val avgCarbs = eatingDays.sumOf { it.carbs } / eatingDays.size
+            val incomplete = eatingDays.count { !it.macrosComplete }
+            sb.appendLine(
+                "- Lipides : ${num(avgFat)} g/jour, glucides : ${num(avgCarbs)} g/jour en moyenne" +
+                    if (incomplete > 0) " (valeurs partielles : $incomplete jours ont des plats sans lipides/glucides)"
+                    else ""
             )
             val missing = dayCount - eatingDays.size
             if (missing > 0) {
@@ -329,12 +341,16 @@ object Report {
 
             if (day.hasMeals) {
                 sb.appendLine(
-                    "  Alimentation — ${num(day.calories)} kcal, ${num(day.protein)} g de protéines"
+                    "  Alimentation — ${num(day.calories)} kcal, ${num(day.protein)} g de protéines, " +
+                        "${num(day.fat)} g de lipides, ${num(day.carbs)} g de glucides" +
+                        if (day.macrosComplete) "" else " (lipides/glucides partiels)"
                 )
                 for (entry in day.meals) {
                     sb.appendLine(
                         "    ${entry.name}, ${entry.amountLabel} : " +
-                            "${num(entry.totalCalories)} kcal, ${num(entry.totalProtein)} g"
+                            "${num(entry.totalCalories)} kcal, ${num(entry.totalProtein)} g prot." +
+                            (entry.totalFat?.let { ", ${num(it)} g lip." } ?: "") +
+                            (entry.totalCarbs?.let { ", ${num(it)} g gluc." } ?: "")
                     )
                 }
             } else {

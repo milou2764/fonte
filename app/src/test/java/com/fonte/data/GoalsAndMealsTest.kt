@@ -90,6 +90,29 @@ class GoalsAndMealsTest {
     }
 
     @Test
+    fun `meal entry scales fat and carbs too, and leaves them null when unknown`() {
+        val full = MealEntry(
+            id = 1, mealId = 1, name = "Riz", calories = 130, protein = 2.7,
+            refQuantity = 100.0, unit = MealUnit.GRAMME, amount = 200.0,
+            day = "2026-01-01", consumedAt = 0, fat = 0.3, carbs = 28.0
+        )
+        assertEquals(0.6, full.totalFat!!, 1e-9)
+        assertEquals(56.0, full.totalCarbs!!, 1e-9)
+        assertEquals("260 kcal · 5,4 g prot. · 0,6 g lip. · 56 g gluc.", full.nutritionLabel)
+
+        val partial = full.copy(fat = null, carbs = null)
+        assertEquals(null, partial.totalFat)
+        assertEquals(null, partial.totalCarbs)
+        assertEquals("260 kcal · 5,4 g prot.", partial.nutritionLabel)
+    }
+
+    @Test
+    fun `meal nutrition label rounds to one decimal and groups thousands`() {
+        val meal = Meal(1, "Gros plat", 1250, 80.26, 1.0, MealUnit.UNITE, fat = 40.0, carbs = 120.55)
+        assertEquals("1 250 kcal · 80,3 g prot. · 40 g lip. · 120,6 g gluc.", meal.nutritionLabel)
+    }
+
+    @Test
     fun `meal entry with a zero reference contributes nothing`() {
         val entry = MealEntry(
             id = 1, mealId = 1, name = "?", calories = 130, protein = 2.7,

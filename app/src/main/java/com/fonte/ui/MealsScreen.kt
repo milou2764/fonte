@@ -78,6 +78,10 @@ fun MealsScreen(
 
     val calories = entries.sumOf { it.totalCalories }
     val protein = entries.sumOf { it.totalProtein }
+    val fat = entries.sumOf { it.totalFat ?: 0.0 }
+    val carbs = entries.sumOf { it.totalCarbs ?: 0.0 }
+    // Combien de plats du jour taisent leurs macros : le total est alors une borne basse.
+    val missingMacros = entries.count { it.fat == null || it.carbs == null }
 
     Column(
         Modifier
@@ -96,7 +100,10 @@ fun MealsScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                DayTotalsCard(calories = calories, protein = protein, mealCount = entries.size)
+                DayTotalsCard(
+                    calories = calories, protein = protein, fat = fat, carbs = carbs,
+                    mealCount = entries.size, missingMacros = missingMacros
+                )
             }
 
             if (entries.isNotEmpty()) {
@@ -127,7 +134,7 @@ fun MealsScreen(
             if (meals.isEmpty()) {
                 item {
                     Text(
-                        "Crée ton premier plat : une description, ses calories et ses protéines.",
+                        "Crée ton premier plat : une description, ses calories, protéines, lipides et glucides.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -181,15 +188,25 @@ private fun SectionLabel(text: String) {
 }
 
 @Composable
-private fun DayTotalsCard(calories: Double, protein: Double, mealCount: Int) {
+private fun DayTotalsCard(
+    calories: Double,
+    protein: Double,
+    fat: Double,
+    carbs: Double,
+    mealCount: Int,
+    missingMacros: Int
+) {
     val profile = remember { Repo.profile() }
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
+        Column {
         Row(
-            Modifier.padding(vertical = 16.dp, horizontal = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp, bottom = 12.dp, start = 8.dp, end = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             TotalStat(
@@ -211,7 +228,31 @@ private fun DayTotalsCard(calories: Double, protein: Double, mealCount: Int) {
                 color = MaterialTheme.colorScheme.primary
             )
         }
+        if (mealCount > 0) {
+            MacroLine(fat = fat, carbs = carbs, missing = missingMacros)
+        }
+        }
     }
+}
+
+/** Lipides et glucides du jour, avec l'avertissement si des plats ne les renseignent pas. */
+@Composable
+fun MacroLine(fat: Double, carbs: Double, missing: Int) {
+    Text(
+        "Lipides ${String.format(Locale.FRANCE, "%.0f", fat)} g · " +
+            "Glucides ${String.format(Locale.FRANCE, "%.0f", carbs)} g" +
+            when (missing) {
+                0 -> ""
+                1 -> " · 1 plat sans ces valeurs"
+                else -> " · $missing plats sans ces valeurs"
+            },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+    )
 }
 
 @Composable
@@ -253,7 +294,7 @@ private fun MealRow(meal: Meal, onClick: () -> Unit, onMenu: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(meal.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Pour ${meal.refLabel} : ${meal.calories} kcal · ${fmtWeight(meal.protein)} g prot.",
+                    "Pour ${meal.refLabel} : ${meal.nutritionLabel}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -287,8 +328,7 @@ private fun EntryRow(entry: MealEntry, onRemove: () -> Unit) {
                 style = MaterialTheme.typography.bodyLarge
             )
             Text(
-                "${String.format(Locale.FRANCE, "%.0f", entry.totalCalories)} kcal · " +
-                    "${String.format(Locale.FRANCE, "%.0f", entry.totalProtein)} g prot.",
+                entry.nutritionLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -324,8 +364,7 @@ private fun MealMenuDialog(
             // là où les emplacements « boutons » de Material les mettraient côte à côte.
             Column {
                 Text(
-                    "Pour ${meal.refLabel} : ${meal.calories} kcal · " +
-                        "${fmtWeight(meal.protein)} g de protéines",
+                    "Pour ${meal.refLabel} : ${meal.nutritionLabel}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))

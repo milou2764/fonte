@@ -174,11 +174,28 @@ data class Meal(
     val refQuantity: Double = 1.0,
     val unit: MealUnit = MealUnit.UNITE,
     val useCount: Int = 0,
-    val lastUsedAt: Long = 0L
+    val lastUsedAt: Long = 0L,
+    /** Lipides et glucides sont facultatifs : un plat maison n'a pas toujours l'étiquette. */
+    val fat: Double? = null,
+    val carbs: Double? = null
 ) {
     /** « pour 10 cl » */
     val refLabel: String get() = fmtAmount(refQuantity, unit)
+
+    /** « 250 kcal · 30 g prot. · 8 g lip. · 40 g gluc. », sans les macros absentes. */
+    val nutritionLabel: String get() = macroLabel(calories.toDouble(), protein, fat, carbs)
 }
+
+/** Ligne de macros commune aux plats et aux totaux ; les valeurs nulles sont tues. */
+fun macroLabel(calories: Double, protein: Double, fat: Double?, carbs: Double?): String =
+    buildList {
+        add("${fmtInt(Math.round(calories))} kcal")
+        add("${fmtWeight(round1(protein))} g prot.")
+        fat?.let { add("${fmtWeight(round1(it))} g lip.") }
+        carbs?.let { add("${fmtWeight(round1(it))} g gluc.") }
+    }.joinToString(" · ")
+
+private fun round1(v: Double): Double = Math.round(v * 10.0) / 10.0
 
 /**
  * Ce qui a été consommé d'un plat dans la journée. Une seule ligne par plat et par
@@ -195,19 +212,28 @@ data class MealEntry(
     /** Quantité consommée, exprimée dans l'unité du plat. */
     val amount: Double,
     val day: String,
-    val consumedAt: Long
+    val consumedAt: Long,
+    val fat: Double? = null,
+    val carbs: Double? = null
 ) {
     private val ratio: Double get() = if (refQuantity > 0) amount / refQuantity else 0.0
     val totalCalories: Double get() = calories * ratio
     val totalProtein: Double get() = protein * ratio
+    /** Null quand le plat n'a pas la valeur : un zéro fausserait le total du jour. */
+    val totalFat: Double? get() = fat?.let { it * ratio }
+    val totalCarbs: Double? get() = carbs?.let { it * ratio }
     val amountLabel: String get() = fmtAmount(amount, unit)
+    val nutritionLabel: String get() = macroLabel(totalCalories, totalProtein, totalFat, totalCarbs)
 }
 
 data class DayTotals(
     val calories: Int,
     val protein: Double,
     val setCount: Int,
-    val volumeKg: Double
+    val volumeKg: Double,
+    /** Sommes des plats qui renseignent la valeur ; 0 si aucun. */
+    val fat: Double = 0.0,
+    val carbs: Double = 0.0
 )
 
 /** Une valeur proposée (répétitions, masse, récup) avec sa fréquence d'usage. */

@@ -61,24 +61,34 @@ fun EditMealScreen(
     var proteinText by remember {
         mutableStateOf((existing?.protein ?: prefill?.proteinPer100)?.let { fmtWeight(it) } ?: "")
     }
+    var fatText by remember {
+        mutableStateOf((existing?.fat ?: prefill?.fatPer100)?.let { fmtWeight(it) } ?: "")
+    }
+    var carbsText by remember {
+        mutableStateOf((existing?.carbs ?: prefill?.carbsPer100)?.let { fmtWeight(it) } ?: "")
+    }
 
     val refQuantity = refText.replace(',', '.').toDoubleOrNull()
     val calories = caloriesText.toIntOrNull()
     val protein = proteinText.replace(',', '.').toDoubleOrNull()
+    // Facultatifs : vides = inconnus, jamais zéro.
+    val fat = fatText.replace(',', '.').toDoubleOrNull()
+    val carbs = carbsText.replace(',', '.').toDoubleOrNull()
+    val macrosValid = (fatText.isBlank() || fat != null) && (carbsText.isBlank() || carbs != null)
     val nameTaken = remember(name, existing) {
         name.isNotBlank() && Repo.mealNameTaken(name, existing?.id)
     }
     val valid = name.isNotBlank() && !nameTaken && calories != null && protein != null &&
-        refQuantity != null && refQuantity > 0
+        refQuantity != null && refQuantity > 0 && macrosValid
 
     val refLabel = if (refQuantity != null && refQuantity > 0) fmtAmount(refQuantity, unit) else "…"
 
     fun save(): Long {
         val id = existing?.id
         return if (id == null) {
-            Repo.createMeal(name, calories!!, protein!!, refQuantity!!, unit)
+            Repo.createMeal(name, calories!!, protein!!, refQuantity!!, unit, fat, carbs)
         } else {
-            Repo.updateMeal(id, name, calories!!, protein!!, refQuantity!!, unit)
+            Repo.updateMeal(id, name, calories!!, protein!!, refQuantity!!, unit, fat, carbs)
             id
         }
     }
@@ -175,9 +185,38 @@ fun EditMealScreen(
                 suffix = { Text("g") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = fatText,
+                    onValueChange = {
+                        fatText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)
+                    },
+                    label = { Text("Lipides") },
+                    suffix = { Text("g") },
+                    placeholder = { Text("facultatif") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = carbsText,
+                    onValueChange = {
+                        carbsText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)
+                    },
+                    label = { Text("Glucides") },
+                    suffix = { Text("g") },
+                    placeholder = { Text("facultatif") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
             if (existing != null && existing.unit != unit) {
                 Text(

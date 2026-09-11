@@ -65,7 +65,9 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
                 calories     INTEGER NOT NULL,
                 protein      REAL NOT NULL,
                 ref_quantity REAL NOT NULL DEFAULT 1,
-                unit         TEXT NOT NULL DEFAULT 'UNITE'
+                unit         TEXT NOT NULL DEFAULT 'UNITE',
+                fat          REAL,
+                carbs        REAL
             )
             """.trimIndent()
         )
@@ -143,6 +145,13 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
         if (oldVersion < 5) addPrograms(db)
         if (oldVersion < 6) createVameval(db)
         if (oldVersion < 7) addExerciseMetadata(db)
+        if (oldVersion < 8) addMacros(db)
+    }
+
+    /** v7 → v8 : lipides et glucides sur les plats, facultatifs (les anciens n'en ont pas). */
+    private fun addMacros(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE meal ADD COLUMN fat REAL")
+        db.execSQL("ALTER TABLE meal ADD COLUMN carbs REAL")
     }
 
     /**
@@ -352,7 +361,7 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
 
     companion object {
         private const val NAME = "fonte.db"
-        private const val VERSION = 7
+        private const val VERSION = 8
 
         private const val CABLE_CURL = "Curl biceps à la poulie"
 

@@ -244,9 +244,10 @@ object Repo {
         val sql = """
             SELECT m.id, m.name, m.calories, m.protein, m.ref_quantity, m.unit,
                    COUNT(me.id) AS n,
-                   COALESCE(MAX(me.consumed_at), 0) AS last_used
+                   COALESCE(MAX(me.consumed_at), 0) AS last_used,
+                   m.fat, m.carbs
             FROM meal m LEFT JOIN meal_entry me ON me.meal_id = m.id
-            GROUP BY m.id, m.name, m.calories, m.protein, m.ref_quantity, m.unit
+            GROUP BY m.id, m.name, m.calories, m.protein, m.ref_quantity, m.unit, m.fat, m.carbs
             ORDER BY n DESC, last_used DESC, m.name COLLATE NOCASE ASC
         """.trimIndent()
         return db.rawQuery(sql, null).use {
@@ -259,7 +260,9 @@ object Repo {
                     refQuantity = c.getDouble(4),
                     unit = unitOf(c.getString(5)),
                     useCount = c.getInt(6),
-                    lastUsedAt = c.getLong(7)
+                    lastUsedAt = c.getLong(7),
+                    fat = c.doubleOrNull(8),
+                    carbs = c.doubleOrNull(9)
                 )
             }
         }
@@ -267,7 +270,7 @@ object Repo {
 
     fun meal(id: Long): Meal? =
         db.rawQuery(
-            "SELECT id, name, calories, protein, ref_quantity, unit FROM meal WHERE id = ?",
+            "SELECT id, name, calories, protein, ref_quantity, unit, fat, carbs FROM meal WHERE id = ?",
             arrayOf(id.toString())
         ).use { c ->
             if (!c.moveToFirst()) null
@@ -277,7 +280,9 @@ object Repo {
                 calories = c.getInt(2),
                 protein = c.getDouble(3),
                 refQuantity = c.getDouble(4),
-                unit = unitOf(c.getString(5))
+                unit = unitOf(c.getString(5)),
+                fat = c.doubleOrNull(6),
+                carbs = c.doubleOrNull(7)
             )
         }
 
@@ -290,7 +295,9 @@ object Repo {
         calories: Int,
         protein: Double,
         refQuantity: Double,
-        unit: MealUnit
+        unit: MealUnit,
+        fat: Double? = null,
+        carbs: Double? = null
     ): Long {
         val clean = name.trim()
         val existing = db.rawQuery(
@@ -299,10 +306,10 @@ object Repo {
         ).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
         if (existing != null) {
-            updateMeal(existing, clean, calories, protein, refQuantity, unit)
+            updateMeal(existing, clean, calories, protein, refQuantity, unit, fat, carbs)
             return existing
         }
-        return db.insert("meal", null, mealValues(clean, calories, protein, refQuantity, unit))
+        return db.insert("meal", null, mealValues(clean, calories, protein, refQuantity, unit, fat, carbs))
     }
 
     /**
@@ -323,12 +330,14 @@ object Repo {
         calories: Int,
         protein: Double,
         refQuantity: Double,
-        unit: MealUnit
+        unit: MealUnit,
+        fat: Double? = null,
+        carbs: Double? = null
     ) {
         val previous = meal(id)
         db.update(
             "meal",
-            mealValues(name.trim(), calories, protein, refQuantity, unit),
+            mealValues(name.trim(), calories, protein, refQuantity, unit, fat, carbs),
             "id = ?",
             arrayOf(id.toString())
         )
@@ -358,13 +367,17 @@ object Repo {
         calories: Int,
         protein: Double,
         refQuantity: Double,
-        unit: MealUnit
+        unit: MealUnit,
+        fat: Double?,
+        carbs: Double?
     ) = ContentValues().apply {
         put("name", name)
         put("calories", calories)
         put("protein", protein)
         put("ref_quantity", refQuantity)
         put("unit", unit.name)
+        put("fat", fat)
+        put("carbs", carbs)
     }
 
     fun deleteMeal(id: Long) {
@@ -423,7 +436,7 @@ object Repo {
     fun mealEntries(day: String): List<MealEntry> {
         val sql = """
             SELECT me.id, me.meal_id, m.name, m.calories, m.protein, m.ref_quantity, m.unit,
-                   me.quantity, me.day, me.consumed_at
+                   me.quantity, me.day, me.consumed_at, m.fat, m.carbs
             FROM meal_entry me JOIN meal m ON m.id = me.meal_id
             WHERE me.day = ?
             ORDER BY me.consumed_at ASC
@@ -450,10 +463,14 @@ object Repo {
     fun dayTotals(day: String): DayTotals {
         var calories = 0.0
         var protein = 0.0
+        var fat = 0.0
+        var carbs = 0.0
         db.rawQuery(
             """
             SELECT COALESCE(SUM(m.calories * me.quantity / m.ref_quantity), 0),
-                   COALESCE(SUM(m.protein  * me.quantity / m.ref_quantity), 0)
+                   COALESCE(SUM(m.protein  * me.quantity / m.ref_quantity), 0),
+                   COALESCE(SUM(m.fat      * me.quantity / m.ref_quantity), 0),
+                   COALESCE(SUM(m.carbs    * me.quantity / m.ref_quantity), 0)
             FROM meal_entry me JOIN meal m ON m.id = me.meal_id
             WHERE me.day = ? AND m.ref_quantity > 0
             """.trimIndent(),
@@ -462,6 +479,8 @@ object Repo {
             if (c.moveToFirst()) {
                 calories = c.getDouble(0)
                 protein = c.getDouble(1)
+                fat = c.getDouble(2)
+                carbs = c.getDouble(3)
             }
         }
 
@@ -480,7 +499,7 @@ object Repo {
             }
         }
 
-        return DayTotals(calories.toInt(), protein, setCount, volume)
+        return DayTotals(calories.toInt(), protein, setCount, volume, fat, carbs)
     }
 
     /** Les jours de la période qui contiennent au moins une donnée. */
@@ -1429,8 +1448,12 @@ object Repo {
         unit = unitOf(c.getString(6)),
         amount = c.getDouble(7),
         day = c.getString(8),
-        consumedAt = c.getLong(9)
+        consumedAt = c.getLong(9),
+        fat = c.doubleOrNull(10),
+        carbs = c.doubleOrNull(11)
     )
+
+    private fun Cursor.doubleOrNull(index: Int): Double? = if (isNull(index)) null else getDouble(index)
 
     private fun unitOf(name: String?): MealUnit =
         MealUnit.entries.firstOrNull { it.name == name } ?: MealUnit.UNITE

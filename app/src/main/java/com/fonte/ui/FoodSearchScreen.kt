@@ -186,6 +186,8 @@ private fun ProductRow(product: FoodProduct, onClick: () -> Unit) {
     val values = buildList {
         product.kcalPer100?.let { add("$it kcal") }
         product.proteinPer100?.let { add("${fmtWeight(it)} g prot.") }
+        product.fatPer100?.let { add("${fmtWeight(it)} g lip.") }
+        product.carbsPer100?.let { add("${fmtWeight(it)} g gluc.") }
     }.joinToString(" · ")
 
     Surface(

@@ -246,8 +246,11 @@ private fun TodayCard(state: HomeState) {
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
+        Column {
         Row(
-            Modifier.padding(vertical = 18.dp, horizontal = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 18.dp, bottom = 14.dp, start = 8.dp, end = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             Stat(
@@ -268,6 +271,10 @@ private fun TodayCard(state: HomeState) {
                 unit = if (state.totals.setCount > 1) "séries" else "série",
                 color = MaterialTheme.colorScheme.primary
             )
+        }
+        if (state.totals.fat > 0 || state.totals.carbs > 0) {
+            MacroLine(fat = state.totals.fat, carbs = state.totals.carbs, missing = 0)
+        }
         }
     }
 }

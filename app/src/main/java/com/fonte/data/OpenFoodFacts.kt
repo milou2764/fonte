@@ -19,7 +19,9 @@ data class FoodProduct(
     val kcalPer100: Int?,
     val proteinPer100: Double?,
     /** Vrai si le produit se mesure en volume (lait, jus…) : il se comptera en cl. */
-    val liquid: Boolean
+    val liquid: Boolean,
+    val fatPer100: Double? = null,
+    val carbsPer100: Double? = null
 ) {
     /** « Skyr (Danone) » — le nom seul si la marque manque ou y figure déjà. */
     val fullName: String
@@ -105,6 +107,8 @@ object OpenFoodFacts {
             // À défaut, l'énergie en kJ : 1 kcal = 4,184 kJ.
             ?: nutriments.optDoubleOrNull("energy_100g")?.let { it / 4.184 }
         val protein = nutriments.optDoubleOrNull("proteins_100g")
+        val fat = nutriments.optDoubleOrNull("fat_100g")
+        val carbs = nutriments.optDoubleOrNull("carbohydrates_100g")
 
         return FoodProduct(
             code = p.optString("code", "").takeIf { it.isNotBlank() },
@@ -112,7 +116,9 @@ object OpenFoodFacts {
             brand = p.optString("brands", "").split(',').firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
             kcalPer100 = kcal?.let { Math.round(it).toInt() },
             proteinPer100 = protein?.let { Math.round(it * 10) / 10.0 },
-            liquid = isLiquid(p.optString("quantity", ""))
+            liquid = isLiquid(p.optString("quantity", "")),
+            fatPer100 = fat?.let { Math.round(it * 10) / 10.0 },
+            carbsPer100 = carbs?.let { Math.round(it * 10) / 10.0 }
         )
     }
 
