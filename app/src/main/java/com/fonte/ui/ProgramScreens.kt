@@ -15,7 +15,12 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -31,10 +36,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fonte.data.Exercise
+import com.fonte.data.Prilepin
+import com.fonte.data.PrilepinVerdict
 import com.fonte.data.Program
 import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
+import com.fonte.data.fmtWeight
 
 /**
  * Les programmes enregistrés. Un seul est actif à la fois : c'est celui que la
@@ -44,6 +53,7 @@ import com.fonte.data.Repo
 fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
     var programs by remember { mutableStateOf(Repo.programs()) }
     var creating by remember { mutableStateOf(false) }
+    var proposing by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Program?>(null) }
     var renaming by remember { mutableStateOf<Program?>(null) }
 
@@ -93,8 +103,21 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(text = "Nouveau programme", onClick = { creating = true })
-            Spacer(Modifier.height(12.dp))
+            TextButton(onClick = { proposing = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Proposer un programme force · tableau de Prilepin")
+            }
+            Spacer(Modifier.height(6.dp))
         }
+    }
+
+    if (proposing) {
+        PrilepinProgramDialog(
+            onDismiss = { proposing = false },
+            onCreate = { exerciseIds ->
+                proposing = false
+                onOpen(Repo.createPrilepinProgram(exerciseIds))
+            }
+        )
     }
 
     if (creating) {
@@ -270,7 +293,8 @@ fun ProgramDetailScreen(
                             Text(day.title, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 if (day.items.isEmpty()) "Aucun exercice"
-                                else "${day.setCount} ${if (day.setCount > 1) "séries" else "série"}",
+                                else "${day.setCount} ${if (day.setCount > 1) "séries" else "série"}" +
+                                    prilepinSummary(day),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -388,6 +412,22 @@ fun ProgramDetailScreen(
                         "${item.volumeLabel} · ${item.loadLabel}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Prilepin.assess(item)?.let { verdict ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            verdict.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = verdictColor(verdict)
+                        )
+                        verdict.advice?.let { advice ->
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                advice,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(12.dp))
                     moveLabel(current, item, up = true)?.let { label ->
                         MenuAction(label, {
@@ -460,10 +500,107 @@ private fun ItemRow(item: ProgramItem, onClick: () -> Unit, onMenu: () -> Unit) 
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Prilepin.assess(item)?.let { verdict ->
+                    Text(
+                        verdict.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = verdictColor(verdict)
+                    )
+                }
             }
             RowMenuButton(onClick = onMenu)
         }
     }
+}
+
+/** Vert quand la ligne est dans la zone, orange quand Prilepin la ferait revoir. */
+@Composable
+fun verdictColor(verdict: PrilepinVerdict) =
+    if (verdict.good) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+
+/** « · Prilepin : 3 lignes dans la zone, 1 à revoir », ou rien si aucune ligne n'est jugeable. */
+private fun prilepinSummary(day: ProgramDay): String {
+    val verdicts = day.items.mapNotNull { Prilepin.assess(it) }
+    if (verdicts.isEmpty()) return ""
+    val good = verdicts.count { it.good }
+    val bad = verdicts.size - good
+    val parts = buildList {
+        if (good > 0) add("$good ${if (good > 1) "lignes" else "ligne"} dans la zone")
+        if (bad > 0) add("$bad à revoir")
+    }
+    return " · Prilepin : " + parts.joinToString(", ")
+}
+
+/**
+ * Choix des exercices du programme type. Les quatre mouvements de force sont cochés
+ * d'office s'ils existent ; les exercices les plus pratiqués sont proposés à côté.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) -> Unit) {
+    val exercises = remember { Repo.exercisesByUsage() }
+    val bigLifts = remember { Repo.exerciseIdsByName(Prilepin.BIG_LIFTS).toSet() }
+    // Les mouvements de force d'abord, puis les plus pratiqués, sans dépasser une douzaine.
+    val choices = remember(exercises) {
+        (exercises.filter { it.id in bigLifts } + exercises.filter { it.id !in bigLifts }).take(12)
+    }
+    var selected by remember { mutableStateOf(bigLifts) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Programme force · Prilepin") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Trois jours par semaine, lourd, léger puis moyen, chacun à la dose optimale " +
+                        "du tableau de Prilepin :",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                Prilepin.FORCE_TEMPLATE.forEach { day ->
+                    Text(
+                        "${day.name} — ${day.prescription.label} à ${fmtWeight(day.percent)} % " +
+                            "(${day.prescription.total} reps)",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "EXERCICES",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    choices.forEach { exercise: Exercise ->
+                        FilterChip(
+                            selected = exercise.id in selected,
+                            onClick = {
+                                selected = if (exercise.id in selected) selected - exercise.id
+                                else selected + exercise.id
+                            },
+                            label = { Text(exercise.name) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Les charges se calculent depuis ta force de référence et la suivront. " +
+                        "Tu pourras ajuster chaque ligne ensuite.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(choices.map { it.id }.filter { it in selected }) },
+                enabled = selected.isNotEmpty()
+            ) { Text("Créer le programme") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+    )
 }
 
 /** Petite boîte de saisie d'un nom, partagée par les programmes et leurs jours. */

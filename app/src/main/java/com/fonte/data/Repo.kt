@@ -1156,6 +1156,40 @@ object Repo {
         return id
     }
 
+    /**
+     * Programme force type d'après Prilepin : trois jours lourd / léger / moyen, les
+     * exercices choisis prescrits en % du 1RM à la dose optimale de chaque zone. Les
+     * charges suivront la force de l'usager ; à lui d'ajuster ensuite ligne par ligne.
+     */
+    fun createPrilepinProgram(exerciseIds: List<Long>, name: String = "Force · Prilepin"): Long {
+        val id = createProgram(name)
+        // createProgram a déjà posé un premier jour vide : on le nomme au lieu d'en ajouter un.
+        val firstDay = programDays(id).first().id
+        Prilepin.FORCE_TEMPLATE.forEachIndexed { index, day ->
+            val dayId = if (index == 0) firstDay.also { renameProgramDay(it, day.name) }
+            else addProgramDay(id, day.name)
+            exerciseIds.forEach { exerciseId ->
+                saveProgramItem(
+                    dayId = dayId,
+                    itemId = null,
+                    exerciseId = exerciseId,
+                    sets = day.prescription.sets,
+                    reps = day.prescription.reps,
+                    percent = day.percent,
+                    weight = null
+                )
+            }
+        }
+        return id
+    }
+
+    /** Les exercices nommés dans [names] qui existent en base, dans l'ordre demandé. */
+    fun exerciseIdsByName(names: List<String>): List<Long> =
+        names.mapNotNull { name ->
+            db.rawQuery("SELECT id FROM exercise WHERE name = ? COLLATE NOCASE", arrayOf(name))
+                .use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        }
+
     fun renameProgram(id: Long, name: String) {
         db.update("program", ContentValues().apply { put("name", name.trim()) }, "id = ?", arrayOf(id.toString()))
     }

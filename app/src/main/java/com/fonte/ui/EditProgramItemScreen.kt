@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fonte.data.LoadKind
+import com.fonte.data.Prilepin
 import com.fonte.data.Repo
 import com.fonte.data.StrengthRef
 import com.fonte.data.fmtWeight
@@ -75,6 +76,13 @@ fun EditProgramItemScreen(
         LoadKind.LIBRE -> true
         LoadKind.POURCENT -> percent != null
         LoadKind.MASSE -> weight != null
+    }
+    // Intensité jugeable par Prilepin : le % saisi, ou celui que vaut la masse fixe.
+    val intensity = when (kind) {
+        LoadKind.POURCENT -> percent
+        LoadKind.MASSE -> if (weight != null && strength != null && strength.weight > 0)
+            Math.round(weight / strength.weight * 1000) / 10.0 else null
+        LoadKind.LIBRE -> null
     }
 
     Column(
@@ -200,6 +208,19 @@ fun EditProgramItemScreen(
                 }
             }
 
+            if (intensity != null) {
+                Spacer(Modifier.height(14.dp))
+                PrilepinCard(
+                    percent = intensity,
+                    sets = sets,
+                    reps = reps,
+                    onPick = { prescription ->
+                        setsText = prescription.sets.toString()
+                        repsText = prescription.reps.toString()
+                    }
+                )
+            }
+
             Spacer(Modifier.height(20.dp))
         }
 
@@ -281,6 +302,64 @@ private fun PercentPreview(strength: StrengthRef?, percent: Double?) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Ce que dit le tableau de Prilepin de cette intensité : la zone, ses fourchettes,
+ * le verdict sur les séries × reps saisies, et des prescriptions à un appui.
+ */
+@Composable
+private fun PrilepinCard(
+    percent: Double,
+    sets: Int?,
+    reps: Int?,
+    onPick: (com.fonte.data.Prescription) -> Unit
+) {
+    val zone = Prilepin.zone(percent)
+    val verdict = if (zone != null && sets != null && reps != null) Prilepin.assess(percent, sets, reps) else null
+    val suggestions = remember(percent) { Prilepin.suggestions(percent) }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(
+                "TABLEAU DE PRILEPIN",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            if (zone == null) {
+                Text(
+                    "${fmtWeight(percent)} % : sous le tableau (qui commence à 55 %). " +
+                        "Travail technique ou d'endurance, pas de dose de force à conseiller.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    "Zone ${zone.label} (${zone.rangeLabel}) : ${zone.repsLabel}, ${zone.totalLabel}.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (verdict != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        verdict.label.removePrefix("Prilepin · ").replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = verdictColor(verdict)
+                    )
+                }
+                if (suggestions.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    ChipRow(suggestions.map { "${it.label} (${it.total})" }, suggestions.map { it.label }) { picked ->
+                        suggestions.firstOrNull { it.label == picked }?.let(onPick)
+                    }
+                }
             }
         }
     }
