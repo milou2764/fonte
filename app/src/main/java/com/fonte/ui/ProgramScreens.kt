@@ -544,6 +544,13 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
     var selected by remember { mutableStateOf(bigLifts) }
     var query by remember { mutableStateOf("") }
 
+    // Le programme tel qu'il sera créé, recalculé à chaque changement de sélection.
+    val plan = remember(exercises, selected) {
+        Prilepin.plan(
+            exercises.filter { it.id in selected }.map { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
+        )
+    }
+
     // Sans recherche : les mouvements de force puis les plus pratiqués, une douzaine.
     // Avec : tout le catalogue filtré. Les cochés sont toujours là, en tête.
     val choices = remember(exercises, query, selected) {
@@ -563,17 +570,34 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Trois jours par semaine, lourd, léger puis moyen, chacun à la dose optimale " +
-                        "du tableau de Prilepin :",
+                    "Une vague lourd, léger puis moyen à la dose optimale du tableau de Prilepin, " +
+                        "en alternant deux groupes pour qu'un même muscle ait toujours un jour " +
+                        "de repos entre deux séances :",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(6.dp))
-                Prilepin.FORCE_TEMPLATE.forEach { day ->
+                if (plan.days.isEmpty()) {
                     Text(
-                        "${day.name} — ${day.prescription.label} à ${fmtWeight(day.percent)} % " +
-                            "(${day.prescription.total} reps), récup ${com.fonte.data.fmtRest(day.restSeconds)}",
+                        "Choisis au moins un exercice.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                plan.days.forEachIndexed { index, day ->
+                    Text(
+                        "Jour ${index + 1} · ${day.name} — ${day.prescription.label} à " +
+                            "${fmtWeight(day.percent)} %, récup ${com.fonte.data.fmtRest(day.restSeconds)} — " +
+                            day.exercises.joinToString(", ") { it.name },
                         style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                plan.warning?.let { warning ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        warning,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
                 Spacer(Modifier.height(12.dp))

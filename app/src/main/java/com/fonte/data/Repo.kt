@@ -1169,17 +1169,18 @@ object Repo {
      * charges suivront la force de l'usager ; à lui d'ajuster ensuite ligne par ligne.
      */
     fun createPrilepinProgram(exerciseIds: List<Long>, name: String = "Force · Prilepin"): Long {
+        val plan = Prilepin.plan(planExercises(exerciseIds))
         val id = createProgram(name)
         // createProgram a déjà posé un premier jour vide : on le nomme au lieu d'en ajouter un.
         val firstDay = programDays(id).first().id
-        Prilepin.FORCE_TEMPLATE.forEachIndexed { index, day ->
+        plan.days.forEachIndexed { index, day ->
             val dayId = if (index == 0) firstDay.also { renameProgramDay(it, day.name) }
             else addProgramDay(id, day.name)
-            exerciseIds.forEach { exerciseId ->
+            day.exercises.forEach { exercise ->
                 saveProgramItem(
                     dayId = dayId,
                     itemId = null,
-                    exerciseId = exerciseId,
+                    exerciseId = exercise.id,
                     sets = day.prescription.sets,
                     reps = day.prescription.reps,
                     percent = day.percent,
@@ -1189,6 +1190,14 @@ object Repo {
             }
         }
         return id
+    }
+
+    /** Les exercices demandés, avec leur muscle, dans l'ordre du catalogue. */
+    fun planExercises(exerciseIds: List<Long>): List<Prilepin.PlanExercise> {
+        val wanted = exerciseIds.toSet()
+        return exercisesByUsage()
+            .filter { it.id in wanted }
+            .map { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
     }
 
     /** Les exercices nommés dans [names] qui existent en base, dans l'ordre demandé. */

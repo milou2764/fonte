@@ -157,6 +157,84 @@ object Prilepin {
     /** Les mouvements de force classiques, proposés d'office dans le programme type. */
     val BIG_LIFTS = listOf("Squat", "Développé couché", "Soulevé de terre", "Développé militaire")
 
+    /** Ce que le planificateur a besoin de savoir d'un exercice. */
+    data class PlanExercise(val id: Long, val name: String, val muscle: Muscle?)
+
+    /** Un jour du programme généré : quels exercices, à quelle dose. */
+    data class PlanDay(
+        val name: String,
+        val percent: Double,
+        val prescription: Prescription,
+        val restSeconds: Int,
+        val exercises: List<PlanExercise>
+    )
+
+    data class Plan(
+        val days: List<PlanDay>,
+        /** Ce que l'usager doit savoir avant de suivre le programme, s'il y a lieu. */
+        val warning: String?
+    ) {
+        val groupLabels: List<String> get() = days.map { it.name.substringBefore(" · ") }.distinct()
+    }
+
+    private val LOWER_MUSCLES = setOf(Muscle.QUADRICEPS, Muscle.ISCHIOS, Muscle.FESSIERS, Muscle.MOLLETS)
+
+    /**
+     * Le soulevé de terre est classé « dos » dans le catalogue, mais c'est bien une
+     * séance de jambes qu'il fatigue : on le range en bas du corps pour la répartition.
+     */
+    fun isLowerBody(exercise: PlanExercise): Boolean =
+        exercise.muscle in LOWER_MUSCLES || exercise.name.contains("soulevé de terre", ignoreCase = true)
+
+    /**
+     * Sépare les exercices en deux groupes qui ne se suivent jamais : bas et haut du
+     * corps quand les deux sont représentés, sinon deux lots par muscle. Le second
+     * groupe reste vide quand tout travaille le même muscle — là, rien ne peut
+     * garantir 48 h de repos sans jour vide.
+     */
+    fun splitGroups(exercises: List<PlanExercise>): Pair<Pair<String, List<PlanExercise>>, Pair<String, List<PlanExercise>>> {
+        val lower = exercises.filter { isLowerBody(it) }
+        val upper = exercises.filter { !isLowerBody(it) }
+        if (lower.isNotEmpty() && upper.isNotEmpty()) {
+            return ("Bas du corps" to lower) to ("Haut du corps" to upper)
+        }
+        // Un seul étage : on alterne les muscles, dans l'ordre où ils apparaissent.
+        val byMuscle = exercises.groupBy { it.muscle }.values.toList()
+        if (byMuscle.size < 2) return ("Groupe A" to exercises) to ("Groupe B" to emptyList())
+        val a = byMuscle.filterIndexed { i, _ -> i % 2 == 0 }.flatten()
+        val b = byMuscle.filterIndexed { i, _ -> i % 2 == 1 }.flatten()
+        return ("Groupe A" to a) to ("Groupe B" to b)
+    }
+
+    /**
+     * Le programme force : la vague lourd / léger / moyen, appliquée en alternant les
+     * deux groupes — A lourd, B lourd, A léger, B léger, A moyen, B moyen. Un exercice
+     * ne revient ainsi jamais deux jours de suite, ce qui laisse 48 h au muscle si les
+     * jours s'enchaînent.
+     */
+    fun plan(exercises: List<PlanExercise>): Plan {
+        if (exercises.isEmpty()) return Plan(emptyList(), null)
+        val (first, second) = splitGroups(exercises)
+        val groups = listOf(first, second).filter { it.second.isNotEmpty() }
+        val days = FORCE_TEMPLATE.flatMap { wave ->
+            groups.map { (label, members) ->
+                PlanDay(
+                    name = "$label · ${wave.name.lowercase()}",
+                    percent = wave.percent,
+                    prescription = wave.prescription,
+                    restSeconds = wave.restSeconds,
+                    exercises = members
+                )
+            }
+        }
+        val warning = if (groups.size < 2) {
+            val muscle = exercises.first().muscle?.label?.lowercase() ?: "muscle"
+            "Tous les exercices choisis travaillent le même groupe ($muscle) : les jours " +
+                "s'enchaînent sur ce muscle, laisse au moins un jour de repos entre deux séances."
+        } else null
+        return Plan(days, warning)
+    }
+
     private const val OPTIMAL_TOLERANCE = 2
     private const val MAX_SETS = 8
 }
