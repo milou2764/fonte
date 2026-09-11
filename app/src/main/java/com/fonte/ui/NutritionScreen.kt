@@ -359,9 +359,11 @@ private fun ObservationCard(o: Observation?, mode: MaintenanceMode, onMode: (Mai
 /** Le bilan de la quinzaine : vitesse réelle contre vitesse visée, et la correction. */
 @Composable
 private fun CheckinCard(checkin: com.fonte.data.Checkin, onApply: () -> Unit) {
-    Card("BILAN · ${checkin.days} DERNIERS JOURS") {
+    Card(if (checkin.days >= 7) "BILAN · ${checkin.days} DERNIERS JOURS" else "BILAN") {
         Line("Visé", "${signed1(checkin.expectedKgPerWeek)} kg/sem")
-        Line("Constaté (${checkin.weighIns} pesées)", if (checkin.weighIns >= 3) "${signed1(checkin.actualKgPerWeek)} kg/sem" else "—")
+        if (checkin.weighIns > 0) {
+            Line("Constaté (${checkin.weighIns} pesées)", if (checkin.weighIns >= 3) "${signed1(checkin.actualKgPerWeek)} kg/sem" else "—")
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             checkin.message,

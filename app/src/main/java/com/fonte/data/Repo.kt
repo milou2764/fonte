@@ -553,8 +553,8 @@ object Repo {
                 days = (to.toEpochDay() - from.toEpochDay() + 1).toInt().coerceAtLeast(0),
                 weighIns = 0, expectedKgPerWeek = expectedRounded, actualKgPerWeek = 0.0,
                 suggestedDelta = 0, newTarget = target,
-                message = "Cible changée le ${profile.targetUpdatedAt} : bilan possible à partir du $ready, " +
-                    "le temps que la balance réponde."
+                message = "Cible changée le ${frenchDay(profile.targetUpdatedAt!!)} : bilan possible à partir du " +
+                    "${frenchDay(ready)}, le temps que la balance réponde."
             )
         }
         val weights = weightsBetween(from.toString(), to.toString()).map { LocalDate.parse(it.day) to it.weight }
@@ -1621,6 +1621,9 @@ object Repo {
     )
 
     private fun Cursor.doubleOrNull(index: Int): Double? = if (isNull(index)) null else getDouble(index)
+
+    private fun frenchDay(day: LocalDate): String =
+        day.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", java.util.Locale.FRENCH))
 
     private fun unitOf(name: String?): MealUnit =
         MealUnit.entries.firstOrNull { it.name == name } ?: MealUnit.UNITE
