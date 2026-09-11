@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +38,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fonte.data.ActivityLevel
 import com.fonte.data.EnergyEstimate
+import com.fonte.data.MacroSplit
+import com.fonte.data.Macros
 import com.fonte.data.MaintenanceMode
 import com.fonte.data.MassGoal
 import com.fonte.data.Observation
@@ -74,6 +80,8 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
     var rate by remember { mutableStateOf(profile.ratePct) }
     var customText by remember { mutableStateOf(profile.customDelta?.toString() ?: "") }
     var goalWeightText by remember { mutableStateOf(profile.goalWeight?.let { fmtWeight(it) } ?: "") }
+    // Répartition choisie ; sans choix mémorisé, celle que l'objectif recommande.
+    var chosenSplit by remember { mutableStateOf(profile.macroSplit) }
 
     val custom = customText.toIntOrNull()
     val goalWeight = goalWeightText.replace(',', '.').toDoubleOrNull()
@@ -98,6 +106,9 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
         maintenanceOverride = observation?.maintenance
             ?.takeIf { mode == MaintenanceMode.OBSERVEE && observation.reliable }
     )
+
+    val split = chosenSplit ?: MacroSplit.recommendedFor(goal)
+    val splitMacros: Macros? = estimate?.let { Nutrition.macrosFor(split, it.target, weight!!, it.deficit) }
 
     Column(
         Modifier
@@ -137,7 +148,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                         checkin = c,
                         onApply = {
                             val deficit = c.newTarget < estimate.maintenance
-                            val macros = Nutrition.macros(c.newTarget, weight!!, deficit)
+                            val macros = Nutrition.macrosFor(split, c.newTarget, weight!!, deficit)
                             val updated = profile.copy(
                                 calorieGoal = c.newTarget,
                                 proteinGoal = macros.protein, fatGoal = macros.fat, carbsGoal = macros.carbs,
@@ -223,7 +234,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                     }
                 }
 
-                TargetCard(estimate, goal, pendingGoals)
+                TargetCard(estimate, goal, pendingGoals, split, splitMacros!!, weight!!, onSplit = { chosenSplit = it })
 
                 Column(Modifier.padding(top = 4.dp)) {
                     PrimaryButton(
@@ -236,9 +247,10 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                                 customDelta = if (goal == MassGoal.MAINTENIR) null else custom,
                                 goalWeight = goalWeight,
                                 calorieGoal = estimate.target,
-                                proteinGoal = estimate.macros.protein,
-                                fatGoal = estimate.macros.fat,
-                                carbsGoal = estimate.macros.carbs,
+                                macroSplit = split,
+                                proteinGoal = splitMacros!!.protein,
+                                fatGoal = splitMacros.fat,
+                                carbsGoal = splitMacros.carbs,
                                 targetUpdatedAt = if (estimate.target != profile.calorieGoal) java.time.LocalDate.now()
                                 else profile.targetUpdatedAt
                             )
@@ -385,7 +397,15 @@ private fun CheckinCard(checkin: com.fonte.data.Checkin, onApply: () -> Unit) {
 }
 
 @Composable
-private fun TargetCard(e: EnergyEstimate, goal: MassGoal, pendingGoals: Int) {
+private fun TargetCard(
+    e: EnergyEstimate,
+    goal: MassGoal,
+    pendingGoals: Int,
+    split: MacroSplit,
+    macros: Macros,
+    weightKg: Double,
+    onSplit: (MacroSplit) -> Unit
+) {
     Card("CIBLE") {
         Text(
             "${fmtInt(e.target)} kcal / jour",
@@ -408,10 +428,70 @@ private fun TargetCard(e: EnergyEstimate, goal: MassGoal, pendingGoals: Int) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "RÉPARTITION DES MACROS",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            MacroSplit.entries.forEach { candidate ->
+                val m = Nutrition.macrosFor(candidate, e.target, weightKg, e.deficit)
+                val selected = candidate == split
+                Surface(
+                    color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh
+                    else MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .then(
+                            if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                            else Modifier
+                        )
+                        .clickable { onSplit(candidate) }
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        MacroSplitMini(
+                            macros = m, label = candidate.label, selected = selected,
+                            recommended = candidate.recommendedFor == goal
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            MacroDonut(macros, size = 112.dp, thickness = 18.dp, center = "${fmtInt(macros.calories)} kcal")
+            Spacer(Modifier.padding(horizontal = 8.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MacroLegendRow(ProteinColor, "Protéines", macros.protein, macros.proteinPct, perKg = macros.protein / weightKg)
+                MacroLegendRow(FatColor, "Lipides", macros.fat, macros.fatPct)
+                MacroLegendRow(CarbsColor, "Glucides", macros.carbs, macros.carbsPct)
+            }
+        }
         Spacer(Modifier.height(10.dp))
-        Line("Protéines · ${fmtWeight(Math.round(e.proteinPerKg * 10) / 10.0)} g/kg", "${fmtWeight(e.macros.protein)} g")
-        Line("Lipides · 25 % des calories, min 0,6 g/kg", "${fmtWeight(e.macros.fat)} g")
-        Line("Glucides · le reste", "${fmtWeight(e.macros.carbs)} g")
+        Text(
+            "${split.label} · ${split.rationale}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            "Source : ${split.source}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (macros.proteinPct > split.proteinPct || macros.fatPct > split.fatPct) {
+            Text(
+                "Les planchers en g/kg (protéines ${fmtWeight(Nutrition.proteinPerKg(e.deficit))}, lipides 0,6) " +
+                    "ont pris le pas sur les pourcentages ; les glucides absorbent la différence.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         val warnings = buildList {
             if (e.floored) add("La cible a été remontée au plancher : jamais sous 75 % de la maintenance ni sous le métabolisme de base.")

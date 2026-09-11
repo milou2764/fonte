@@ -210,3 +210,42 @@ class ObservationTest {
         assertTrue(c.message.contains("pèse-toi"))
     }
 }
+
+class MacroSplitTest {
+    @Test
+    fun `every split sums to 100 percent and one is recommended per goal`() {
+        for (s in MacroSplit.entries) assertEquals(s.name, 100, s.proteinPct + s.fatPct + s.carbsPct)
+        assertEquals(MacroSplit.PROTEINEE, MacroSplit.recommendedFor(MassGoal.PERDRE))
+        assertEquals(MacroSplit.EQUILIBREE, MacroSplit.recommendedFor(MassGoal.MAINTENIR))
+        assertEquals(MacroSplit.PERFORMANCE, MacroSplit.recommendedFor(MassGoal.PRENDRE))
+        for (s in MacroSplit.entries) assertTrue(s.source.contains("20"))   // une année, donc une étude citée
+    }
+
+    @Test
+    fun `a split gives its percentages when the floors are satisfied`() {
+        // 3 000 kcal, 80 kg, prise : Performance 25/20/55 → protéines 187,5 g (> 1,8 g/kg), lipides 66,7 g (> 0,6 g/kg).
+        val m = Nutrition.macrosFor(MacroSplit.PERFORMANCE, 3000, 80.0, deficit = false)
+        assertEquals(187.5, m.protein, 0.0)
+        assertEquals(66.7, m.fat, 0.05)
+        assertEquals(25, m.proteinPct); assertEquals(20, m.fatPct); assertEquals(55, m.carbsPct)
+    }
+
+    @Test
+    fun `protein and fat floors override the percentages and carbs absorb the rest`() {
+        // 1 600 kcal en déficit, 80 kg : Équilibrée demanderait 100 g de protéines, le plancher 2,2 g/kg en impose 176.
+        val m = Nutrition.macrosFor(MacroSplit.EQUILIBREE, 1600, 80.0, deficit = true)
+        assertEquals(176.0, m.protein, 0.0)
+        assertEquals(53.3, m.fat, 0.05)             // 30 % > plancher 48 g
+        assertEquals((1600 - 176 * 4 - 53.3 * 9) / 4, m.carbs, 0.2)
+        assertTrue(m.proteinPct > MacroSplit.EQUILIBREE.proteinPct)
+    }
+
+    @Test
+    fun `low carb keeps carbs low but never negative`() {
+        val m = Nutrition.macrosFor(MacroSplit.PAUVRE_EN_GLUCIDES, 2000, 80.0, deficit = true)
+        assertEquals(176.0, m.protein, 0.0)         // 35 % de 2000 = 175 < plancher 176
+        assertEquals(111.1, m.fat, 0.05)            // 50 %
+        assertTrue(m.carbs >= 0 && m.carbs < 100)
+        assertTrue(m.proteinPct + m.fatPct + m.carbsPct in 98..102)
+    }
+}

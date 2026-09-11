@@ -586,7 +586,7 @@ object Repo {
             """
             SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
                    height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight,
-                   maintenance_mode, target_updated_at
+                   maintenance_mode, target_updated_at, macro_split
             FROM profile WHERE id = 1
             """.trimIndent(),
             null
@@ -607,7 +607,8 @@ object Repo {
                 customDelta = if (c.isNull(11)) null else c.getInt(11),
                 goalWeight = c.doubleOrNull(12),
                 maintenanceMode = c.getString(13)?.let { name -> MaintenanceMode.entries.firstOrNull { it.name == name } },
-                targetUpdatedAt = c.getString(14)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                targetUpdatedAt = c.getString(14)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                macroSplit = c.getString(15)?.let { name -> MacroSplit.entries.firstOrNull { it.name == name } }
             )
         }
 
@@ -629,6 +630,7 @@ object Repo {
             put("goal_weight", profile.goalWeight)
             put("maintenance_mode", profile.maintenanceMode?.name)
             put("target_updated_at", profile.targetUpdatedAt?.toString())
+            put("macro_split", profile.macroSplit?.name)
         }
         db.insertWithOnConflict("profile", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }

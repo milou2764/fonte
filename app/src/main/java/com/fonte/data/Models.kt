@@ -265,7 +265,9 @@ data class Profile(
     /** Formule ou observation pour la maintenance ; null = observée dès qu'elle est fiable. */
     val maintenanceMode: MaintenanceMode? = null,
     /** Jour ISO du dernier changement de cible calorique : le bilan ne juge que la suite. */
-    val targetUpdatedAt: LocalDate? = null
+    val targetUpdatedAt: LocalDate? = null,
+    /** Répartition choisie ; null = celle recommandée pour l'objectif. */
+    val macroSplit: MacroSplit? = null
 ) {
     val age: Int?
         get() = birthDate?.let { Period.between(it, LocalDate.now()).years }

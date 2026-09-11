@@ -75,7 +75,55 @@ enum class RatePreset(val goal: MassGoal, val label: String, val pctPerWeek: Dou
 }
 
 /** Ce qu'il faut manger par jour pour tenir la cible. */
-data class Macros(val calories: Int, val protein: Double, val fat: Double, val carbs: Double)
+data class Macros(val calories: Int, val protein: Double, val fat: Double, val carbs: Double) {
+    /** Part de chaque macro dans les calories, en % (4-4-9 kcal/g). */
+    val proteinPct: Int get() = pct(protein * 4)
+    val fatPct: Int get() = pct(fat * 9)
+    val carbsPct: Int get() = pct(carbs * 4)
+    private fun pct(kcal: Double): Int = if (calories <= 0) 0 else Math.round(kcal / calories * 100).toInt()
+}
+
+/**
+ * Répartitions des calories entre protéines, lipides et glucides, chacune adossée à
+ * une étude. Les pourcentages sont un point de départ : les planchers en g/kg
+ * (protéines, lipides) s'appliquent toujours, et les glucides absorbent le reste.
+ */
+enum class MacroSplit(
+    val label: String,
+    val proteinPct: Int,
+    val fatPct: Int,
+    val carbsPct: Int,
+    /** L'objectif pour lequel elle est recommandée d'office ; null = alternative. */
+    val recommendedFor: MassGoal?,
+    val rationale: String,
+    val source: String
+) {
+    EQUILIBREE(
+        "Équilibrée", 25, 30, 45, MassGoal.MAINTENIR,
+        "Dans les fourchettes de référence : protéines 10–35 %, lipides 20–35 %, glucides 45–65 %.",
+        "IOM « Dietary Reference Intakes », 2005 (AMDR) ; Thomas et al., position ACSM / AND / DC, 2016."
+    ),
+    PERFORMANCE(
+        "Performance", 25, 20, 55, MassGoal.PRENDRE,
+        "Glucides en tête (4 à 7 g/kg) pour tenir le volume d'entraînement et prendre du muscle.",
+        "Kerksick et al., position ISSN « Diet and body composition », 2017 ; Slater & Phillips, J Sports Sci, 2011."
+    ),
+    PROTEINEE(
+        "Riche en protéines", 35, 30, 35, MassGoal.PERDRE,
+        "En déficit, plus de protéines préserve le muscle et coupe la faim : 2,4 g/kg contre 1,2 a donné plus de masse maigre et plus de perte de gras.",
+        "Longland et al., Am J Clin Nutr, 2016 ; Helms, Aragon & Fitschen, JISSN, 2014."
+    ),
+    PAUVRE_EN_GLUCIDES(
+        "Pauvre en glucides", 30, 50, 20, null,
+        "À calories et protéines égales, la perte de gras est la même qu'avec moins de lipides ; " +
+            "mais les efforts intenses peuvent en souffrir.",
+        "Hall & Guo, Gastroenterology, 2017 (méta-analyse) ; Gardner et al., JAMA, 2018 (DIETFITS) ; Burke et al., J Physiol, 2017."
+    );
+
+    companion object {
+        fun recommendedFor(goal: MassGoal): MacroSplit = entries.first { it.recommendedFor == goal }
+    }
+}
 
 /**
  * Le calcul complet, avec chaque étape visible pour que l'écran puisse l'expliquer.
@@ -173,6 +221,18 @@ object Nutrition {
     fun macros(calories: Int, weightKg: Double, deficit: Boolean): Macros {
         val protein = round1(weightKg * proteinPerKg(deficit))
         val fat = round1(maxOf(calories * 0.25 / 9.0, 0.6 * weightKg))
+        val carbs = round1(((calories - protein * 4 - fat * 9) / 4.0).coerceAtLeast(0.0))
+        return Macros(calories, protein, fat, carbs)
+    }
+
+    /**
+     * Les macros d'une répartition à une cible donnée. Les planchers priment sur les
+     * pourcentages : protéines à au moins 1,8 g/kg (2,2 en déficit), lipides à au
+     * moins 0,6 g/kg ; ce qui est pris en plus est retiré aux glucides.
+     */
+    fun macrosFor(split: MacroSplit, calories: Int, weightKg: Double, deficit: Boolean): Macros {
+        val protein = round1(maxOf(calories * split.proteinPct / 100.0 / 4.0, weightKg * proteinPerKg(deficit)))
+        val fat = round1(maxOf(calories * split.fatPct / 100.0 / 9.0, 0.6 * weightKg))
         val carbs = round1(((calories - protein * 4 - fat * 9) / 4.0).coerceAtLeast(0.0))
         return Macros(calories, protein, fat, carbs)
     }
@@ -335,6 +395,12 @@ object Nutrition {
         "Garthe I et al. « Effect of two different weight-loss rates on body composition and strength… », IJSNEM, 2011 : la perte lente préserve mieux la masse maigre.",
         "Iraki J et al. « Nutrition recommendations for bodybuilders in the off-season », Sports, 2019 : surplus de 10 à 20 %, prise de 0,25 à 0,5 % par semaine.",
         "Morton RW et al. « A systematic review, meta-analysis and meta-regression of the effect of protein supplementation… », Br J Sports Med, 2018 : 1,6 g/kg, jusqu'à 2,2.",
-        "Hall KD et al. « Quantification of the effect of energy imbalance on bodyweight », Lancet, 2011 : la maintenance observée (apport − variation de poids × énergie du tissu) vaut mieux que toute formule après quelques semaines de données."
+        "Hall KD et al. « Quantification of the effect of energy imbalance on bodyweight », Lancet, 2011 : la maintenance observée (apport − variation de poids × énergie du tissu) vaut mieux que toute formule après quelques semaines de données.",
+        "Institute of Medicine « Dietary Reference Intakes », 2005 : fourchettes acceptables (AMDR) protéines 10–35 %, lipides 20–35 %, glucides 45–65 % des calories.",
+        "Kerksick CM et al. « ISSN exercise & sports nutrition review update », JISSN, 2018 et position stand « Diet and body composition », 2017 : glucides 4 à 7 g/kg pour les sports de force.",
+        "Longland TM et al. « Higher compared with lower dietary protein during an energy deficit combined with intense exercise promotes greater lean mass gain and fat mass loss », Am J Clin Nutr, 2016.",
+        "Hall KD, Guo J. « Obesity energetics: body weight regulation and the effects of diet composition », Gastroenterology, 2017 : à protéines et calories égales, pauvre en glucides et pauvre en lipides font perdre autant de gras.",
+        "Gardner CD et al. « Effect of low-fat vs low-carbohydrate diet on 12-month weight loss » (DIETFITS), JAMA, 2018.",
+        "Burke LM et al. « Low carbohydrate, high fat diet impairs exercise economy… », J Physiol, 2017 : le pauvre en glucides coûte en efficacité à haute intensité."
     )
 }
