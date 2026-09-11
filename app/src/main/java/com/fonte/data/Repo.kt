@@ -541,9 +541,24 @@ object Repo {
             else -> 0.0
         }
         val to = LocalDate.now()
-        val from = to.minusDays((Nutrition.CHECKIN_DAYS - 1).toLong())
+        val windowStart = to.minusDays((Nutrition.CHECKIN_DAYS - 1).toLong())
+        // Une cible qui vient de changer n'a pas encore fait ses preuves : on ne juge
+        // que les pesées postérieures, et il en faut au moins une semaine.
+        val since = profile.targetUpdatedAt?.plusDays(1)
+        val from = if (since != null && since.isAfter(windowStart)) since else windowStart
+        val expectedRounded = Math.round(expected * 100) / 100.0
+        if (from.isAfter(to.minusDays(6))) {
+            val ready = from.plusDays(6)
+            return Checkin(
+                days = (to.toEpochDay() - from.toEpochDay() + 1).toInt().coerceAtLeast(0),
+                weighIns = 0, expectedKgPerWeek = expectedRounded, actualKgPerWeek = 0.0,
+                suggestedDelta = 0, newTarget = target,
+                message = "Cible changée le ${profile.targetUpdatedAt} : bilan possible à partir du $ready, " +
+                    "le temps que la balance réponde."
+            )
+        }
         val weights = weightsBetween(from.toString(), to.toString()).map { LocalDate.parse(it.day) to it.weight }
-        return Nutrition.checkin(weights, Math.round(expected * 100) / 100.0, target, from, to)
+        return Nutrition.checkin(weights, expectedRounded, target, from, to)
     }
 
     /** Les jours de la période qui contiennent au moins une donnée. */
@@ -571,7 +586,7 @@ object Repo {
             """
             SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
                    height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight,
-                   maintenance_mode
+                   maintenance_mode, target_updated_at
             FROM profile WHERE id = 1
             """.trimIndent(),
             null
@@ -591,7 +606,8 @@ object Repo {
                 ratePct = c.doubleOrNull(10),
                 customDelta = if (c.isNull(11)) null else c.getInt(11),
                 goalWeight = c.doubleOrNull(12),
-                maintenanceMode = c.getString(13)?.let { name -> MaintenanceMode.entries.firstOrNull { it.name == name } }
+                maintenanceMode = c.getString(13)?.let { name -> MaintenanceMode.entries.firstOrNull { it.name == name } },
+                targetUpdatedAt = c.getString(14)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             )
         }
 
@@ -612,6 +628,7 @@ object Repo {
             put("custom_delta", profile.customDelta)
             put("goal_weight", profile.goalWeight)
             put("maintenance_mode", profile.maintenanceMode?.name)
+            put("target_updated_at", profile.targetUpdatedAt?.toString())
         }
         db.insertWithOnConflict("profile", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }

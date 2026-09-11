@@ -140,7 +140,8 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                             val macros = Nutrition.macros(c.newTarget, weight!!, deficit)
                             val updated = profile.copy(
                                 calorieGoal = c.newTarget,
-                                proteinGoal = macros.protein, fatGoal = macros.fat, carbsGoal = macros.carbs
+                                proteinGoal = macros.protein, fatGoal = macros.fat, carbsGoal = macros.carbs,
+                                targetUpdatedAt = java.time.LocalDate.now()
                             )
                             Repo.saveProfile(updated)
                             profile = updated
@@ -237,10 +238,13 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                                 calorieGoal = estimate.target,
                                 proteinGoal = estimate.macros.protein,
                                 fatGoal = estimate.macros.fat,
-                                carbsGoal = estimate.macros.carbs
+                                carbsGoal = estimate.macros.carbs,
+                                targetUpdatedAt = if (estimate.target != profile.calorieGoal) java.time.LocalDate.now()
+                                else profile.targetUpdatedAt
                             )
                             Repo.saveProfile(updated)
                             profile = updated
+                            checkin = Repo.checkin()
                             Toast.makeText(context, "Objectifs mis à jour : ${fmtInt(estimate.target)} kcal", Toast.LENGTH_SHORT).show()
                         }
                     )

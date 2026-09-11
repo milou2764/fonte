@@ -263,7 +263,9 @@ data class Profile(
     val customDelta: Int? = null,
     val goalWeight: Double? = null,
     /** Formule ou observation pour la maintenance ; null = observée dès qu'elle est fiable. */
-    val maintenanceMode: MaintenanceMode? = null
+    val maintenanceMode: MaintenanceMode? = null,
+    /** Jour ISO du dernier changement de cible calorique : le bilan ne juge que la suite. */
+    val targetUpdatedAt: LocalDate? = null
 ) {
     val age: Int?
         get() = birthDate?.let { Period.between(it, LocalDate.now()).years }
