@@ -540,15 +540,18 @@ data class ProgramItem(
     val fullLabel: String get() = "$exerciseName — $prescriptionLabel"
 
     /**
-     * Séries de [sets] déjà faites qui correspondent à la prescription. La charge
-     * n'entre dans la comparaison que si elle est prescrite, sinon deux lignes du
-     * même exercice au même nombre de répétitions se partageraient le décompte.
+     * Séries de [sets] déjà faites qui correspondent à la prescription : au moins les
+     * répétitions demandées (en faire plus, c'est fait), et la charge prescrite quand
+     * il y en a une — sinon deux lignes du même exercice se partageraient le décompte.
+     * Pour un pourcentage, on tolère 10 % en dessous : la référence de force peut
+     * monter en cours de séance (dernière série au max) et déplacer la charge.
      */
     fun doneIn(sets: List<SetEntry>): Int {
         val target = resolvedWeight
+        val floor = target?.let { if (loadKind == LoadKind.POURCENT) it * 0.9 else it }
         return sets.count {
-            it.exerciseId == exerciseId && it.reps == reps &&
-                (target == null || Math.abs(it.weight - target) < 0.01)
+            it.exerciseId == exerciseId && it.reps >= reps &&
+                (floor == null || it.weight >= floor - 0.01)
         }
     }
 }

@@ -60,12 +60,21 @@ class ProgramItemTest {
         val line = item(exerciseId = 1, reps = 4, weight = 80.0)
         val sets = listOf(
             set(1, 1, 4, 80.0),   // match
-            set(2, 1, 4, 80.0),   // match
-            set(3, 1, 5, 80.0),   // wrong reps
-            set(4, 1, 4, 77.5),   // wrong weight
+            set(2, 1, 5, 80.0),   // plus de reps que demandé : fait
+            set(3, 1, 3, 80.0),   // pas assez de reps
+            set(4, 1, 4, 77.5),   // masse fixe : trop léger
             set(5, 2, 4, 80.0)    // wrong exercise
         )
         assertEquals(2, line.doneIn(sets))
+    }
+
+    @Test
+    fun `doneIn tolerates a reference that rose during the session for percentage lines`() {
+        // 85 % de 102 kg = 87,5 kg prescrits ; les séries à 85 kg faites avant la
+        // dernière série au max comptent toujours (plancher à 90 %).
+        val line = item(exerciseId = 1, reps = 3, percent = 85.0, strength = strength(1, 102.0))
+        assertEquals(87.5, line.resolvedWeight!!, 0.0)
+        assertEquals(2, line.doneIn(listOf(set(1, 1, 3, 85.0), set(2, 1, 6, 85.0), set(3, 1, 3, 70.0))))
     }
 
     @Test
