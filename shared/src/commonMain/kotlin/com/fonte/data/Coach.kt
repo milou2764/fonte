@@ -1,0 +1,240 @@
+package com.fonte.data
+
+import kotlinx.datetime.LocalDate
+
+/**
+ * Niveau de force, au sens des échelles d'adaptation de Rippetoe et Baker
+ * (« Practical Programming ») : le débutant progresse de séance en séance,
+ * l'intermédiaire de semaine en semaine, l'avancé de cycle en cycle.
+ */
+enum class StrengthLevel(val label: String, val detail: String) {
+    DEBUTANT("Débutant", "progresse d'une séance à l'autre"),
+    INTERMEDIAIRE("Intermédiaire", "progresse d'une semaine à l'autre"),
+    AVANCE("Avancé", "progresse d'un cycle à l'autre")
+}
+
+enum class Verdict(val label: String) {
+    REALISTE("Réaliste"),
+    AMBITIEUX("Ambitieux"),
+    IRREALISTE("Irréaliste")
+}
+
+data class LevelEstimate(val level: StrengthLevel, val basis: String)
+
+/** Ce que vaut un objectif de force face au temps qu'on lui laisse. */
+data class Outlook(
+    val exerciseId: Long,
+    val exerciseName: String,
+    val level: LevelEstimate,
+    val currentOneRm: Double?,
+    val goalOneRm: Double,
+    val gainKg: Double,
+    /** Progression attendue à ce niveau, en kg de 1RM par semaine. */
+    val weeklyRate: Double,
+    val weeksNeeded: Int,
+    val targetDate: LocalDate?,
+    val weeksAvailable: Int?,
+    /** Null sans date cible ou sans force connue. */
+    val verdict: Verdict?,
+    val suggestedDate: LocalDate
+) {
+    val label: String
+        get() = when {
+            currentOneRm == null -> "Force inconnue : fais une série chargée pour situer l'objectif"
+            gainKg <= 0 -> "Déjà à portée d'après ta force de référence"
+            verdict == null -> "+${fmtWeight(gainKg)} kg de 1RM · ${fmtWeight(weeklyRate)} kg/sem attendus " +
+                "(${level.level.label.lowercase()}) · ~$weeksNeeded sem"
+            else -> "${verdict.label} · +${fmtWeight(gainKg)} kg de 1RM en $weeksAvailable sem, " +
+                "il en faut ~$weeksNeeded à ${fmtWeight(weeklyRate)} kg/sem (${level.level.label.lowercase()})"
+        }
+}
+
+/** Une ligne du programme généré. */
+data class PlanItem(
+    val exercise: Prilepin.PlanExercise,
+    val sets: Int,
+    val reps: Int,
+    /** Null = charge libre (assistance). */
+    val percent: Double?,
+    val restSeconds: Int,
+    /** Dernière série au maximum de répétitions propres : c'est elle qui fait monter le 1RM estimé. */
+    val amrap: Boolean
+) {
+    val label: String
+        get() = "${exercise.name} $sets × $reps" +
+            (percent?.let { " à ${fmtWeight(it)} %" } ?: " libre") +
+            (if (amrap) ", dernière au max" else "")
+}
+
+data class CoachDay(val name: String, val items: List<PlanItem>)
+
+data class CoachPlan(
+    val level: StrengthLevel,
+    val days: List<CoachDay>,
+    val notes: List<String>,
+    val warning: String?
+)
+
+object Coach {
+
+    /** Seuils de 1RM rapporté au poids de corps : intermédiaire à partir du premier, avancé du second. */
+    data class Standard(val lower: Boolean, val intermediate: Double, val advanced: Double)
+
+    /**
+     * Standards de force usuels (ExRx, d'après Kilgore ; Strength Level), pour un
+     * homme ; les seuils sont réduits de 30 % pour une femme. Hors de ces quatre
+     * mouvements, le niveau se déduit du nombre de séances.
+     */
+    val STANDARDS: Map<String, Standard> = mapOf(
+        "squat" to Standard(lower = true, intermediate = 1.0, advanced = 1.5),
+        "développé couché" to Standard(lower = false, intermediate = 0.75, advanced = 1.25),
+        "soulevé de terre" to Standard(lower = true, intermediate = 1.25, advanced = 1.75),
+        "développé militaire" to Standard(lower = false, intermediate = 0.5, advanced = 0.75)
+    )
+
+    const val FEMALE_FACTOR = 0.7
+    const val NOVICE_SESSIONS = 20
+    const val INTERMEDIATE_SESSIONS = 60
+
+    fun level(exerciseName: String, oneRm: Double?, bodyWeight: Double?, sex: Sex?, sessions: Int): LevelEstimate {
+        val standard = STANDARDS[exerciseName.trim().lowercase()]
+        if (standard != null && oneRm != null && bodyWeight != null && bodyWeight > 0) {
+            val factor = if (sex == Sex.FEMME) FEMALE_FACTOR else 1.0
+            val ratio = oneRm / bodyWeight
+            val level = when {
+                ratio >= standard.advanced * factor -> StrengthLevel.AVANCE
+                ratio >= standard.intermediate * factor -> StrengthLevel.INTERMEDIAIRE
+                else -> StrengthLevel.DEBUTANT
+            }
+            return LevelEstimate(level, "1RM à ${fmtWeight(Math.round(ratio * 100) / 100.0)} × le poids de corps")
+        }
+        val level = when {
+            sessions < NOVICE_SESSIONS -> StrengthLevel.DEBUTANT
+            sessions < INTERMEDIATE_SESSIONS -> StrengthLevel.INTERMEDIAIRE
+            else -> StrengthLevel.AVANCE
+        }
+        return LevelEstimate(level, "$sessions ${if (sessions > 1) "séances" else "séance"} sur l'exercice")
+    }
+
+    /**
+     * Gain de 1RM attendu par semaine, en kg. Débutant : la progression linéaire de
+     * Rippetoe (+2,5 kg par séance sur les jambes, +1,25 en haut) ramenée à la semaine
+     * avec les ratés ; intermédiaire : le petit disque par semaine ; avancé : quelques
+     * kilos par cycle de 8 à 12 semaines (ACSM 2009 pour les ordres de grandeur).
+     */
+    fun weeklyGainKg(level: StrengthLevel, lower: Boolean): Double = when (level) {
+        StrengthLevel.DEBUTANT -> if (lower) 2.5 else 1.25
+        StrengthLevel.INTERMEDIAIRE -> if (lower) 1.25 else 0.5
+        StrengthLevel.AVANCE -> if (lower) 0.6 else 0.25
+    }
+
+    /** Le 1RM que représente l'objectif : la charge visée, portée par Epley si des reps sont visées. */
+    fun goalOneRm(targetReps: Int?, targetWeight: Double?): Double? =
+        targetWeight?.takeIf { it > 0 }?.let { epley(it, targetReps ?: 1) }
+
+    fun outlook(
+        goal: ExerciseGoal,
+        currentOneRm: Double?,
+        level: LevelEstimate,
+        lower: Boolean,
+        today: LocalDate = today()
+    ): Outlook? {
+        val target = goalOneRm(goal.targetReps, goal.targetWeight) ?: return null
+        val rate = weeklyGainKg(level.level, lower)
+        val gain = currentOneRm?.let { Math.round((target - it) * 10) / 10.0 } ?: target
+        val weeksNeeded = if (currentOneRm == null || gain <= 0) 0 else Math.ceil(gain / rate).toInt()
+        val available = goal.targetDate?.let { daysBetween(today, it).toInt() / 7 }?.coerceAtLeast(1)
+        val verdict = when {
+            currentOneRm == null || available == null -> null
+            weeksNeeded <= available -> Verdict.REALISTE
+            weeksNeeded <= available * 1.5 -> Verdict.AMBITIEUX
+            else -> Verdict.IRREALISTE
+        }
+        return Outlook(
+            exerciseId = goal.exerciseId,
+            exerciseName = goal.exerciseName,
+            level = level,
+            currentOneRm = currentOneRm,
+            goalOneRm = target,
+            gainKg = gain,
+            weeklyRate = rate,
+            weeksNeeded = weeksNeeded,
+            targetDate = goal.targetDate,
+            weeksAvailable = available,
+            verdict = verdict,
+            suggestedDate = today.plusWeeks(weeksNeeded.toLong())
+        )
+    }
+
+    /** Le niveau qui gouverne le programme : le plus bas des mouvements visés, par prudence. */
+    fun overallLevel(levels: List<StrengthLevel>): StrengthLevel =
+        levels.minByOrNull { it.ordinal } ?: StrengthLevel.DEBUTANT
+
+    /**
+     * Programme pour atteindre les objectifs.
+     *
+     * Débutant : deux jours en alternance, 3 × 5 à 75 % avec la dernière série au
+     * maximum — c'est elle qui fait monter le 1RM estimé, donc les charges, séance
+     * après séance (progression linéaire). Intermédiaire et avancé : la vague
+     * lourd / léger / moyen de Prilepin en alternant les groupes, dernière série au
+     * maximum le jour lourd. L'assistance travaille le même muscle à charge libre.
+     */
+    fun plan(
+        level: StrengthLevel,
+        mains: List<Prilepin.PlanExercise>,
+        assistanceFor: (Prilepin.PlanExercise) -> Prilepin.PlanExercise?
+    ): CoachPlan {
+        if (mains.isEmpty()) return CoachPlan(level, emptyList(), emptyList(), "Aucun objectif de force en cours.")
+        val (first, second) = Prilepin.splitGroups(mains)
+        val groups = listOf(first, second).filter { it.second.isNotEmpty() }
+        val warning = if (groups.size < 2) {
+            "Tous les mouvements visés travaillent le même groupe : laisse un jour de repos entre deux séances."
+        } else null
+
+        fun assistance(members: List<Prilepin.PlanExercise>, rest: Int): List<PlanItem> =
+            members.mapNotNull { assistanceFor(it) }.distinctBy { it.id }
+                .map { PlanItem(it, sets = 3, reps = 10, percent = null, restSeconds = rest, amrap = false) }
+
+        val days = when (level) {
+            StrengthLevel.DEBUTANT -> groups.map { (label, members) ->
+                CoachDay(
+                    "$label · 3 × 5",
+                    members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = true) } + assistance(members, 90)
+                )
+            }
+            else -> Prilepin.FORCE_TEMPLATE.flatMap { wave ->
+                groups.map { (label, members) ->
+                    val heavy = wave.name == "Lourd"
+                    CoachDay(
+                        "$label · ${wave.name.lowercase()}",
+                        members.map {
+                            PlanItem(it, wave.prescription.sets, wave.prescription.reps, wave.percent, wave.restSeconds, amrap = heavy)
+                        } + if (heavy) emptyList() else assistance(members, 90)
+                    )
+                }
+            }
+        }
+
+        val notes = buildList {
+            add(
+                "La dernière série marquée « au max » se fait au maximum de répétitions propres : " +
+                    "si elle dépasse la prescription, ta force de référence monte et les charges suivent."
+            )
+            when (level) {
+                StrengthLevel.DEBUTANT -> add("Débutant : la même dose à chaque séance, la charge monte d'elle-même. Quand deux séances de suite n'y arrivent plus, passe au programme intermédiaire.")
+                StrengthLevel.INTERMEDIAIRE -> add("Intermédiaire : lourd, léger, moyen. Toutes les 4 semaines, une semaine à 60 % pour récupérer (décharge).")
+                StrengthLevel.AVANCE -> add("Avancé : les gains se comptent par cycle de 8 à 12 semaines. Décharge toutes les 3 à 4 semaines, et teste ton 1RM en fin de cycle.")
+            }
+            add("Si un mouvement rate deux séances de suite, baisse sa référence de 10 % (règle de remise à zéro de Wendler et Rippetoe).")
+        }
+        return CoachPlan(level, days, notes, warning)
+    }
+
+    val SOURCES: List<String> = listOf(
+        "Rippetoe M, Baker A. « Practical Programming for Strength Training » : niveaux débutant / intermédiaire / avancé et progression linéaire.",
+        "ACSM position stand « Progression models in resistance training for healthy adults », Med Sci Sports Exerc, 2009.",
+        "Kilgore L. standards de force (ExRx « Weightlifting Strength Standards ») : 1RM rapporté au poids de corps.",
+        "Wendler J. « 5/3/1 » : dernière série au maximum et remise à zéro à −10 % après échec.",
+        "Prilepin A.S., tableau des doses par intensité (voir l'écran Programmes)."
+    )
+}

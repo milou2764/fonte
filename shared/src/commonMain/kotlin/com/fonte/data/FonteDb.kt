@@ -1,0 +1,467 @@
+package com.fonte.data
+
+import com.fonte.data.db.Db
+import com.fonte.data.db.Values
+
+/**
+ * Base SQLite locale de Fonte.
+ *
+ * Tout est rattaché à un jour ("YYYY-MM-DD", date locale) : les séries d'une séance
+ * comme les plats consommés. Le suivi se lit ensuite jour par jour.
+ */
+object Schema {
+
+    /**
+     * Ce que faisait SQLiteOpenHelper : lire la version du fichier, créer ou migrer,
+     * le tout dans une transaction pour ne jamais laisser une base à moitié migrée.
+     */
+    fun open(db: Db) {
+        db.execSQL("PRAGMA foreign_keys = ON")
+        val current = db.rawQuery("PRAGMA user_version").use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+        if (current == VERSION) return
+        db.execSQL("BEGIN")
+        try {
+            if (current == 0) onCreate(db) else onUpgrade(db, current, VERSION)
+            db.execSQL("PRAGMA user_version = $VERSION")
+            db.execSQL("COMMIT")
+        } catch (e: Throwable) {
+            db.execSQL("ROLLBACK")
+            throw e
+        }
+    }
+
+    private fun onCreate(db: Db) {
+        db.execSQL(
+            """
+            CREATE TABLE exercise (
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                name      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                muscle    TEXT,
+                equipment TEXT
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE session (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                day        TEXT NOT NULL,
+                started_at INTEGER NOT NULL,
+                note       TEXT
+            )
+            """.trimIndent()
+        )
+
+        db.execSQL(
+            """
+            CREATE TABLE set_entry (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id   INTEGER NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+                exercise_id  INTEGER NOT NULL REFERENCES exercise(id),
+                reps         INTEGER NOT NULL,
+                weight       REAL NOT NULL,
+                rest_seconds INTEGER NOT NULL,
+                performed_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_set_session ON set_entry(session_id)")
+        db.execSQL("CREATE INDEX idx_set_exercise ON set_entry(exercise_id)")
+
+        // calories et protein valent pour ref_quantity exprimée dans unit.
+        db.execSQL(
+            """
+            CREATE TABLE meal (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                name         TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                calories     INTEGER NOT NULL,
+                protein      REAL NOT NULL,
+                ref_quantity REAL NOT NULL DEFAULT 1,
+                unit         TEXT NOT NULL DEFAULT 'UNITE',
+                fat          REAL,
+                carbs        REAL
+            )
+            """.trimIndent()
+        )
+
+        // Une seule ligne par plat et par jour : les quantités se cumulent.
+        db.execSQL(
+            """
+            CREATE TABLE meal_entry (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                meal_id     INTEGER NOT NULL REFERENCES meal(id) ON DELETE CASCADE,
+                day         TEXT NOT NULL,
+                consumed_at INTEGER NOT NULL,
+                quantity    REAL NOT NULL DEFAULT 1,
+                UNIQUE (meal_id, day)
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_meal_entry_day ON meal_entry(day)")
+        db.execSQL("CREATE INDEX idx_meal_entry_meal ON meal_entry(meal_id)")
+
+        // Ligne unique : les informations de profil de l'usager.
+        db.execSQL(
+            """
+            CREATE TABLE profile (
+                id           INTEGER PRIMARY KEY CHECK (id = 1),
+                birth_date   TEXT,
+                sex          TEXT,
+                calorie_goal INTEGER,
+                protein_goal REAL,
+                fat_goal     REAL,
+                carbs_goal   REAL,
+                height_cm    REAL,
+                body_fat     REAL,
+                activity     TEXT,
+                mass_goal    TEXT,
+                rate_pct     REAL,
+                custom_delta INTEGER,
+                goal_weight  REAL,
+                maintenance_mode TEXT,
+                target_updated_at TEXT,
+                macro_split TEXT,
+                onboarding_dismissed INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL("INSERT INTO profile (id) VALUES (1)")
+
+        // Historique des pesées : le poids courant est simplement la dernière mesure.
+        db.execSQL(
+            """
+            CREATE TABLE weight_entry (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                day         TEXT NOT NULL,
+                measured_at INTEGER NOT NULL,
+                weight      REAL NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_weight_day ON weight_entry(day)")
+
+        // Points de mesure du 1RM (estimé depuis une série, ou testé en salle).
+        db.execSQL(
+            """
+            CREATE TABLE one_rm (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                exercise_id INTEGER NOT NULL REFERENCES exercise(id) ON DELETE CASCADE,
+                day         TEXT NOT NULL,
+                recorded_at INTEGER NOT NULL,
+                weight      REAL NOT NULL,
+                estimated   INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_one_rm_exercise ON one_rm(exercise_id)")
+
+        createGoals(db)
+        createVameval(db)
+        createPrograms(db)
+        db.execSQL("ALTER TABLE session ADD COLUMN program_day_id INTEGER REFERENCES program_day(id) ON DELETE SET NULL")
+        seedExercises(db)
+        classifySeedExercises(db)
+    }
+
+    private fun onUpgrade(db: Db, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) migrateToQuantities(db)
+        if (oldVersion < 3) addCableCurl(db)
+        if (oldVersion < 4) createGoals(db)
+        if (oldVersion < 5) addPrograms(db)
+        if (oldVersion < 6) createVameval(db)
+        if (oldVersion < 7) addExerciseMetadata(db)
+        if (oldVersion < 8) addMacros(db)
+        if (oldVersion < 9) addMacroGoalsAndRest(db)
+        if (oldVersion < 10) addEnergyProfile(db)
+        if (oldVersion < 11) db.execSQL("ALTER TABLE profile ADD COLUMN maintenance_mode TEXT")
+        if (oldVersion < 12) db.execSQL("ALTER TABLE profile ADD COLUMN target_updated_at TEXT")
+        if (oldVersion < 13) {
+            db.execSQL("ALTER TABLE exercise_goal ADD COLUMN target_date TEXT")
+            db.execSQL("ALTER TABLE program_item ADD COLUMN amrap INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 14) db.execSQL("ALTER TABLE profile ADD COLUMN macro_split TEXT")
+        if (oldVersion < 15) db.execSQL("ALTER TABLE profile ADD COLUMN onboarding_dismissed INTEGER NOT NULL DEFAULT 0")
+    }
+
+    /** v9 → v10 : ce qu'il faut au calcul des besoins caloriques et à l'objectif de masse. */
+    private fun addEnergyProfile(db: Db) {
+        for (column in listOf(
+            "height_cm REAL", "body_fat REAL", "activity TEXT", "mass_goal TEXT",
+            "rate_pct REAL", "custom_delta INTEGER", "goal_weight REAL"
+        )) db.execSQL("ALTER TABLE profile ADD COLUMN $column")
+    }
+
+    /**
+     * v8 → v9 : objectifs de lipides et de glucides dans le profil, et récupération
+     * prescrite sur une ligne de programme (null = celle que l'app suggère).
+     */
+    private fun addMacroGoalsAndRest(db: Db) {
+        db.execSQL("ALTER TABLE profile ADD COLUMN fat_goal REAL")
+        db.execSQL("ALTER TABLE profile ADD COLUMN carbs_goal REAL")
+        db.execSQL("ALTER TABLE program_item ADD COLUMN rest_seconds INTEGER")
+    }
+
+    /** v7 → v8 : lipides et glucides sur les plats, facultatifs (les anciens n'en ont pas). */
+    private fun addMacros(db: Db) {
+        db.execSQL("ALTER TABLE meal ADD COLUMN fat REAL")
+        db.execSQL("ALTER TABLE meal ADD COLUMN carbs REAL")
+    }
+
+    /**
+     * v6 → v7 : chaque exercice porte un groupe musculaire et un matériel. Les
+     * exercices de départ sont classés d'office ; ceux créés par l'usager restent à
+     * classer, on ne devine pas un muscle depuis un nom libre.
+     */
+    private fun addExerciseMetadata(db: Db) {
+        db.execSQL("ALTER TABLE exercise ADD COLUMN muscle TEXT")
+        db.execSQL("ALTER TABLE exercise ADD COLUMN equipment TEXT")
+        classifySeedExercises(db)
+    }
+
+    private fun classifySeedExercises(db: Db) {
+        for ((name, tags) in SEED_TAGS) {
+            db.execSQL(
+                "UPDATE exercise SET muscle = ?, equipment = ? WHERE name = ? COLLATE NOCASE AND muscle IS NULL",
+                arrayOf(tags.first.name, tags.second.name, name)
+            )
+        }
+    }
+
+    /**
+     * v1 → v2 : les plats gagnent une quantité de référence et une unité, et la
+     * consommation passe à une ligne unique par plat et par jour.
+     *
+     * En v1, meal_entry.quantity était un multiplicateur de portion. Avec une
+     * référence de 1 unité, la valeur garde exactement le même sens : rien à
+     * convertir, seulement les doublons du jour à fusionner.
+     */
+    private fun migrateToQuantities(db: Db) {
+        db.execSQL("ALTER TABLE meal ADD COLUMN ref_quantity REAL NOT NULL DEFAULT 1")
+        db.execSQL("ALTER TABLE meal ADD COLUMN unit TEXT NOT NULL DEFAULT 'UNITE'")
+
+        db.execSQL(
+            """
+            CREATE TABLE meal_entry_v2 (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                meal_id     INTEGER NOT NULL REFERENCES meal(id) ON DELETE CASCADE,
+                day         TEXT NOT NULL,
+                consumed_at INTEGER NOT NULL,
+                quantity    REAL NOT NULL DEFAULT 1,
+                UNIQUE (meal_id, day)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO meal_entry_v2 (meal_id, day, consumed_at, quantity)
+            SELECT meal_id, day, MIN(consumed_at), SUM(quantity)
+            FROM meal_entry GROUP BY meal_id, day
+            """.trimIndent()
+        )
+        db.execSQL("DROP TABLE meal_entry")
+        db.execSQL("ALTER TABLE meal_entry_v2 RENAME TO meal_entry")
+        db.execSQL("CREATE INDEX idx_meal_entry_day ON meal_entry(day)")
+        db.execSQL("CREATE INDEX idx_meal_entry_meal ON meal_entry(meal_id)")
+    }
+
+    /**
+     * Objectif fixé sur un exercice : un nombre de répétitions, une charge, ou les
+     * deux à tenir dans la même série. Un seul objectif courant par exercice — d'où
+     * exercise_id en clé primaire : viser deux caps à la fois sur un même mouvement
+     * n'aurait pas de sens, et l'ancien est remplacé dès qu'un nouveau est fixé.
+     *
+     * Rien n'est stocké sur l'atteinte : elle se déduit des séries enregistrées, ce
+     * qui la garde juste même si une série est corrigée ou supprimée après coup.
+     */
+    private fun createGoals(db: Db) {
+        db.execSQL(
+            """
+            CREATE TABLE exercise_goal (
+                exercise_id   INTEGER PRIMARY KEY REFERENCES exercise(id) ON DELETE CASCADE,
+                target_reps   INTEGER,
+                target_weight REAL,
+                created_at    INTEGER NOT NULL,
+                target_date   TEXT,
+                CHECK (target_reps IS NOT NULL OR target_weight IS NOT NULL)
+            )
+            """.trimIndent()
+        )
+    }
+
+    /**
+     * Test VAMEVAL : course progressive par paliers d'une minute. Seul le palier
+     * atteint est stocké — la VMA s'en déduit et n'a donc pas à être dupliquée.
+     *
+     * L'objectif tient dans une ligne unique : viser deux paliers à la fois n'aurait
+     * pas de sens, et le nouveau remplace l'ancien.
+     */
+    private fun createVameval(db: Db) {
+        db.execSQL(
+            """
+            CREATE TABLE vameval (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                day         TEXT NOT NULL,
+                recorded_at INTEGER NOT NULL,
+                stage       REAL NOT NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE vameval_goal (
+                id           INTEGER PRIMARY KEY CHECK (id = 1),
+                target_stage REAL NOT NULL,
+                created_at   INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+    }
+
+    /**
+     * Programme d'entraînement : une suite de jours, chacun portant des lignes
+     * « exercice, séries × répétitions, charge ».
+     *
+     * La charge se prescrit de trois façons — rien (poids du corps ou libre), une
+     * masse fixe, ou un pourcentage du 1RM. Le CHECK interdit de renseigner les
+     * deux dernières à la fois : une ligne ne peut pas valoir 80 kg ET 85 %.
+     *
+     * Le pourcentage n'est jamais converti en kilos en base : il se résout à la
+     * lecture depuis le 1RM courant, pour que le programme suive la progression
+     * au lieu de figer les charges du jour où il a été écrit.
+     */
+    private fun createPrograms(db: Db) {
+        db.execSQL(
+            """
+            CREATE TABLE program (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                name       TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                active     INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE program_day (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                program_id INTEGER NOT NULL REFERENCES program(id) ON DELETE CASCADE,
+                position   INTEGER NOT NULL,
+                name       TEXT
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_program_day_program ON program_day(program_id)")
+        db.execSQL(
+            """
+            CREATE TABLE program_item (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                day_id      INTEGER NOT NULL REFERENCES program_day(id) ON DELETE CASCADE,
+                exercise_id INTEGER NOT NULL REFERENCES exercise(id),
+                position    INTEGER NOT NULL,
+                sets        INTEGER NOT NULL,
+                reps        INTEGER NOT NULL,
+                percent_1rm REAL,
+                weight      REAL,
+                rest_seconds INTEGER,
+                amrap       INTEGER NOT NULL DEFAULT 0,
+                CHECK (percent_1rm IS NULL OR weight IS NULL)
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_program_item_day ON program_item(day_id)")
+    }
+
+    /**
+     * v4 → v5 : les programmes, et le lien d'une séance vers le jour de programme
+     * qu'elle a suivi — c'est lui qui permet de proposer le jour suivant.
+     */
+    private fun addPrograms(db: Db) {
+        createPrograms(db)
+        db.execSQL("ALTER TABLE session ADD COLUMN program_day_id INTEGER REFERENCES program_day(id) ON DELETE SET NULL")
+    }
+
+    private fun seedExercises(db: Db) {
+        for (name in SEED_EXERCISES) {
+            db.insert("exercise", Values().apply { put("name", name) })
+        }
+    }
+
+    /**
+     * v2 → v3 : ajoute le curl à la poulie, absent de la liste de départ, et fait
+     * apparaître « hammer curl » dans le nom du curl marteau.
+     *
+     * La liste initiale ne s'applique qu'à une base neuve : sans cette migration, une
+     * installation existante ne verrait jamais les nouveaux exercices.
+     */
+    private fun addCableCurl(db: Db) {
+        db.execSQL("INSERT OR IGNORE INTO exercise (name) VALUES (?)", arrayOf(CABLE_CURL))
+
+        /*
+         * Renommer plutôt qu'ajouter « Hammer curl » à côté : ce serait le même
+         * exercice sous deux entrées, avec un historique coupé en deux, un classement
+         * par fréquence faussé et deux suivis de 1RM séparés. L'id ne bouge pas, donc
+         * les séries déjà enregistrées suivent le nouveau nom.
+         *
+         * La garde NOT EXISTS évite de heurter la contrainte d'unicité si l'usager a
+         * déjà créé un exercice portant ce nom.
+         */
+        db.execSQL(
+            """
+            UPDATE exercise SET name = ?
+            WHERE name = 'Curl marteau' COLLATE NOCASE
+              AND NOT EXISTS (SELECT 1 FROM exercise WHERE name = ? COLLATE NOCASE)
+            """.trimIndent(),
+            arrayOf(HAMMER_CURL, HAMMER_CURL)
+        )
+    }
+
+    const val NAME = "fonte.db"
+    private const val VERSION = 15
+
+        private const val CABLE_CURL = "Curl biceps à la poulie"
+
+        /** Le terme anglais est le plus courant en salle : il doit rester cherchable. */
+        private const val HAMMER_CURL = "Curl marteau (hammer curl)"
+
+        /**
+         * Base d'exercices courants, avec leur muscle principal et leur matériel, pour
+         * éviter de tout taper au premier lancement.
+         */
+        private val SEED_TAGS: List<Pair<String, Pair<Muscle, Equipment>>> = listOf(
+            "Développé couché" to (Muscle.PECTORAUX to Equipment.BARRE),
+            "Développé incliné" to (Muscle.PECTORAUX to Equipment.BARRE),
+            "Développé militaire" to (Muscle.EPAULES to Equipment.BARRE),
+            "Développé haltères" to (Muscle.PECTORAUX to Equipment.HALTERES),
+            "Écarté poulie" to (Muscle.PECTORAUX to Equipment.POULIE),
+            "Dips" to (Muscle.PECTORAUX to Equipment.CORPS),
+            "Pompes" to (Muscle.PECTORAUX to Equipment.CORPS),
+            "Tractions" to (Muscle.DOS to Equipment.CORPS),
+            "Rowing barre" to (Muscle.DOS to Equipment.BARRE),
+            "Rowing haltère" to (Muscle.DOS to Equipment.HALTERES),
+            "Tirage vertical" to (Muscle.DOS to Equipment.POULIE),
+            "Tirage horizontal" to (Muscle.DOS to Equipment.POULIE),
+            "Soulevé de terre" to (Muscle.DOS to Equipment.BARRE),
+            "Squat" to (Muscle.QUADRICEPS to Equipment.BARRE),
+            "Presse à cuisses" to (Muscle.QUADRICEPS to Equipment.MACHINE),
+            "Fentes" to (Muscle.QUADRICEPS to Equipment.HALTERES),
+            "Leg extension" to (Muscle.QUADRICEPS to Equipment.MACHINE),
+            "Leg curl" to (Muscle.ISCHIOS to Equipment.MACHINE),
+            "Mollets debout" to (Muscle.MOLLETS to Equipment.MACHINE),
+            "Hip thrust" to (Muscle.FESSIERS to Equipment.BARRE),
+            "Curl barre" to (Muscle.BICEPS to Equipment.BARRE),
+            "Curl haltères" to (Muscle.BICEPS to Equipment.HALTERES),
+            HAMMER_CURL to (Muscle.BICEPS to Equipment.HALTERES),
+            CABLE_CURL to (Muscle.BICEPS to Equipment.POULIE),
+            "Extension triceps poulie" to (Muscle.TRICEPS to Equipment.POULIE),
+            "Barre au front" to (Muscle.TRICEPS to Equipment.BARRE),
+            "Élévations latérales" to (Muscle.EPAULES to Equipment.HALTERES),
+            "Oiseau" to (Muscle.EPAULES to Equipment.HALTERES),
+            "Shrug" to (Muscle.DOS to Equipment.HALTERES),
+            "Gainage" to (Muscle.ABDOS to Equipment.CORPS),
+            "Crunch" to (Muscle.ABDOS to Equipment.CORPS),
+            "Relevé de jambes" to (Muscle.ABDOS to Equipment.CORPS)
+        )
+
+        private val SEED_EXERCISES: List<String> = SEED_TAGS.map { it.first }
+}
