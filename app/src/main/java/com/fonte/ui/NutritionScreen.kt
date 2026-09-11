@@ -163,7 +163,9 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                 }
 
                 Card("OBJECTIF DE MASSE") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // En colonne, comme les vitesses : trois lignes se lisent mieux que
+                    // trois puces serrées dont une passe à la ligne.
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         MassGoal.entries.forEach { candidate ->
                             FilterChip(
                                 selected = goal == candidate,
@@ -185,7 +187,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             RatePreset.forGoal(goal).forEach { preset ->
                                 val kcal = Math.round(Nutrition.dailyDelta(weight!!, preset.pctPerWeek))
                                 FilterChip(
