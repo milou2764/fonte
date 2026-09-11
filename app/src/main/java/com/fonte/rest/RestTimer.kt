@@ -108,7 +108,7 @@ object RestTimer {
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        post(context, notification)
     }
 
     private fun postRunning(context: Context, endAt: Long, label: String) {
@@ -133,7 +133,20 @@ object RestTimer {
             .setContentIntent(openApp(context))
             .addAction(0, "Passer", skip)
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        post(context, notification)
+    }
+
+    /** Publie la notification si la permission est là ; sinon, silence plutôt qu'un crash. */
+    private fun post(context: Context, notification: android.app.Notification) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        } catch (e: SecurityException) {
+            // La permission a pu être retirée entre le contrôle et l'appel.
+        }
     }
 
     private fun alarmIntent(context: Context, label: String): PendingIntent =
