@@ -40,6 +40,7 @@ import com.fonte.ui.ProgramsScreen
 import com.fonte.ui.ReportScreen
 import com.fonte.ui.Screen
 import com.fonte.ui.SessionScreen
+import com.fonte.ui.StartScreen
 import com.fonte.ui.StatsScreen
 import com.fonte.ui.TopBar
 import com.fonte.ui.VamevalGoalScreen
@@ -98,6 +99,16 @@ private fun AppRoot() {
             onReport = { nav.push(Screen.Report) },
             onStats = { nav.push(Screen.Stats) },
             onProfile = { nav.push(Screen.Profile) },
+            onNutrition = { nav.push(Screen.Nutrition) },
+            onStart = { nav.push(Screen.Start) }
+        )
+
+        Screen.Start -> StartScreen(
+            onBack = { nav.pop() },
+            onProfile = { nav.push(Screen.Profile) },
+            onWeigh = { nav.push(Screen.Weigh) },
+            onGoals = { nav.push(Screen.Goals) },
+            onOpenProgram = { programId -> nav.push(Screen.ProgramDetail(programId)) },
             onNutrition = { nav.push(Screen.Nutrition) }
         )
 
@@ -271,7 +282,8 @@ private fun AppRoot() {
         Screen.Profile -> ProfileScreen(
             onBack = { nav.pop() },
             onWeigh = { nav.push(Screen.Weigh) },
-            onNutrition = { nav.push(Screen.Nutrition) }
+            onNutrition = { nav.push(Screen.Nutrition) },
+            onStart = { nav.push(Screen.Start) }
         )
 
         Screen.Nutrition -> NutritionScreen(

@@ -30,6 +30,8 @@ sealed interface Screen {
     data object Weigh : Screen
     /** Besoins caloriques, objectif de masse et macros. */
     data object Nutrition : Screen
+    /** Parcours « Bien démarrer », reprenable. */
+    data object Start : Screen
     data class OneRmTest(val exerciseId: Long) : Screen
     data object OneRmList : Screen
     data class OneRmDetail(val exerciseId: Long) : Screen

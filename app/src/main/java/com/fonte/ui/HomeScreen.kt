@@ -61,7 +61,9 @@ private data class HomeState(
     /** Le jour de programme à faire, mis en avant sur le bouton de séance. */
     val nextDayLabel: String? = null,
     /** Bilan nutrition qui conseille un ajustement, ou null. */
-    val checkinHint: String? = null
+    val checkinHint: String? = null,
+    /** « 2 étapes sur 5 · prochaine : Ton programme », ou null quand c'est fini ou masqué. */
+    val startLabel: String? = null
 )
 
 @Composable
@@ -76,7 +78,8 @@ fun HomeScreen(
     onReport: () -> Unit,
     onStats: () -> Unit,
     onProfile: () -> Unit,
-    onNutrition: () -> Unit
+    onNutrition: () -> Unit,
+    onStart: () -> Unit
 ) {
     val today = LocalDate.now()
     val state by produceState(initialValue = HomeState()) {
@@ -104,7 +107,9 @@ fun HomeScreen(
                 else "$month ${if (month > 1) "séances" else "séance"} ce mois-ci",
                 checkinHint = Repo.checkin()?.takeIf { it.adjust }?.let {
                     "Bilan nutrition : ${if (it.suggestedDelta > 0) "+" else ""}${it.suggestedDelta} kcal/j conseillés"
-                }
+                },
+                startLabel = Repo.onboarding().takeIf { !it.complete && !Repo.profile().onboardingDismissed }
+                    ?.let { "${it.label} · prochaine : ${it.next?.step?.title?.lowercase()}" }
             )
         }
     }
@@ -137,6 +142,16 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(18.dp))
+        state.startLabel?.let { label ->
+            BigAction(
+                icon = R.drawable.ic_target,
+                tint = MaterialTheme.colorScheme.primary,
+                title = "Bien démarrer",
+                subtitle = label,
+                onClick = onStart
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         TodayCard(state)
         state.checkinHint?.let { hint ->
             Text(

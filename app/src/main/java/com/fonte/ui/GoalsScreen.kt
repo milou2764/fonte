@@ -570,7 +570,7 @@ private val GoalDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/
  * ligne par ligne comme n'importe quel programme.
  */
 @Composable
-private fun GoalProgramDialog(onDismiss: () -> Unit, onCreate: (CoachPlan) -> Unit) {
+fun GoalProgramDialog(onDismiss: () -> Unit, onCreate: (CoachPlan) -> Unit) {
     val plan = remember { Repo.goalPlan() }
     val outlooks = remember { Repo.outlooks() }
 

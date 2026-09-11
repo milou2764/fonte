@@ -586,7 +586,7 @@ object Repo {
             """
             SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
                    height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight,
-                   maintenance_mode, target_updated_at, macro_split
+                   maintenance_mode, target_updated_at, macro_split, onboarding_dismissed
             FROM profile WHERE id = 1
             """.trimIndent(),
             null
@@ -608,7 +608,8 @@ object Repo {
                 goalWeight = c.doubleOrNull(12),
                 maintenanceMode = c.getString(13)?.let { name -> MaintenanceMode.entries.firstOrNull { it.name == name } },
                 targetUpdatedAt = c.getString(14)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-                macroSplit = c.getString(15)?.let { name -> MacroSplit.entries.firstOrNull { it.name == name } }
+                macroSplit = c.getString(15)?.let { name -> MacroSplit.entries.firstOrNull { it.name == name } },
+                onboardingDismissed = c.getInt(16) == 1
             )
         }
 
@@ -631,6 +632,7 @@ object Repo {
             put("maintenance_mode", profile.maintenanceMode?.name)
             put("target_updated_at", profile.targetUpdatedAt?.toString())
             put("macro_split", profile.macroSplit?.name)
+            put("onboarding_dismissed", if (profile.onboardingDismissed) 1 else 0)
         }
         db.insertWithOnConflict("profile", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -1308,6 +1310,18 @@ object Repo {
             }
         }
         return id
+    }
+
+    /** L'état du parcours « Bien démarrer », relu dans les données. */
+    fun onboarding(): OnboardingState = Onboarding.evaluate(
+        profile = profile(),
+        hasWeight = latestWeight() != null,
+        goalCount = goals().size,
+        hasActiveProgram = activeProgram() != null
+    )
+
+    fun dismissOnboarding() {
+        saveProfile(profile().copy(onboardingDismissed = true))
     }
 
     /** Nombre de séances distinctes où l'exercice a été travaillé. */

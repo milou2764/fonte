@@ -108,7 +108,8 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
                 goal_weight  REAL,
                 maintenance_mode TEXT,
                 target_updated_at TEXT,
-                macro_split TEXT
+                macro_split TEXT,
+                onboarding_dismissed INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -167,6 +168,7 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
             db.execSQL("ALTER TABLE program_item ADD COLUMN amrap INTEGER NOT NULL DEFAULT 0")
         }
         if (oldVersion < 14) db.execSQL("ALTER TABLE profile ADD COLUMN macro_split TEXT")
+        if (oldVersion < 15) db.execSQL("ALTER TABLE profile ADD COLUMN onboarding_dismissed INTEGER NOT NULL DEFAULT 0")
     }
 
     /** v9 → v10 : ce qu'il faut au calcul des besoins caloriques et à l'objectif de masse. */
@@ -403,7 +405,7 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
 
     companion object {
         private const val NAME = "fonte.db"
-        private const val VERSION = 14
+        private const val VERSION = 15
 
         private const val CABLE_CURL = "Curl biceps à la poulie"
 

@@ -267,7 +267,9 @@ data class Profile(
     /** Jour ISO du dernier changement de cible calorique : le bilan ne juge que la suite. */
     val targetUpdatedAt: LocalDate? = null,
     /** Répartition choisie ; null = celle recommandée pour l'objectif. */
-    val macroSplit: MacroSplit? = null
+    val macroSplit: MacroSplit? = null,
+    /** L'usager a demandé à ne plus voir la carte « Bien démarrer » sur l'accueil. */
+    val onboardingDismissed: Boolean = false
 ) {
     val age: Int?
         get() = birthDate?.let { Period.between(it, LocalDate.now()).years }

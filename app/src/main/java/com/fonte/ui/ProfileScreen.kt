@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +44,7 @@ private val DateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy
  * Les valeurs sont enregistrées à chaque frappe, sans bouton « valider ».
  */
 @Composable
-fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Unit) {
+fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Unit, onStart: () -> Unit) {
     var profile by remember { mutableStateOf(Repo.profile()) }
     var dateText by remember { mutableStateOf(profile.birthDate?.format(DateFmt) ?: "") }
     var calorieText by remember { mutableStateOf(profile.calorieGoal?.toString() ?: "") }
@@ -271,6 +272,10 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton(text = "Peser", onClick = onWeigh)
                 }
+            }
+
+            TextButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
+                Text("Parcours « Bien démarrer »")
             }
 
             Spacer(Modifier.height(12.dp))
