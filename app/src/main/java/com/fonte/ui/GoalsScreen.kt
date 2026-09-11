@@ -39,7 +39,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fonte.data.CoachPlan
 import com.fonte.data.ExerciseGoal
+import com.fonte.data.Outlook
+import com.fonte.data.Verdict
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import com.fonte.data.GoalRecord
 import com.fonte.data.Repo
 import com.fonte.data.SetEntry
@@ -57,9 +62,12 @@ fun GoalsScreen(
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
-    onVameval: () -> Unit
+    onVameval: () -> Unit,
+    onOpenProgram: (Long) -> Unit
 ) {
     val goals = remember { Repo.goals() }
+    val outlooks = remember { Repo.outlooks().associateBy { it.exerciseId } }
+    var proposing by remember { mutableStateOf(false) }
     val vameval = remember { Repo.vamevalGoal() }
     // La carte reste accessible après un abandon d'objectif : les tests, eux, restent.
     val hasVameval = remember { vameval != null || Repo.vamevalTests(limit = 1).isNotEmpty() }
@@ -100,7 +108,7 @@ fun GoalsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(goals, key = { it.exerciseId }) { goal ->
-                    GoalCard(goal = goal, onClick = { onEdit(goal.exerciseId) })
+                    GoalCard(goal = goal, outlook = outlooks[goal.exerciseId], onClick = { onEdit(goal.exerciseId) })
                 }
 
                 if (hasVameval) {
@@ -121,8 +129,25 @@ fun GoalsScreen(
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(text = "Ajouter un objectif", onClick = { choosing = true })
-            Spacer(Modifier.height(12.dp))
+            if (goals.any { !it.reached }) {
+                TextButton(onClick = { proposing = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Proposer un programme pour mes objectifs")
+                }
+                Spacer(Modifier.height(6.dp))
+            } else {
+                Spacer(Modifier.height(12.dp))
+            }
         }
+    }
+
+    if (proposing) {
+        GoalProgramDialog(
+            onDismiss = { proposing = false },
+            onCreate = { plan ->
+                proposing = false
+                onOpenProgram(Repo.createGoalProgram(plan))
+            }
+        )
     }
 
     if (choosing) {
@@ -217,7 +242,7 @@ private fun VamevalCard(goal: VamevalGoal?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GoalCard(goal: ExerciseGoal, onClick: () -> Unit) {
+private fun GoalCard(goal: ExerciseGoal, outlook: Outlook?, onClick: () -> Unit) {
     val accent = if (goal.reached) MaterialTheme.colorScheme.secondary
     else MaterialTheme.colorScheme.primary
 
@@ -240,6 +265,18 @@ private fun GoalCard(goal: ExerciseGoal, onClick: () -> Unit) {
                     if (goal.reached) "✓ atteint" else "${Math.round(goal.progress * 100)} %",
                     style = MaterialTheme.typography.titleMedium,
                     color = accent
+                )
+            }
+            outlook?.let { o ->
+                Text(
+                    o.label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = when (o.verdict) {
+                        Verdict.REALISTE -> MaterialTheme.colorScheme.secondary
+                        Verdict.AMBITIEUX -> MaterialTheme.colorScheme.primary
+                        Verdict.IRREALISTE -> MaterialTheme.colorScheme.error
+                        null -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
             }
             Text(
@@ -318,7 +355,9 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
 
     var weightText by remember { mutableStateOf(existing?.targetWeight?.let { fmtWeight(it) } ?: "") }
     var repsText by remember { mutableStateOf(existing?.targetReps?.toString() ?: "") }
+    var dateText by remember { mutableStateOf(existing?.targetDate?.format(GoalDateFmt) ?: "") }
     var confirmDelete by remember { mutableStateOf(false) }
+    val targetDate = runCatching { LocalDate.parse(dateText, GoalDateFmt) }.getOrNull()
 
     val weight = weightText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
     val reps = repsText.toIntOrNull()?.takeIf { it > 0 }
@@ -411,6 +450,32 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+            Spacer(Modifier.height(20.dp))
+            OutlinedTextField(
+                value = dateText,
+                onValueChange = { raw ->
+                    val digits = raw.filter { it.isDigit() }.take(8)
+                    dateText = buildString {
+                        digits.forEachIndexed { i, c ->
+                            if (i == 2 || i == 4) append('/')
+                            append(c)
+                        }
+                    }
+                },
+                label = { Text("Date cible") },
+                placeholder = { Text("JJ/MM/AAAA · facultatif") },
+                supportingText = {
+                    Text(
+                        if (targetDate != null) "L'app jugera si c'est réaliste à ton niveau."
+                        else "Sans date, l'app estime combien de semaines il faudrait."
+                    )
+                },
+                isError = dateText.length == 10 && targetDate == null,
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth()
+            )
             val repChips = remember(longest) { repTargets(longest?.reps) }
             Spacer(Modifier.height(10.dp))
             FlowRow(
@@ -446,7 +511,7 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
                 text = "Enregistrer l'objectif",
                 enabled = weight != null || reps != null,
                 onClick = {
-                    Repo.saveGoal(exerciseId, reps, weight)
+                    Repo.saveGoal(exerciseId, reps, weight, targetDate)
                     onDone()
                 }
             )
@@ -495,4 +560,63 @@ private fun weightTargets(heaviest: Double?): List<Double> {
 private fun repTargets(longest: Int?): List<Int> {
     if (longest == null || longest <= 0) return listOf(8, 10, 12, 15)
     return listOf(1, 2, 5).map { longest + it }
+}
+
+private val GoalDateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+/**
+ * Le programme proposé pour les objectifs en cours, tel qu'il sera créé : niveau
+ * retenu, jours et lignes, consignes de progression. L'usager le retouche ensuite
+ * ligne par ligne comme n'importe quel programme.
+ */
+@Composable
+private fun GoalProgramDialog(onDismiss: () -> Unit, onCreate: (CoachPlan) -> Unit) {
+    val plan = remember { Repo.goalPlan() }
+    val outlooks = remember { Repo.outlooks() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Programme pour tes objectifs") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Niveau retenu : ${plan.level.label.lowercase()} (${plan.level.detail}), le plus prudent " +
+                        "des mouvements visés.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                outlooks.forEach { o ->
+                    Text(
+                        "· ${o.exerciseName} : ${o.level.level.label.lowercase()}, ${o.level.basis}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                plan.days.forEachIndexed { index, day ->
+                    Text("Jour ${index + 1} · ${day.name}", style = MaterialTheme.typography.titleMedium)
+                    day.items.forEach { item ->
+                        Text("· ${item.label}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                }
+                plan.warning?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(6.dp))
+                }
+                plan.notes.forEach {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onCreate(plan) }, enabled = plan.days.isNotEmpty()) { Text("Créer le programme") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+    )
 }

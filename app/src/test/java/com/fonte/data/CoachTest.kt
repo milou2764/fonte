@@ -1,0 +1,136 @@
+package com.fonte.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class CoachTest {
+
+    private val today = LocalDate.of(2026, 9, 11)
+
+    @Test
+    fun `level from strength standards, scaled for women`() {
+        assertEquals(StrengthLevel.DEBUTANT, Coach.level("Squat", 70.0, 80.0, Sex.HOMME, 100).level)
+        assertEquals(StrengthLevel.INTERMEDIAIRE, Coach.level("Squat", 100.0, 80.0, Sex.HOMME, 0).level)
+        assertEquals(StrengthLevel.AVANCE, Coach.level("Squat", 125.0, 80.0, Sex.HOMME, 0).level)
+        // 70 % des seuils pour une femme : 1,05 × le poids de corps est déjà avancé.
+        assertEquals(StrengthLevel.AVANCE, Coach.level("squat", 63.0, 60.0, Sex.FEMME, 0).level)
+        assertTrue(Coach.level("Squat", 100.0, 80.0, Sex.HOMME, 0).basis.contains("1,25"))
+    }
+
+    @Test
+    fun `level from experience when there is no standard or no strength`() {
+        assertEquals(StrengthLevel.DEBUTANT, Coach.level("Curl barre", 40.0, 80.0, Sex.HOMME, 5).level)
+        assertEquals(StrengthLevel.INTERMEDIAIRE, Coach.level("Curl barre", 40.0, 80.0, Sex.HOMME, 30).level)
+        assertEquals(StrengthLevel.AVANCE, Coach.level("Curl barre", 40.0, 80.0, Sex.HOMME, 80).level)
+        assertEquals(StrengthLevel.DEBUTANT, Coach.level("Squat", null, 80.0, Sex.HOMME, 3).level)
+        assertTrue(Coach.level("Curl barre", null, null, null, 30).basis.contains("30 séances"))
+    }
+
+    @Test
+    fun `goal one rep max comes from the target set`() {
+        assertEquals(100.0, Coach.goalOneRm(null, 100.0)!!, 0.0)
+        assertEquals(116.7, Coach.goalOneRm(5, 100.0)!!, 0.0)
+        assertNull(Coach.goalOneRm(12, null))
+    }
+
+    private fun goal(weight: Double?, reps: Int?, date: LocalDate?) = ExerciseGoal(
+        exerciseId = 1, exerciseName = "Squat", targetReps = reps, targetWeight = weight,
+        createdAt = 0, achievedBy = null, bestSet = null, targetDate = date
+    )
+    private val inter = LevelEstimate(StrengthLevel.INTERMEDIAIRE, "test")
+
+    @Test
+    fun `outlook is realistic when the weeks needed fit before the date`() {
+        // 100 → 110 kg à 1,25 kg/sem = 8 semaines ; 10 semaines disponibles.
+        val o = Coach.outlook(goal(110.0, null, today.plusWeeks(10)), 100.0, inter, lower = true, today = today)!!
+        assertEquals(10.0, o.gainKg, 0.0)
+        assertEquals(8, o.weeksNeeded)
+        assertEquals(10, o.weeksAvailable)
+        assertEquals(Verdict.REALISTE, o.verdict)
+        assertEquals(today.plusWeeks(8), o.suggestedDate)
+        assertTrue(o.label.startsWith("Réaliste"))
+    }
+
+    @Test
+    fun `outlook is ambitious up to 1 point 5 times the available weeks, then unrealistic`() {
+        val ambitious = Coach.outlook(goal(110.0, null, today.plusWeeks(6)), 100.0, inter, true, today)!!
+        assertEquals(Verdict.AMBITIEUX, ambitious.verdict)          // 8 semaines pour 6
+        val unrealistic = Coach.outlook(goal(110.0, null, today.plusWeeks(4)), 100.0, inter, true, today)!!
+        assertEquals(Verdict.IRREALISTE, unrealistic.verdict)       // 8 semaines pour 4
+    }
+
+    @Test
+    fun `outlook without a date or without strength has no verdict`() {
+        val noDate = Coach.outlook(goal(110.0, null, null), 100.0, inter, true, today)!!
+        assertNull(noDate.verdict)
+        assertEquals(8, noDate.weeksNeeded)
+        val noStrength = Coach.outlook(goal(110.0, null, today.plusWeeks(4)), null, inter, true, today)!!
+        assertNull(noStrength.verdict)
+        assertTrue(noStrength.label.contains("Force inconnue"))
+    }
+
+    @Test
+    fun `an already reachable goal needs zero weeks`() {
+        val o = Coach.outlook(goal(90.0, null, today.plusWeeks(4)), 100.0, inter, true, today)!!
+        assertEquals(0, o.weeksNeeded)
+        assertEquals(Verdict.REALISTE, o.verdict)
+        assertTrue(o.label.contains("Déjà à portée"))
+    }
+
+    @Test
+    fun `a rep-only goal has no strength outlook`() {
+        assertNull(Coach.outlook(goal(null, 12, today.plusWeeks(4)), 100.0, inter, false, today))
+    }
+
+    @Test
+    fun `weekly gains fall with the level and are larger for the lower body`() {
+        assertTrue(Coach.weeklyGainKg(StrengthLevel.DEBUTANT, true) > Coach.weeklyGainKg(StrengthLevel.INTERMEDIAIRE, true))
+        assertTrue(Coach.weeklyGainKg(StrengthLevel.INTERMEDIAIRE, true) > Coach.weeklyGainKg(StrengthLevel.AVANCE, true))
+        assertTrue(Coach.weeklyGainKg(StrengthLevel.DEBUTANT, true) > Coach.weeklyGainKg(StrengthLevel.DEBUTANT, false))
+        assertEquals(StrengthLevel.DEBUTANT, Coach.overallLevel(listOf(StrengthLevel.AVANCE, StrengthLevel.DEBUTANT)))
+    }
+
+    private val squat = Prilepin.PlanExercise(1, "Squat", Muscle.QUADRICEPS)
+    private val bench = Prilepin.PlanExercise(2, "Développé couché", Muscle.PECTORAUX)
+    private val legPress = Prilepin.PlanExercise(3, "Presse à cuisses", Muscle.QUADRICEPS)
+
+    @Test
+    fun `a novice plan alternates two days of 3 x 5 with the last set to the max`() {
+        val plan = Coach.plan(StrengthLevel.DEBUTANT, listOf(squat, bench)) { if (it == squat) legPress else null }
+        assertEquals(2, plan.days.size)
+        assertNull(plan.warning)
+        val lower = plan.days[0]
+        assertEquals("Bas du corps · 3 × 5", lower.name)
+        assertEquals(listOf(squat, legPress), lower.items.map { it.exercise })
+        val main = lower.items[0]
+        assertEquals(3, main.sets); assertEquals(5, main.reps); assertEquals(75.0, main.percent!!, 0.0); assertTrue(main.amrap)
+        val assist = lower.items[1]
+        assertEquals(10, assist.reps); assertNull(assist.percent); assertFalse(assist.amrap)
+        assertTrue(plan.notes.any { it.contains("Débutant") })
+    }
+
+    @Test
+    fun `an intermediate plan follows the Prilepin wave with the max set on heavy days only`() {
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench)) { null }
+        assertEquals(6, plan.days.size)
+        assertEquals("Bas du corps · lourd", plan.days[0].name)
+        assertTrue(plan.days[0].items.single().amrap)
+        assertFalse(plan.days[2].items.single().amrap)          // léger
+        assertEquals(65.0, plan.days[2].items.single().percent!!, 0.0)
+        plan.days.zipWithNext().forEach { (a, b) ->
+            assertTrue(a.items.map { it.exercise.id }.intersect(b.items.map { it.exercise.id }.toSet()).isEmpty())
+        }
+    }
+
+    @Test
+    fun `a single-muscle selection warns and gives one day`() {
+        val plan = Coach.plan(StrengthLevel.DEBUTANT, listOf(bench)) { null }
+        assertEquals(1, plan.days.size)
+        assertTrue(plan.warning!!.contains("repos"))
+        assertTrue(Coach.plan(StrengthLevel.DEBUTANT, emptyList()) { null }.days.isEmpty())
+    }
+}

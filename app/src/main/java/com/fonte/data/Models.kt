@@ -319,7 +319,9 @@ data class ExerciseGoal(
     /** Série qui s'en approche le plus, pour situer le chemin restant. */
     val bestSet: SetEntry?,
     /** Le record sur cet objectif et ce qui s'est passé depuis. */
-    val record: GoalRecord? = null
+    val record: GoalRecord? = null,
+    /** Date à laquelle on veut y être, facultative : elle permet de juger le réalisme. */
+    val targetDate: LocalDate? = null
 ) {
     val reached: Boolean get() = achievedBy != null
 
@@ -492,14 +494,17 @@ data class ProgramItem(
     val weight: Double?,
     val strength: StrengthRef? = null,
     /** Récupération prescrite entre les séries ; null = celle que l'app suggère. */
-    val restSeconds: Int? = null
+    val restSeconds: Int? = null,
+    /** Dernière série au maximum de répétitions propres. */
+    val amrap: Boolean = false
 ) {
     /** « récup 3 min », ou null quand rien n'est prescrit. */
     val restLabel: String? get() = restSeconds?.takeIf { it > 0 }?.let { "récup ${fmtRest(it)}" }
 
-    /** « 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min » */
+    /** « 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min · dernière au max » */
     val prescriptionLabel: String
-        get() = "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "")
+        get() = "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
+            (if (amrap) " · dernière au max" else "")
 
     val loadKind: LoadKind
         get() = when {

@@ -136,7 +136,8 @@ private fun AppRoot() {
             onBack = { nav.pop() },
             onAdd = { nav.push(Screen.PickGoalExercise) },
             onEdit = { exerciseId -> nav.push(Screen.EditGoal(exerciseId)) },
-            onVameval = { nav.push(Screen.Vameval) }
+            onVameval = { nav.push(Screen.Vameval) },
+            onOpenProgram = { programId -> nav.push(Screen.ProgramDetail(programId)) }
         )
 
         Screen.Vameval -> VamevalScreen(
@@ -192,7 +193,8 @@ private fun AppRoot() {
             onTestOneRm = { exerciseId -> nav.push(Screen.OneRmTest(exerciseId)) },
             onPickWeight = { exerciseId, reps ->
                 nav.push(Screen.PickWeight(screen.sessionId, exerciseId, reps))
-            }
+            },
+            onPickReps = { exerciseId -> nav.push(Screen.PickReps(screen.sessionId, exerciseId)) }
         )
 
         is Screen.PickExercise -> PickExerciseScreen(

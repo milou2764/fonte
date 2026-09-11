@@ -71,7 +71,9 @@ fun SessionScreen(
     onBack: () -> Unit,
     onAddSet: () -> Unit,
     onTestOneRm: (Long) -> Unit,
-    onPickWeight: (Long, Int) -> Unit
+    onPickWeight: (Long, Int) -> Unit,
+    /** Série au maximum : on demande les reps faites, la masse suivra. */
+    onPickReps: (Long) -> Unit
 ) {
     var sets by remember { mutableStateOf(Repo.sessionSets(sessionId)) }
     var dismissedOneRm by remember { mutableStateOf(setOf<Long>()) }
@@ -97,8 +99,13 @@ fun SessionScreen(
         }
     }
 
-    fun logPrescribed(item: ProgramItem) {
+    fun logPrescribed(item: ProgramItem, done: Int) {
         attach(item.dayId)
+        // Dernière série au max : le nombre de reps est ce qu'on veut savoir.
+        if (item.amrap && done >= item.sets - 1) {
+            onPickReps(item.exerciseId)
+            return
+        }
         val prescribed = item.resolvedWeight
         if (prescribed == null && item.loadKind == LoadKind.POURCENT) {
             // Pourcentage d'un 1RM inconnu : la charge se choisit à la main.
@@ -371,7 +378,7 @@ private fun ProgramPanel(
     programName: String,
     day: ProgramDay,
     sets: List<SetEntry>,
-    onLog: (ProgramItem) -> Unit,
+    onLog: (ProgramItem, Int) -> Unit,
     onChangeDay: () -> Unit
 ) {
     val done = day.items.sumOf { minOf(it.doneIn(sets), it.sets) }
@@ -405,7 +412,8 @@ private fun ProgramPanel(
             } else {
                 Spacer(Modifier.height(6.dp))
                 day.items.forEach { item ->
-                    PrescriptionRow(item = item, done = item.doneIn(sets), onLog = { onLog(item) })
+                    val done = item.doneIn(sets)
+                    PrescriptionRow(item = item, done = done, onLog = { onLog(item, done) })
                 }
                 Spacer(Modifier.height(4.dp))
                 val label = "$done ${if (done > 1) "séries" else "série"} sur ${day.setCount}"

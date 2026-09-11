@@ -804,7 +804,7 @@ object Repo {
      * Fixe ou remplace l'objectif de l'exercice. Passer deux cibles nulles revient à
      * l'abandonner : un objectif vide n'existe pas.
      */
-    fun saveGoal(exerciseId: Long, targetReps: Int?, targetWeight: Double?) {
+    fun saveGoal(exerciseId: Long, targetReps: Int?, targetWeight: Double?, targetDate: LocalDate? = null) {
         if (targetReps == null && targetWeight == null) {
             deleteGoal(exerciseId)
             return
@@ -812,6 +812,7 @@ object Repo {
         val values = ContentValues().apply {
             put("target_reps", targetReps)
             put("target_weight", targetWeight)
+            put("target_date", targetDate?.toString())
         }
         // Mise à jour plutôt que remplacement : la date de création est ce qui dit
         // depuis quand le cap est visé, elle ne doit pas repartir à zéro à chaque retouche.
@@ -832,12 +833,13 @@ object Repo {
         val name: String,
         val reps: Int?,
         val weight: Double?,
-        val createdAt: Long
+        val createdAt: Long,
+        val targetDate: LocalDate?
     )
 
     private fun goalTargets(exerciseId: Long?): List<GoalTarget> {
         val sql = """
-            SELECT g.exercise_id, e.name, g.target_reps, g.target_weight, g.created_at
+            SELECT g.exercise_id, e.name, g.target_reps, g.target_weight, g.created_at, g.target_date
             FROM exercise_goal g JOIN exercise e ON e.id = g.exercise_id
             ${if (exerciseId != null) "WHERE g.exercise_id = ?" else ""}
             ORDER BY g.created_at DESC
@@ -850,7 +852,8 @@ object Repo {
                     name = c.getString(1),
                     reps = if (c.isNull(2)) null else c.getInt(2),
                     weight = if (c.isNull(3)) null else c.getDouble(3),
-                    createdAt = c.getLong(4)
+                    createdAt = c.getLong(4),
+                    targetDate = c.getString(5)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                 )
             }
         }
@@ -862,6 +865,7 @@ object Repo {
         targetReps = target.reps,
         targetWeight = target.weight,
         createdAt = target.createdAt,
+        targetDate = target.targetDate,
         achievedBy = firstSetMeeting(target.exerciseId, target.reps ?: 1, target.weight ?: 0.0),
         bestSet = bestSetTowardGoal(target.exerciseId, target.reps, target.weight),
         record = goalRecord(target.exerciseId, target.reps, target.weight)
@@ -1304,6 +1308,70 @@ object Repo {
         return id
     }
 
+    /** Nombre de séances distinctes où l'exercice a été travaillé. */
+    fun exerciseSessionCount(exerciseId: Long): Int =
+        count("SELECT COUNT(DISTINCT session_id) FROM set_entry WHERE exercise_id = ?", arrayOf(exerciseId.toString()))
+
+    /** Niveau estimé sur un exercice : standards de force quand ils existent, sinon l'expérience. */
+    fun levelFor(exerciseId: Long, exerciseName: String): LevelEstimate =
+        Coach.level(
+            exerciseName = exerciseName,
+            oneRm = strengthRef(exerciseId)?.weight,
+            bodyWeight = latestWeight()?.weight,
+            sex = profile().sex,
+            sessions = exerciseSessionCount(exerciseId)
+        )
+
+    /** Le réalisme de chaque objectif de charge en cours, dans l'ordre des objectifs. */
+    fun outlooks(): List<Outlook> {
+        val muscles = exercisesByUsage().associateBy { it.id }
+        return goals().filter { !it.reached }.mapNotNull { goal ->
+            val exercise = muscles[goal.exerciseId]
+            val plan = Prilepin.PlanExercise(goal.exerciseId, goal.exerciseName, exercise?.muscle)
+            Coach.outlook(
+                goal = goal,
+                currentOneRm = strengthRef(goal.exerciseId)?.weight,
+                level = levelFor(goal.exerciseId, goal.exerciseName),
+                lower = Prilepin.isLowerBody(plan)
+            )
+        }
+    }
+
+    /**
+     * Le programme qui vise les objectifs en cours : les mouvements visés en
+     * principal, un exercice d'assistance du même muscle (le plus pratiqué) chacun.
+     */
+    fun goalPlan(): CoachPlan {
+        val exercises = exercisesByUsage()
+        val byId = exercises.associateBy { it.id }
+        val pending = goals().filter { !it.reached }
+        val mains = pending.map { Prilepin.PlanExercise(it.exerciseId, it.exerciseName, byId[it.exerciseId]?.muscle) }
+        val mainIds = mains.map { it.id }.toSet()
+        val level = Coach.overallLevel(pending.map { levelFor(it.exerciseId, it.exerciseName).level })
+        return Coach.plan(level, mains) { main ->
+            main.muscle?.let { muscle ->
+                exercises.firstOrNull { it.muscle == muscle && it.id !in mainIds }
+                    ?.let { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
+            }
+        }
+    }
+
+    fun createGoalProgram(plan: CoachPlan, name: String = "Objectifs · ${plan.level.label.lowercase()}"): Long {
+        val id = createProgram(name)
+        val firstDay = programDays(id).first().id
+        plan.days.forEachIndexed { index, day ->
+            val dayId = if (index == 0) firstDay.also { renameProgramDay(it, day.name) } else addProgramDay(id, day.name)
+            day.items.forEach { item ->
+                saveProgramItem(
+                    dayId = dayId, itemId = null, exerciseId = item.exercise.id,
+                    sets = item.sets, reps = item.reps, percent = item.percent, weight = null,
+                    restSeconds = item.restSeconds, amrap = item.amrap
+                )
+            }
+        }
+        return id
+    }
+
     /** Les exercices demandés, avec leur muscle, dans l'ordre du catalogue. */
     fun planExercises(exerciseIds: List<Long>): List<Prilepin.PlanExercise> {
         val wanted = exerciseIds.toSet()
@@ -1396,7 +1464,7 @@ object Repo {
     private fun programItems(dayId: Long, refs: Map<Long, StrengthRef>): List<ProgramItem> {
         val sql = """
             SELECT i.id, i.day_id, i.exercise_id, e.name, i.position, i.sets, i.reps, i.percent_1rm, i.weight,
-                   i.rest_seconds
+                   i.rest_seconds, i.amrap
             FROM program_item i JOIN exercise e ON e.id = i.exercise_id
             WHERE i.day_id = ? ORDER BY i.position ASC
         """.trimIndent()
@@ -1414,7 +1482,8 @@ object Repo {
                     percentOneRm = if (c.isNull(7)) null else c.getDouble(7),
                     weight = if (c.isNull(8)) null else c.getDouble(8),
                     strength = refs[exerciseId],
-                    restSeconds = if (c.isNull(9)) null else c.getInt(9)
+                    restSeconds = if (c.isNull(9)) null else c.getInt(9),
+                    amrap = c.getInt(10) == 1
                 )
             }
         }
@@ -1439,7 +1508,8 @@ object Repo {
         reps: Int,
         percent: Double?,
         weight: Double?,
-        restSeconds: Int? = null
+        restSeconds: Int? = null,
+        amrap: Boolean = false
     ): Long {
         require(percent == null || weight == null) { "charge prescrite deux fois" }
         val values = ContentValues().apply {
@@ -1449,6 +1519,7 @@ object Repo {
             put("percent_1rm", percent)
             put("weight", weight)
             put("rest_seconds", restSeconds?.takeIf { it > 0 })
+            put("amrap", if (amrap) 1 else 0)
         }
         if (itemId != null) {
             db.update("program_item", values, "id = ?", arrayOf(itemId.toString()))
