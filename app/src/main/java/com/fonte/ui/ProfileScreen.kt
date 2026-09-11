@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import com.fonte.data.ActivityLevel
 import com.fonte.data.Profile
 import com.fonte.data.Repo
 import com.fonte.data.Sex
@@ -42,13 +43,15 @@ private val DateFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy
  * Les valeurs sont enregistrées à chaque frappe, sans bouton « valider ».
  */
 @Composable
-fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit) {
+fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Unit) {
     var profile by remember { mutableStateOf(Repo.profile()) }
     var dateText by remember { mutableStateOf(profile.birthDate?.format(DateFmt) ?: "") }
     var calorieText by remember { mutableStateOf(profile.calorieGoal?.toString() ?: "") }
     var proteinText by remember { mutableStateOf(profile.proteinGoal?.let { fmtWeight(it) } ?: "") }
     var fatText by remember { mutableStateOf(profile.fatGoal?.let { fmtWeight(it) } ?: "") }
     var carbsText by remember { mutableStateOf(profile.carbsGoal?.let { fmtWeight(it) } ?: "") }
+    var heightText by remember { mutableStateOf(profile.heightCm?.let { fmtWeight(it) } ?: "") }
+    var bodyFatText by remember { mutableStateOf(profile.bodyFat?.let { fmtWeight(it) } ?: "") }
     val latestWeight = remember { Repo.latestWeight() }
 
     fun save(updated: Profile) {
@@ -109,6 +112,85 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit) {
                             label = { Text(sex.label) }
                         )
                     }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = heightText,
+                    onValueChange = {
+                        heightText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
+                        save(profile.copy(heightCm = heightText.replace(',', '.').toDoubleOrNull()))
+                    },
+                    label = { Text("Taille") },
+                    suffix = { Text("cm") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = bodyFatText,
+                    onValueChange = {
+                        bodyFatText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(4)
+                        save(profile.copy(bodyFat = bodyFatText.replace(',', '.').toDoubleOrNull()))
+                    },
+                    label = { Text("Masse grasse") },
+                    suffix = { Text("%") },
+                    placeholder = { Text("facultatif") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Column {
+                Text(
+                    "ACTIVITÉ HORS ENTRAÎNEMENT",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ActivityLevel.entries.forEach { level ->
+                        FilterChip(
+                            selected = profile.activity == level,
+                            onClick = { save(profile.copy(activity = if (profile.activity == level) null else level)) },
+                            label = { Text(level.label) }
+                        )
+                    }
+                }
+                profile.activity?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        it.detail,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        "BESOINS CALORIQUES",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Maintenance calculée depuis ton profil et tes séances, puis objectif de " +
+                            "masse et vitesse : l'app remplit les objectifs ci-dessous.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    PrimaryButton(text = "Calculer mes besoins", onClick = onNutrition)
                 }
             }
 

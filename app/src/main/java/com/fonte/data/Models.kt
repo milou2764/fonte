@@ -251,7 +251,17 @@ data class Profile(
     val calorieGoal: Int? = null,
     val proteinGoal: Double? = null,
     val fatGoal: Double? = null,
-    val carbsGoal: Double? = null
+    val carbsGoal: Double? = null,
+    val heightCm: Double? = null,
+    /** Masse grasse en %, facultative : elle permet Katch-McArdle. */
+    val bodyFat: Double? = null,
+    val activity: ActivityLevel? = null,
+    val massGoal: MassGoal? = null,
+    /** Vitesse choisie, en % du poids par semaine (signée) ; null = maintien. */
+    val ratePct: Double? = null,
+    /** Écart libre en kcal/jour, qui prime sur la vitesse quand il est donné. */
+    val customDelta: Int? = null,
+    val goalWeight: Double? = null
 ) {
     val age: Int?
         get() = birthDate?.let { Period.between(it, LocalDate.now()).years }

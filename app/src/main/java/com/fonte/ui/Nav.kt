@@ -28,6 +28,8 @@ sealed interface Screen {
     data object Stats : Screen
     data object Profile : Screen
     data object Weigh : Screen
+    /** Besoins caloriques, objectif de masse et macros. */
+    data object Nutrition : Screen
     data class OneRmTest(val exerciseId: Long) : Screen
     data object OneRmList : Screen
     data class OneRmDetail(val exerciseId: Long) : Screen

@@ -98,7 +98,14 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
                 calorie_goal INTEGER,
                 protein_goal REAL,
                 fat_goal     REAL,
-                carbs_goal   REAL
+                carbs_goal   REAL,
+                height_cm    REAL,
+                body_fat     REAL,
+                activity     TEXT,
+                mass_goal    TEXT,
+                rate_pct     REAL,
+                custom_delta INTEGER,
+                goal_weight  REAL
             )
             """.trimIndent()
         )
@@ -149,6 +156,15 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
         if (oldVersion < 7) addExerciseMetadata(db)
         if (oldVersion < 8) addMacros(db)
         if (oldVersion < 9) addMacroGoalsAndRest(db)
+        if (oldVersion < 10) addEnergyProfile(db)
+    }
+
+    /** v9 → v10 : ce qu'il faut au calcul des besoins caloriques et à l'objectif de masse. */
+    private fun addEnergyProfile(db: SQLiteDatabase) {
+        for (column in listOf(
+            "height_cm REAL", "body_fat REAL", "activity TEXT", "mass_goal TEXT",
+            "rate_pct REAL", "custom_delta INTEGER", "goal_weight REAL"
+        )) db.execSQL("ALTER TABLE profile ADD COLUMN $column")
     }
 
     /**
@@ -375,7 +391,7 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
 
     companion object {
         private const val NAME = "fonte.db"
-        private const val VERSION = 9
+        private const val VERSION = 10
 
         private const val CABLE_CURL = "Curl biceps à la poulie"
 

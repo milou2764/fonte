@@ -26,6 +26,7 @@ import com.fonte.ui.GoalsScreen
 import com.fonte.ui.HomeScreen
 import com.fonte.ui.MealAmountScreen
 import com.fonte.ui.MealsScreen
+import com.fonte.ui.NutritionScreen
 import com.fonte.ui.OneRmDetailScreen
 import com.fonte.ui.OneRmListScreen
 import com.fonte.ui.OneRmTestScreen
@@ -266,6 +267,13 @@ private fun AppRoot() {
 
         Screen.Profile -> ProfileScreen(
             onBack = { nav.pop() },
+            onWeigh = { nav.push(Screen.Weigh) },
+            onNutrition = { nav.push(Screen.Nutrition) }
+        )
+
+        Screen.Nutrition -> NutritionScreen(
+            onBack = { nav.pop() },
+            onProfile = { nav.pop() },
             onWeigh = { nav.push(Screen.Weigh) }
         )
 

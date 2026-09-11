@@ -524,7 +524,11 @@ object Repo {
 
     fun profile(): Profile =
         db.rawQuery(
-            "SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal FROM profile WHERE id = 1",
+            """
+            SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
+                   height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight
+            FROM profile WHERE id = 1
+            """.trimIndent(),
             null
         ).use { c ->
             if (!c.moveToFirst()) return Profile()
@@ -534,7 +538,14 @@ object Repo {
                 calorieGoal = if (c.isNull(2)) null else c.getInt(2),
                 proteinGoal = c.doubleOrNull(3),
                 fatGoal = c.doubleOrNull(4),
-                carbsGoal = c.doubleOrNull(5)
+                carbsGoal = c.doubleOrNull(5),
+                heightCm = c.doubleOrNull(6),
+                bodyFat = c.doubleOrNull(7),
+                activity = c.getString(8)?.let { name -> ActivityLevel.entries.firstOrNull { it.name == name } },
+                massGoal = c.getString(9)?.let { name -> MassGoal.entries.firstOrNull { it.name == name } },
+                ratePct = c.doubleOrNull(10),
+                customDelta = if (c.isNull(11)) null else c.getInt(11),
+                goalWeight = c.doubleOrNull(12)
             )
         }
 
@@ -547,8 +558,45 @@ object Repo {
             put("protein_goal", profile.proteinGoal)
             put("fat_goal", profile.fatGoal)
             put("carbs_goal", profile.carbsGoal)
+            put("height_cm", profile.heightCm)
+            put("body_fat", profile.bodyFat)
+            put("activity", profile.activity?.name)
+            put("mass_goal", profile.massGoal?.name)
+            put("rate_pct", profile.ratePct)
+            put("custom_delta", profile.customDelta)
+            put("goal_weight", profile.goalWeight)
         }
         db.insertWithOnConflict("profile", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /**
+     * Minutes d'entraînement par semaine, d'après les séances des [days] derniers
+     * jours : de la première à la dernière série, plus la récup de la dernière, avec
+     * un plancher de 20 min (échauffement non enregistré) et un plafond de 3 h. Sans
+     * séance, la valeur par défaut de [Nutrition].
+     */
+    fun trainingMinutesPerWeek(days: Int = 28): Int {
+        val since = LocalDate.now().minusDays((days - 1).toLong()).toString()
+        val sessions = db.rawQuery(
+            """
+            SELECT ses.day, MIN(s.performed_at), MAX(s.performed_at),
+                   (SELECT rest_seconds FROM set_entry WHERE session_id = ses.id ORDER BY performed_at DESC LIMIT 1)
+            FROM session ses JOIN set_entry s ON s.session_id = ses.id
+            WHERE ses.day >= ? GROUP BY ses.id
+            """.trimIndent(),
+            arrayOf(since)
+        ).use {
+            it.mapAll { c ->
+                val span = (c.getLong(2) - c.getLong(1)) / 60_000.0 + c.getInt(3) / 60.0
+                c.getString(0) to span.coerceIn(20.0, 180.0)
+            }
+        }
+        if (sessions.isEmpty()) return Nutrition.DEFAULT_TRAINING_MINUTES_PER_WEEK
+        // Fenêtre réelle : quelqu'un qui n'a que dix jours d'historique n'est pas
+        // « inactif » les dix-huit autres.
+        val first = sessions.minOf { it.first }
+        val window = (LocalDate.now().toEpochDay() - LocalDate.parse(first).toEpochDay() + 1).coerceIn(7, days.toLong())
+        return Math.round(sessions.sumOf { it.second } * 7.0 / window).toInt()
     }
 
     // ------------------------------------------------------------------ pesées
