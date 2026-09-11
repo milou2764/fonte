@@ -272,8 +272,13 @@ private fun TodayCard(state: HomeState) {
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        if (state.totals.fat > 0 || state.totals.carbs > 0) {
-            MacroLine(fat = state.totals.fat, carbs = state.totals.carbs, missing = 0)
+        if (state.totals.fat > 0 || state.totals.carbs > 0 ||
+            state.profile.fatGoal != null || state.profile.carbsGoal != null
+        ) {
+            MacroLine(
+                fat = state.totals.fat, carbs = state.totals.carbs, missing = 0,
+                fatGoal = state.profile.fatGoal, carbsGoal = state.profile.carbsGoal
+            )
         }
         }
     }

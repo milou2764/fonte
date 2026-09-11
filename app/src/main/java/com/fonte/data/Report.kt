@@ -59,6 +59,10 @@ object Report {
             "- Objectif protéines : " +
                 (profile.proteinGoal?.let { "${num(it)} g/jour" } ?: "non renseigné")
         )
+        sb.appendLine(
+            "- Objectif lipides : " + (profile.fatGoal?.let { "${num(it)} g/jour" } ?: "non renseigné") +
+                ", glucides : " + (profile.carbsGoal?.let { "${num(it)} g/jour" } ?: "non renseigné")
+        )
 
         val weights = Repo.weightsBetween(from.toString(), to.toString())
         val current = weights.lastOrNull() ?: Repo.latestWeight()
@@ -176,7 +180,10 @@ object Report {
             val avgCarbs = eatingDays.sumOf { it.carbs } / eatingDays.size
             val incomplete = eatingDays.count { !it.macrosComplete }
             sb.appendLine(
-                "- Lipides : ${num(avgFat)} g/jour, glucides : ${num(avgCarbs)} g/jour en moyenne" +
+                "- Lipides : ${num(avgFat)} g/jour en moyenne" + goalGap(avgFat, profile.fatGoal, "g")
+            )
+            sb.appendLine(
+                "- Glucides : ${num(avgCarbs)} g/jour en moyenne" + goalGap(avgCarbs, profile.carbsGoal, "g") +
                     if (incomplete > 0) " (valeurs partielles : $incomplete jours ont des plats sans lipides/glucides)"
                     else ""
             )

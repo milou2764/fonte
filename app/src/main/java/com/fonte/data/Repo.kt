@@ -523,13 +523,18 @@ object Repo {
     // ------------------------------------------------------------------ profil
 
     fun profile(): Profile =
-        db.rawQuery("SELECT birth_date, sex, calorie_goal, protein_goal FROM profile WHERE id = 1", null).use { c ->
+        db.rawQuery(
+            "SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal FROM profile WHERE id = 1",
+            null
+        ).use { c ->
             if (!c.moveToFirst()) return Profile()
             Profile(
                 birthDate = c.getString(0)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 sex = c.getString(1)?.let { name -> Sex.entries.firstOrNull { it.name == name } },
                 calorieGoal = if (c.isNull(2)) null else c.getInt(2),
-                proteinGoal = if (c.isNull(3)) null else c.getDouble(3)
+                proteinGoal = c.doubleOrNull(3),
+                fatGoal = c.doubleOrNull(4),
+                carbsGoal = c.doubleOrNull(5)
             )
         }
 
@@ -540,6 +545,8 @@ object Repo {
             put("sex", profile.sex?.name)
             put("calorie_goal", profile.calorieGoal)
             put("protein_goal", profile.proteinGoal)
+            put("fat_goal", profile.fatGoal)
+            put("carbs_goal", profile.carbsGoal)
         }
         db.insertWithOnConflict("profile", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -1176,7 +1183,8 @@ object Repo {
                     sets = day.prescription.sets,
                     reps = day.prescription.reps,
                     percent = day.percent,
-                    weight = null
+                    weight = null,
+                    restSeconds = day.restSeconds
                 )
             }
         }
@@ -1266,7 +1274,8 @@ object Repo {
 
     private fun programItems(dayId: Long, refs: Map<Long, StrengthRef>): List<ProgramItem> {
         val sql = """
-            SELECT i.id, i.day_id, i.exercise_id, e.name, i.position, i.sets, i.reps, i.percent_1rm, i.weight
+            SELECT i.id, i.day_id, i.exercise_id, e.name, i.position, i.sets, i.reps, i.percent_1rm, i.weight,
+                   i.rest_seconds
             FROM program_item i JOIN exercise e ON e.id = i.exercise_id
             WHERE i.day_id = ? ORDER BY i.position ASC
         """.trimIndent()
@@ -1283,7 +1292,8 @@ object Repo {
                     reps = c.getInt(6),
                     percentOneRm = if (c.isNull(7)) null else c.getDouble(7),
                     weight = if (c.isNull(8)) null else c.getDouble(8),
-                    strength = refs[exerciseId]
+                    strength = refs[exerciseId],
+                    restSeconds = if (c.isNull(9)) null else c.getInt(9)
                 )
             }
         }
@@ -1307,7 +1317,8 @@ object Repo {
         sets: Int,
         reps: Int,
         percent: Double?,
-        weight: Double?
+        weight: Double?,
+        restSeconds: Int? = null
     ): Long {
         require(percent == null || weight == null) { "charge prescrite deux fois" }
         val values = ContentValues().apply {
@@ -1316,6 +1327,7 @@ object Repo {
             put("reps", reps)
             put("percent_1rm", percent)
             put("weight", weight)
+            put("rest_seconds", restSeconds?.takeIf { it > 0 })
         }
         if (itemId != null) {
             db.update("program_item", values, "id = ?", arrayOf(itemId.toString()))

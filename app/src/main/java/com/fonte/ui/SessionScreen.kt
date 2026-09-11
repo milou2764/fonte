@@ -106,7 +106,8 @@ fun SessionScreen(
             return
         }
         val weight = prescribed ?: Repo.lastSetFor(item.exerciseId)?.weight ?: 0.0
-        val rest = Repo.restSuggestions(item.exerciseId).firstOrNull()?.value?.toInt() ?: 90
+        val rest = item.restSeconds
+            ?: Repo.restSuggestions(item.exerciseId).firstOrNull()?.value?.toInt() ?: 90
         Repo.addSet(sessionId, item.exerciseId, item.reps, weight, rest)
         reload()
     }
@@ -436,7 +437,7 @@ private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit) {
                 else MaterialTheme.colorScheme.onSurface
             )
             Text(
-                "${item.volumeLabel} · ${item.loadLabel}",
+                item.prescriptionLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

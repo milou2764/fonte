@@ -134,8 +134,14 @@ object Prilepin {
             .take(count)
     }
 
-    /** Un jour du programme type : son nom, son intensité et sa prescription. */
-    data class TemplateDay(val name: String, val percent: Double, val prescription: Prescription)
+    /** Un jour du programme type : son nom, son intensité, sa prescription et sa récup. */
+    data class TemplateDay(
+        val name: String,
+        val percent: Double,
+        val prescription: Prescription,
+        /** Plus la charge est lourde, plus il faut de temps pour la reproduire. */
+        val restSeconds: Int
+    )
 
     /**
      * Programme force en trois jours, lourd / léger / moyen : chaque jour prend la
@@ -143,9 +149,9 @@ object Prilepin {
      * le moyen ferme la semaine.
      */
     val FORCE_TEMPLATE: List<TemplateDay> = listOf(
-        TemplateDay("Lourd", 85.0, suggestions(85.0).first()),
-        TemplateDay("Léger", 65.0, suggestions(65.0).first()),
-        TemplateDay("Moyen", 75.0, suggestions(75.0).first())
+        TemplateDay("Lourd", 85.0, suggestions(85.0).first(), restSeconds = 180),
+        TemplateDay("Léger", 65.0, suggestions(65.0).first(), restSeconds = 90),
+        TemplateDay("Moyen", 75.0, suggestions(75.0).first(), restSeconds = 120)
     )
 
     /** Les mouvements de force classiques, proposés d'office dans le programme type. */

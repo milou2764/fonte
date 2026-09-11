@@ -96,7 +96,9 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
                 birth_date   TEXT,
                 sex          TEXT,
                 calorie_goal INTEGER,
-                protein_goal REAL
+                protein_goal REAL,
+                fat_goal     REAL,
+                carbs_goal   REAL
             )
             """.trimIndent()
         )
@@ -146,6 +148,17 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
         if (oldVersion < 6) createVameval(db)
         if (oldVersion < 7) addExerciseMetadata(db)
         if (oldVersion < 8) addMacros(db)
+        if (oldVersion < 9) addMacroGoalsAndRest(db)
+    }
+
+    /**
+     * v8 → v9 : objectifs de lipides et de glucides dans le profil, et récupération
+     * prescrite sur une ligne de programme (null = celle que l'app suggère).
+     */
+    private fun addMacroGoalsAndRest(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE profile ADD COLUMN fat_goal REAL")
+        db.execSQL("ALTER TABLE profile ADD COLUMN carbs_goal REAL")
+        db.execSQL("ALTER TABLE program_item ADD COLUMN rest_seconds INTEGER")
     }
 
     /** v7 → v8 : lipides et glucides sur les plats, facultatifs (les anciens n'en ont pas). */
@@ -308,6 +321,7 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
                 reps        INTEGER NOT NULL,
                 percent_1rm REAL,
                 weight      REAL,
+                rest_seconds INTEGER,
                 CHECK (percent_1rm IS NULL OR weight IS NULL)
             )
             """.trimIndent()
@@ -361,7 +375,7 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
 
     companion object {
         private const val NAME = "fonte.db"
-        private const val VERSION = 8
+        private const val VERSION = 9
 
         private const val CABLE_CURL = "Curl biceps à la poulie"
 

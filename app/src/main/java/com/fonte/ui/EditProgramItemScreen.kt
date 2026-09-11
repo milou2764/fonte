@@ -34,12 +34,14 @@ import com.fonte.data.LoadKind
 import com.fonte.data.Prilepin
 import com.fonte.data.Repo
 import com.fonte.data.StrengthRef
+import com.fonte.data.fmtRest
 import com.fonte.data.fmtWeight
 import com.fonte.data.plateRound
 
 private val DefaultSets = listOf(3, 4, 5)
 private val DefaultReps = listOf(5, 8, 10, 12)
 private val DefaultPercents = listOf(65.0, 70.0, 75.0, 80.0, 85.0, 90.0)
+private val DefaultRests = listOf(60, 90, 120, 180, 240)
 
 /**
  * Une ligne de programme : combien de séries, de combien de répétitions, à quelle
@@ -67,11 +69,14 @@ fun EditProgramItemScreen(
     var kind by remember { mutableStateOf(existing?.loadKind ?: LoadKind.LIBRE) }
     var percentText by remember { mutableStateOf(existing?.percentOneRm?.let { fmtWeight(it) } ?: "") }
     var weightText by remember { mutableStateOf(existing?.weight?.let { fmtWeight(it) } ?: "") }
+    var restText by remember { mutableStateOf(existing?.restSeconds?.toString() ?: "") }
 
     val sets = setsText.toIntOrNull()?.takeIf { it > 0 }
     val reps = repsText.toIntOrNull()?.takeIf { it > 0 }
     val percent = percentText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
     val weight = weightText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+    // Vide = pas de récup prescrite : la séance proposera celle des séries passées.
+    val rest = restText.toIntOrNull()?.takeIf { it > 0 }
     val loadReady = when (kind) {
         LoadKind.LIBRE -> true
         LoadKind.POURCENT -> percent != null
@@ -208,6 +213,33 @@ fun EditProgramItemScreen(
                 }
             }
 
+            Spacer(Modifier.height(24.dp))
+            Text(
+                "RÉCUPÉRATION ENTRE LES SÉRIES",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = restText,
+                onValueChange = { restText = it.filter { c -> c.isDigit() }.take(3) },
+                label = { Text("Récupération") },
+                suffix = { Text("secondes") },
+                placeholder = { Text("libre") },
+                supportingText = {
+                    Text(
+                        if (rest == null) "Vide : la séance reprendra la récup de tes séries passées."
+                        else "Le compte à rebours partira sur ${fmtRest(rest)} après chaque série."
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+            ChipRow(DefaultRests.map { fmtRest(it) }, DefaultRests.map { it.toString() }) { restText = it }
+
             if (intensity != null) {
                 Spacer(Modifier.height(14.dp))
                 PrilepinCard(
@@ -236,7 +268,8 @@ fun EditProgramItemScreen(
                         sets = sets!!,
                         reps = reps!!,
                         percent = if (kind == LoadKind.POURCENT) percent else null,
-                        weight = if (kind == LoadKind.MASSE) weight else null
+                        weight = if (kind == LoadKind.MASSE) weight else null,
+                        restSeconds = rest
                     )
                     onDone()
                 }

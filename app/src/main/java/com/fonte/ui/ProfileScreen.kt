@@ -47,6 +47,8 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit) {
     var dateText by remember { mutableStateOf(profile.birthDate?.format(DateFmt) ?: "") }
     var calorieText by remember { mutableStateOf(profile.calorieGoal?.toString() ?: "") }
     var proteinText by remember { mutableStateOf(profile.proteinGoal?.let { fmtWeight(it) } ?: "") }
+    var fatText by remember { mutableStateOf(profile.fatGoal?.let { fmtWeight(it) } ?: "") }
+    var carbsText by remember { mutableStateOf(profile.carbsGoal?.let { fmtWeight(it) } ?: "") }
     val latestWeight = remember { Repo.latestWeight() }
 
     fun save(updated: Profile) {
@@ -134,9 +136,38 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit) {
                 suffix = { Text("g / jour") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = fatText,
+                    onValueChange = {
+                        fatText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
+                        save(profile.copy(fatGoal = fatText.replace(',', '.').toDoubleOrNull()))
+                    },
+                    label = { Text("Objectif lipides") },
+                    suffix = { Text("g") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = carbsText,
+                    onValueChange = {
+                        carbsText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
+                        save(profile.copy(carbsGoal = carbsText.replace(',', '.').toDoubleOrNull()))
+                    },
+                    label = { Text("Objectif glucides") },
+                    suffix = { Text("g") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,

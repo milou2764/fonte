@@ -47,8 +47,12 @@ class ProgramItemTest {
     }
 
     @Test
-    fun `full label combines exercise, volume and load`() {
+    fun `full label combines exercise, volume, load and rest`() {
         assertEquals("Exo 1 — 5 × 4 · 60 kg", item(weight = 60.0).fullLabel)
+        val rested = item(weight = 60.0).copy(restSeconds = 180)
+        assertEquals("récup 3 min", rested.restLabel)
+        assertEquals("Exo 1 — 5 × 4 · 60 kg · récup 3 min", rested.fullLabel)
+        assertEquals(null, item().copy(restSeconds = 0).restLabel)
     }
 
     @Test

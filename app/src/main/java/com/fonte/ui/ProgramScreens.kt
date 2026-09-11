@@ -409,7 +409,7 @@ fun ProgramDetailScreen(
             text = {
                 Column {
                     Text(
-                        "${item.volumeLabel} · ${item.loadLabel}",
+                        item.prescriptionLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Prilepin.assess(item)?.let { verdict ->
@@ -496,7 +496,7 @@ private fun ItemRow(item: ProgramItem, onClick: () -> Unit, onMenu: () -> Unit) 
             Column(Modifier.weight(1f)) {
                 Text(item.exerciseName, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${item.volumeLabel} · ${item.loadLabel}",
+                    item.prescriptionLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -533,18 +533,29 @@ private fun prilepinSummary(day: ProgramDay): String {
 
 /**
  * Choix des exercices du programme type. Les quatre mouvements de force sont cochés
- * d'office s'ils existent ; les exercices les plus pratiqués sont proposés à côté.
+ * d'office s'ils existent ; la recherche donne accès à tout le catalogue, et ce qui
+ * est coché reste visible quelle que soit la recherche.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) -> Unit) {
     val exercises = remember { Repo.exercisesByUsage() }
     val bigLifts = remember { Repo.exerciseIdsByName(Prilepin.BIG_LIFTS).toSet() }
-    // Les mouvements de force d'abord, puis les plus pratiqués, sans dépasser une douzaine.
-    val choices = remember(exercises) {
-        (exercises.filter { it.id in bigLifts } + exercises.filter { it.id !in bigLifts }).take(12)
-    }
     var selected by remember { mutableStateOf(bigLifts) }
+    var query by remember { mutableStateOf("") }
+
+    // Sans recherche : les mouvements de force puis les plus pratiqués, une douzaine.
+    // Avec : tout le catalogue filtré. Les cochés sont toujours là, en tête.
+    val choices = remember(exercises, query, selected) {
+        val chosen = exercises.filter { it.id in selected }
+        val rest = if (query.isBlank()) {
+            (exercises.filter { it.id in bigLifts } + exercises.filter { it.id !in bigLifts })
+                .filter { it.id !in selected }.take(12 - chosen.size.coerceAtMost(12))
+        } else {
+            exercises.filter { it.id !in selected && it.name.contains(query.trim(), ignoreCase = true) }
+        }
+        chosen + rest
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -561,17 +572,33 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
                 Prilepin.FORCE_TEMPLATE.forEach { day ->
                     Text(
                         "${day.name} — ${day.prescription.label} à ${fmtWeight(day.percent)} % " +
-                            "(${day.prescription.total} reps)",
+                            "(${day.prescription.total} reps), récup ${com.fonte.data.fmtRest(day.restSeconds)}",
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "EXERCICES",
+                    "EXERCICES · ${selected.size} ${if (selected.size > 1) "choisis" else "choisi"}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Chercher dans tout le catalogue") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(6.dp))
+                if (choices.isEmpty()) {
+                    Text(
+                        "Aucun exercice ne correspond.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     choices.forEach { exercise: Exercise ->
                         FilterChip(
@@ -595,7 +622,8 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
         },
         confirmButton = {
             TextButton(
-                onClick = { onCreate(choices.map { it.id }.filter { it in selected }) },
+                // Dans l'ordre du catalogue (force d'abord, puis usage), pas dans l'ordre des clics.
+                onClick = { onCreate(exercises.map { it.id }.filter { it in selected }) },
                 enabled = selected.isNotEmpty()
             ) { Text("Créer le programme") }
         },

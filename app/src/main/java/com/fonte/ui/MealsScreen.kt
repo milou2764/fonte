@@ -228,19 +228,27 @@ private fun DayTotalsCard(
                 color = MaterialTheme.colorScheme.primary
             )
         }
-        if (mealCount > 0) {
-            MacroLine(fat = fat, carbs = carbs, missing = missingMacros)
+        if (mealCount > 0 || profile.fatGoal != null || profile.carbsGoal != null) {
+            MacroLine(
+                fat = fat, carbs = carbs, missing = missingMacros,
+                fatGoal = profile.fatGoal, carbsGoal = profile.carbsGoal
+            )
         }
         }
     }
 }
 
-/** Lipides et glucides du jour, avec l'avertissement si des plats ne les renseignent pas. */
+/**
+ * Lipides et glucides du jour, rapportés aux objectifs du profil s'ils existent, avec
+ * l'avertissement si des plats ne les renseignent pas.
+ */
 @Composable
-fun MacroLine(fat: Double, carbs: Double, missing: Int) {
+fun MacroLine(fat: Double, carbs: Double, missing: Int, fatGoal: Double? = null, carbsGoal: Double? = null) {
+    fun grams(value: Double, goal: Double?): String =
+        String.format(Locale.FRANCE, "%.0f", value) +
+            (goal?.let { " / ${String.format(Locale.FRANCE, "%.0f", it)}" } ?: "") + " g"
     Text(
-        "Lipides ${String.format(Locale.FRANCE, "%.0f", fat)} g · " +
-            "Glucides ${String.format(Locale.FRANCE, "%.0f", carbs)} g" +
+        "Lipides ${grams(fat, fatGoal)} · Glucides ${grams(carbs, carbsGoal)}" +
             when (missing) {
                 0 -> ""
                 1 -> " · 1 plat sans ces valeurs"

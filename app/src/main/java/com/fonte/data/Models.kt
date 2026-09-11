@@ -249,7 +249,9 @@ data class Profile(
     val birthDate: LocalDate? = null,
     val sex: Sex? = null,
     val calorieGoal: Int? = null,
-    val proteinGoal: Double? = null
+    val proteinGoal: Double? = null,
+    val fatGoal: Double? = null,
+    val carbsGoal: Double? = null
 ) {
     val age: Int?
         get() = birthDate?.let { Period.between(it, LocalDate.now()).years }
@@ -474,8 +476,17 @@ data class ProgramItem(
     val reps: Int,
     val percentOneRm: Double?,
     val weight: Double?,
-    val strength: StrengthRef? = null
+    val strength: StrengthRef? = null,
+    /** Récupération prescrite entre les séries ; null = celle que l'app suggère. */
+    val restSeconds: Int? = null
 ) {
+    /** « récup 3 min », ou null quand rien n'est prescrit. */
+    val restLabel: String? get() = restSeconds?.takeIf { it > 0 }?.let { "récup ${fmtRest(it)}" }
+
+    /** « 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min » */
+    val prescriptionLabel: String
+        get() = "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "")
+
     val loadKind: LoadKind
         get() = when {
             percentOneRm != null -> LoadKind.POURCENT
@@ -506,8 +517,8 @@ data class ProgramItem(
             }
         }
 
-    /** « Développé couché — 5 × 4 à 85 % du 1RM ≈ 80 kg » */
-    val fullLabel: String get() = "$exerciseName — $volumeLabel · $loadLabel"
+    /** « Développé couché — 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min » */
+    val fullLabel: String get() = "$exerciseName — $prescriptionLabel"
 
     /**
      * Séries de [sets] déjà faites qui correspondent à la prescription. La charge

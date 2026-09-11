@@ -103,7 +103,11 @@ class PrilepinTest {
         for (day in Prilepin.FORCE_TEMPLATE) {
             val verdict = Prilepin.assess(day.percent, day.prescription.sets, day.prescription.reps)!!
             assertEquals(day.name, PrilepinStatus.OPTIMAL, verdict.status)
+            assertTrue(day.name, day.restSeconds >= 60)
         }
+        // Plus c'est lourd, plus on récupère.
+        val rests = Prilepin.FORCE_TEMPLATE.associate { it.name to it.restSeconds }
+        assertTrue(rests["Lourd"]!! > rests["Moyen"]!! && rests["Moyen"]!! > rests["Léger"]!!)
     }
 
     @Test
