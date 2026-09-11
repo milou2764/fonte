@@ -143,7 +143,14 @@ fun SessionScreen(
     // première récup, là où l'usager comprend à quoi elle sert.
     val askNotifications = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) {}
+    ) { granted ->
+        // La permission vient d'arriver : le compte à rebours posté avant a été ignoré,
+        // on le republie pour que cette première récup soit visible dans le volet.
+        val end = restEnd
+        if (granted && end != null && end > System.currentTimeMillis()) {
+            RestTimer.schedule(context, end, lastSet?.exerciseName ?: "")
+        }
+    }
     LaunchedEffect(lastSet?.id, restEnd) {
         val end = restEnd ?: return@LaunchedEffect
         if (end <= System.currentTimeMillis()) return@LaunchedEffect

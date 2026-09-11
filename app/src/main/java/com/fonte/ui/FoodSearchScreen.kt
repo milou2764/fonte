@@ -106,8 +106,14 @@ fun FoodSearchScreen(onBack: () -> Unit, onPick: (FoodProduct) -> Unit) {
             .build()
         GmsBarcodeScanning.getClient(context, options).startScan()
             .addOnSuccessListener { barcode -> barcode.rawValue?.let { lookup(it) } }
-            .addOnFailureListener {
-                state = SearchState.Error("Lecture impossible : ${it.localizedMessage ?: "scanner indisponible"}.")
+            .addOnFailureListener { error ->
+                val message = error.localizedMessage ?: ""
+                state = SearchState.Error(
+                    // Premier scan : Google Play télécharge le module de lecture en arrière-plan.
+                    if (message.contains("module", ignoreCase = true))
+                        "Le lecteur de codes-barres se télécharge (Google Play). Réessaie dans quelques secondes."
+                    else "Lecture impossible : ${message.ifBlank { "scanner indisponible" }}."
+                )
             }
     }
 

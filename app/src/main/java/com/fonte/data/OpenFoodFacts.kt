@@ -50,10 +50,22 @@ object OpenFoodFacts {
 
     /** Recherche par nom ; les résultats sans calories sont écartés, inutilisables tels quels. */
     suspend fun search(query: String): List<FoodProduct> = withContext(Dispatchers.IO) {
-        val q = URLEncoder.encode(query.trim(), "UTF-8")
-        val url = "$BASE/cgi/search.pl?search_terms=$q&search_simple=1&action=process" +
+        val q = query.trim()
+        val encoded = URLEncoder.encode(q, "UTF-8")
+        val url = "$BASE/cgi/search.pl?search_terms=$encoded&search_simple=1&action=process" +
             "&json=1&page_size=25&lc=fr&fields=$FIELDS"
-        parseSearch(get(url)).filter { it.kcalPer100 != null }
+        rank(parseSearch(get(url)).filter { it.kcalPer100 != null }, q)
+    }
+
+    /**
+     * Open Food Facts classe par popularité, ce qui fait passer un fromage blanc
+     * avant le skyr qu'on a tapé : les produits dont le nom contient la requête
+     * remontent, l'ordre de la base est conservé à l'intérieur de chaque groupe.
+     */
+    fun rank(products: List<FoodProduct>, query: String): List<FoodProduct> {
+        val needle = query.trim().lowercase()
+        if (needle.isEmpty()) return products
+        return products.sortedBy { if (it.name.lowercase().contains(needle)) 0 else 1 }
     }
 
     /** Produit d'un code-barres, ou null s'il est inconnu de la base. */

@@ -94,4 +94,12 @@ class OpenFoodFactsTest {
         assertEquals(MealUnit.CENTILITRE, product.unit)
         assertEquals(10.0, product.refQuantity, 0.0)
     }
+
+    @Test
+    fun `rank puts products whose name contains the query first, keeping order otherwise`() {
+        fun p(name: String) = FoodProduct(null, name, null, 100, 5.0, false)
+        val ranked = OpenFoodFacts.rank(listOf(p("Fromage blanc"), p("Skyr nature"), p("Yaourt"), p("SKYR vanille")), "skyr")
+        assertEquals(listOf("Skyr nature", "SKYR vanille", "Fromage blanc", "Yaourt"), ranked.map { it.name })
+        assertEquals(2, OpenFoodFacts.rank(listOf(p("a"), p("b")), "  ").size)
+    }
 }
