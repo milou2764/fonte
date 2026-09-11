@@ -127,3 +127,86 @@ class NutritionTest {
         assertTrue(RatePreset.forGoal(MassGoal.PRENDRE).all { it.pctPerWeek > 0 })
     }
 }
+
+class ObservationTest {
+    private val d0 = java.time.LocalDate.of(2026, 9, 1)
+    private fun day(i: Int) = d0.plusDays(i.toLong())
+
+    @Test
+    fun `trend needs three weigh-ins over at least a week`() {
+        assertNull(Nutrition.trendKgPerDay(listOf(day(0) to 80.0, day(10) to 79.0)))
+        assertNull(Nutrition.trendKgPerDay(listOf(day(0) to 80.0, day(2) to 79.8, day(4) to 79.6)))
+        // −1 kg en 10 jours, en ligne droite.
+        val slope = Nutrition.trendKgPerDay(listOf(day(0) to 80.0, day(5) to 79.5, day(10) to 79.0))!!
+        assertEquals(-0.1, slope, 1e-9)
+    }
+
+    @Test
+    fun `observed maintenance is intake corrected by the weight trend`() {
+        // 21 jours à 2 200 kcal, poids qui baisse de 0,3 kg/sem → on dépense ~2 530.
+        val intake = (0 until 21).associate { day(it) to 2200.0 }
+        val weights = (0 until 21 step 3).map { day(it) to 80.0 - 0.3 / 7 * it }
+        val o = Nutrition.observe(intake, weights, d0, day(20))!!
+        assertEquals(21, o.loggedDays)
+        assertEquals(2200, o.avgIntake)
+        assertEquals(-0.3, o.trendKgPerWeek, 0.011)
+        assertEquals(2530.0, o.maintenance.toDouble(), 5.0)
+        assertTrue(o.reliable)
+        assertNull(o.caveat)
+    }
+
+    @Test
+    fun `too few logged days is not reliable but still shown`() {
+        val intake = (0 until 5).associate { day(it) to 2200.0 }
+        val weights = (0 until 21 step 3).map { day(it) to 80.0 }
+        val o = Nutrition.observe(intake, weights, d0, day(20))!!
+        assertFalse(o.reliable)
+        assertTrue(o.caveat!!.contains("10 jours"))
+    }
+
+    @Test
+    fun `too few weigh-ins is not reliable`() {
+        val intake = (0 until 21).associate { day(it) to 2200.0 }
+        val o = Nutrition.observe(intake, listOf(day(0) to 80.0, day(20) to 79.0), d0, day(20))!!
+        assertFalse(o.reliable)
+        assertTrue(o.caveat!!.contains("pesées"))
+    }
+
+    @Test
+    fun `no data at all gives no observation`() {
+        assertNull(Nutrition.observe(emptyMap(), listOf(day(0) to 80.0), d0, day(20)))
+        assertNull(Nutrition.observe(mapOf(day(0) to 2000.0), emptyList(), d0, day(20)))
+    }
+
+    @Test
+    fun `a check-in leaves the target alone when the scale follows the plan`() {
+        val weights = (0 until 14 step 2).map { day(it) to 80.0 - 0.5 / 7 * it }   // −0,5 kg/sem
+        val c = Nutrition.checkin(weights, expectedKgPerWeek = -0.5, currentTarget = 2200, from = d0, to = day(13))!!
+        assertFalse(c.adjust)
+        assertEquals(2200, c.newTarget)
+    }
+
+    @Test
+    fun `a check-in cuts calories when the scale is too slow, capped at 150`() {
+        val weights = (0 until 14 step 2).map { day(it) to 80.0 - 0.1 / 7 * it }   // −0,1 au lieu de −0,5
+        val c = Nutrition.checkin(weights, expectedKgPerWeek = -0.5, currentTarget = 2200, from = d0, to = day(13))!!
+        assertTrue(c.adjust)
+        assertEquals(-150, c.suggestedDelta)      // écart brut ≈ −440, borné
+        assertEquals(2050, c.newTarget)
+    }
+
+    @Test
+    fun `a check-in adds calories when losing too fast`() {
+        val weights = (0 until 14 step 2).map { day(it) to 80.0 - 0.6 / 7 * it }   // −0,6 au lieu de −0,5
+        val c = Nutrition.checkin(weights, expectedKgPerWeek = -0.5, currentTarget = 2200, from = d0, to = day(13))!!
+        assertEquals(110, c.suggestedDelta)       // 0,1 × 7700 / 7 = 110
+        assertEquals(2310, c.newTarget)
+    }
+
+    @Test
+    fun `a check-in without enough weigh-ins asks for more`() {
+        val c = Nutrition.checkin(listOf(day(0) to 80.0), expectedKgPerWeek = -0.5, currentTarget = 2200, from = d0, to = day(13))!!
+        assertFalse(c.adjust)
+        assertTrue(c.message.contains("pèse-toi"))
+    }
+}

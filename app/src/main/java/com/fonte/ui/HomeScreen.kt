@@ -59,7 +59,9 @@ private data class HomeState(
     /** « 3 séances ce mois-ci ». */
     val calendarLabel: String? = null,
     /** Le jour de programme à faire, mis en avant sur le bouton de séance. */
-    val nextDayLabel: String? = null
+    val nextDayLabel: String? = null,
+    /** Bilan nutrition qui conseille un ajustement, ou null. */
+    val checkinHint: String? = null
 )
 
 @Composable
@@ -73,7 +75,8 @@ fun HomeScreen(
     onCalendar: () -> Unit,
     onReport: () -> Unit,
     onStats: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    onNutrition: () -> Unit
 ) {
     val today = LocalDate.now()
     val state by produceState(initialValue = HomeState()) {
@@ -98,7 +101,10 @@ fun HomeScreen(
                 },
                 nextDayLabel = nextDay?.let { "${program.name} — ${it.title}" },
                 calendarLabel = if (month == 0) null
-                else "$month ${if (month > 1) "séances" else "séance"} ce mois-ci"
+                else "$month ${if (month > 1) "séances" else "séance"} ce mois-ci",
+                checkinHint = Repo.checkin()?.takeIf { it.adjust }?.let {
+                    "Bilan nutrition : ${if (it.suggestedDelta > 0) "+" else ""}${it.suggestedDelta} kcal/j conseillés"
+                }
             )
         }
     }
@@ -132,6 +138,18 @@ fun HomeScreen(
 
         Spacer(Modifier.height(18.dp))
         TodayCard(state)
+        state.checkinHint?.let { hint ->
+            Text(
+                "$hint · voir",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onNutrition)
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
+            )
+        }
 
         Spacer(Modifier.height(22.dp))
         Text(

@@ -97,7 +97,8 @@ private fun AppRoot() {
             onCalendar = { nav.push(Screen.Calendar) },
             onReport = { nav.push(Screen.Report) },
             onStats = { nav.push(Screen.Stats) },
-            onProfile = { nav.push(Screen.Profile) }
+            onProfile = { nav.push(Screen.Profile) },
+            onNutrition = { nav.push(Screen.Nutrition) }
         )
 
         Screen.Calendar -> CalendarScreen(onBack = { nav.pop() })

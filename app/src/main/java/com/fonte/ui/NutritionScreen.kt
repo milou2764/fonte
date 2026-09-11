@@ -34,7 +34,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fonte.data.ActivityLevel
 import com.fonte.data.EnergyEstimate
+import com.fonte.data.MaintenanceMode
 import com.fonte.data.MassGoal
+import com.fonte.data.Observation
 import com.fonte.data.Nutrition
 import com.fonte.data.RatePreset
 import com.fonte.data.Repo
@@ -58,6 +60,15 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
     val weight = remember { Repo.latestWeight()?.weight }
     val minutes = remember { Repo.trainingMinutesPerWeek() }
     val pendingGoals = remember { Repo.goals().count { !it.reached } }
+    val observation = remember { Repo.observation() }
+    var checkin by remember { mutableStateOf(Repo.checkin()) }
+    // Observée dès qu'elle est fiable, sauf choix explicite de la formule.
+    var mode by remember {
+        mutableStateOf(
+            profile.maintenanceMode
+                ?: if (observation?.reliable == true) MaintenanceMode.OBSERVEE else MaintenanceMode.FORMULE
+        )
+    }
 
     var goal by remember { mutableStateOf(profile.massGoal ?: MassGoal.MAINTENIR) }
     var rate by remember { mutableStateOf(profile.ratePct) }
@@ -83,7 +94,9 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
         trainingMinutesPerWeek = minutes,
         pctPerWeek = if (goal == MassGoal.MAINTENIR) 0.0 else rate ?: 0.0,
         customDelta = if (goal == MassGoal.MAINTENIR) null else custom,
-        goalWeightKg = goalWeight
+        goalWeightKg = goalWeight,
+        maintenanceOverride = observation?.maintenance
+            ?.takeIf { mode == MaintenanceMode.OBSERVEE && observation.reliable }
     )
 
     Column(
@@ -117,7 +130,25 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                     }
                 }
             } else {
-                MaintenanceCard(estimate, profile.activity == null)
+                MaintenanceCard(estimate, profile.activity == null, mode)
+                ObservationCard(observation, mode, onMode = { mode = it })
+                checkin?.let { c ->
+                    CheckinCard(
+                        checkin = c,
+                        onApply = {
+                            val deficit = c.newTarget < estimate.maintenance
+                            val macros = Nutrition.macros(c.newTarget, weight!!, deficit)
+                            val updated = profile.copy(
+                                calorieGoal = c.newTarget,
+                                proteinGoal = macros.protein, fatGoal = macros.fat, carbsGoal = macros.carbs
+                            )
+                            Repo.saveProfile(updated)
+                            profile = updated
+                            checkin = Repo.checkin()
+                            Toast.makeText(context, "Cible ajustée : ${fmtInt(c.newTarget)} kcal", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
 
                 Card("OBJECTIF DE MASSE") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -198,6 +229,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                         text = "Appliquer comme objectifs",
                         onClick = {
                             val updated = profile.copy(
+                                maintenanceMode = mode,
                                 massGoal = goal,
                                 ratePct = if (goal == MassGoal.MAINTENIR) null else rate,
                                 customDelta = if (goal == MassGoal.MAINTENIR) null else custom,
@@ -245,13 +277,20 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
 }
 
 @Composable
-private fun MaintenanceCard(e: EnergyEstimate, activityDefaulted: Boolean) {
-    Card("MAINTENANCE") {
+private fun MaintenanceCard(e: EnergyEstimate, activityDefaulted: Boolean, mode: MaintenanceMode) {
+    Card(if (mode == MaintenanceMode.OBSERVEE) "MAINTENANCE · OBSERVÉE" else "MAINTENANCE · FORMULE") {
         Text(
             "${fmtInt(e.maintenance)} kcal / jour",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary
         )
+        if (mode == MaintenanceMode.OBSERVEE) {
+            Text(
+                "D'après tes plats et tes pesées. La formule ci-dessous donnerait ${fmtInt(e.baseKcal + e.trainingKcalPerDay)} kcal.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Line("Métabolisme de base (${e.bmrMethod})", "${fmtInt(e.bmr)} kcal")
         Line(
@@ -271,6 +310,71 @@ private fun MaintenanceCard(e: EnergyEstimate, activityDefaulted: Boolean) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+/** La maintenance que les données montrent, et le choix formule / observée. */
+@Composable
+private fun ObservationCard(o: Observation?, mode: MaintenanceMode, onMode: (MaintenanceMode) -> Unit) {
+    Card("MAINTENANCE OBSERVÉE · ${Nutrition.OBSERVATION_DAYS} JOURS") {
+        if (o == null) {
+            Text(
+                "Enregistre tes plats et pèse-toi régulièrement : au bout de deux ou trois semaines, " +
+                    "l'app mesurera ta vraie maintenance (apport moyen corrigé par la variation de poids, " +
+                    "Hall 2011) et remplacera la formule.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            return@Card
+        }
+        Text(
+            "${fmtInt(o.maintenance)} kcal / jour",
+            style = MaterialTheme.typography.titleLarge,
+            color = if (o.reliable) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(6.dp))
+        Line("Apport moyen sur ${o.loggedDays} ${if (o.loggedDays > 1) "jours" else "jour"} renseignés", "${fmtInt(o.avgIntake)} kcal")
+        Line("Tendance sur ${o.weighIns} ${if (o.weighIns > 1) "pesées" else "pesée"}", "${signed1(o.trendKgPerWeek)} kg/sem")
+        Spacer(Modifier.height(8.dp))
+        if (o.reliable) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MaintenanceMode.entries.forEach { m ->
+                    FilterChip(selected = mode == m, onClick = { onMode(m) }, label = { Text("Utiliser : ${m.label.lowercase()}") })
+                }
+            }
+        } else {
+            Text(
+                "Pas encore fiable : ${o.caveat}.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+/** Le bilan de la quinzaine : vitesse réelle contre vitesse visée, et la correction. */
+@Composable
+private fun CheckinCard(checkin: com.fonte.data.Checkin, onApply: () -> Unit) {
+    Card("BILAN · ${checkin.days} DERNIERS JOURS") {
+        Line("Visé", "${signed1(checkin.expectedKgPerWeek)} kg/sem")
+        Line("Constaté (${checkin.weighIns} pesées)", if (checkin.weighIns >= 3) "${signed1(checkin.actualKgPerWeek)} kg/sem" else "—")
+        Spacer(Modifier.height(6.dp))
+        Text(
+            checkin.message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (checkin.adjust) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (checkin.adjust) {
+            Spacer(Modifier.height(10.dp))
+            PrimaryButton(text = "Ajuster la cible à ${fmtInt(checkin.newTarget)} kcal", onClick = onApply)
+            Text(
+                "Au plus ${Nutrition.MAX_ADJUSTMENT} kcal par bilan, pour ne pas courir après le bruit des pesées. " +
+                    "Les macros sont recalculées.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+        }
     }
 }
 

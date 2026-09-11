@@ -261,7 +261,9 @@ data class Profile(
     val ratePct: Double? = null,
     /** Écart libre en kcal/jour, qui prime sur la vitesse quand il est donné. */
     val customDelta: Int? = null,
-    val goalWeight: Double? = null
+    val goalWeight: Double? = null,
+    /** Formule ou observation pour la maintenance ; null = observée dès qu'elle est fiable. */
+    val maintenanceMode: MaintenanceMode? = null
 ) {
     val age: Int?
         get() = birthDate?.let { Period.between(it, LocalDate.now()).years }

@@ -502,6 +502,50 @@ object Repo {
         return DayTotals(calories.toInt(), protein, setCount, volume, fat, carbs)
     }
 
+    /** Calories consommées par jour renseigné de la période, indexées par jour ISO. */
+    fun dailyCalories(from: String, to: String): Map<String, Double> =
+        db.rawQuery(
+            """
+            SELECT me.day, SUM(m.calories * me.quantity / m.ref_quantity)
+            FROM meal_entry me JOIN meal m ON m.id = me.meal_id
+            WHERE me.day BETWEEN ? AND ? AND m.ref_quantity > 0
+            GROUP BY me.day
+            """.trimIndent(),
+            arrayOf(from, to)
+        ).use { it.mapAll { c -> c.getString(0) to c.getDouble(1) } }.toMap()
+
+    /** Maintenance observée sur les [Nutrition.OBSERVATION_DAYS] derniers jours, ou null sans donnée. */
+    fun observation(): Observation? {
+        val to = LocalDate.now()
+        val from = to.minusDays((Nutrition.OBSERVATION_DAYS - 1).toLong())
+        val intake = dailyCalories(from.toString(), to.toString())
+            .mapKeys { LocalDate.parse(it.key) }
+        val weights = weightsBetween(from.toString(), to.toString())
+            .map { LocalDate.parse(it.day) to it.weight }
+        return Nutrition.observe(intake, weights, from, to)
+    }
+
+    /**
+     * Bilan des [Nutrition.CHECKIN_DAYS] derniers jours, seulement sous objectif de
+     * masse avec une cible calorique : sans cible, il n'y a rien à ajuster.
+     */
+    fun checkin(): Checkin? {
+        val profile = profile()
+        val target = profile.calorieGoal ?: return null
+        val goal = profile.massGoal ?: return null
+        val weight = latestWeight()?.weight ?: return null
+        val expected = when {
+            goal == MassGoal.MAINTENIR -> 0.0
+            profile.customDelta != null -> profile.customDelta * 7.0 / Nutrition.KCAL_PER_KG
+            profile.ratePct != null -> weight * profile.ratePct / 100.0
+            else -> 0.0
+        }
+        val to = LocalDate.now()
+        val from = to.minusDays((Nutrition.CHECKIN_DAYS - 1).toLong())
+        val weights = weightsBetween(from.toString(), to.toString()).map { LocalDate.parse(it.day) to it.weight }
+        return Nutrition.checkin(weights, Math.round(expected * 100) / 100.0, target, from, to)
+    }
+
     /** Les jours de la période qui contiennent au moins une donnée. */
     fun activeDays(from: String, to: String): List<String> {
         val sql = """
@@ -526,7 +570,8 @@ object Repo {
         db.rawQuery(
             """
             SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
-                   height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight
+                   height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight,
+                   maintenance_mode
             FROM profile WHERE id = 1
             """.trimIndent(),
             null
@@ -545,7 +590,8 @@ object Repo {
                 massGoal = c.getString(9)?.let { name -> MassGoal.entries.firstOrNull { it.name == name } },
                 ratePct = c.doubleOrNull(10),
                 customDelta = if (c.isNull(11)) null else c.getInt(11),
-                goalWeight = c.doubleOrNull(12)
+                goalWeight = c.doubleOrNull(12),
+                maintenanceMode = c.getString(13)?.let { name -> MaintenanceMode.entries.firstOrNull { it.name == name } }
             )
         }
 
@@ -565,6 +611,7 @@ object Repo {
             put("rate_pct", profile.ratePct)
             put("custom_delta", profile.customDelta)
             put("goal_weight", profile.goalWeight)
+            put("maintenance_mode", profile.maintenanceMode?.name)
         }
         db.insertWithOnConflict("profile", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
