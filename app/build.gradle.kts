@@ -30,6 +30,12 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        // Les tests unitaires ne touchent pas Android : ce qui y fait référence
+        // (ContentValues, Cursor…) ne doit pas faire échouer le chargement des classes.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -43,4 +49,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    testImplementation("junit:junit:4.13.2")
 }
