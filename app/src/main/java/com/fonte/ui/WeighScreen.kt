@@ -30,7 +30,7 @@ import java.util.Locale
 
 @Composable
 fun WeighScreen(onBack: () -> Unit, onSaved: () -> Unit) {
-    var history by remember { mutableStateOf(Repo.weightHistory(10)) }
+    var history by remember { mutableStateOf(Repo.weightHistory(30)) }
     var input by remember { mutableStateOf("") }
 
     val last = history.firstOrNull()
@@ -80,7 +80,7 @@ fun WeighScreen(onBack: () -> Unit, onSaved: () -> Unit) {
                 onClick = {
                     typed?.let {
                         Repo.addWeight(it)
-                        history = Repo.weightHistory(10)
+                        history = Repo.weightHistory(30)
                         input = ""
                         onSaved()
                     }
@@ -96,6 +96,16 @@ fun WeighScreen(onBack: () -> Unit, onSaved: () -> Unit) {
                 )
                 Spacer(Modifier.height(6.dp))
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (history.size >= 2) {
+                        item(key = "chart") {
+                            LineChart(
+                                points = history.map { ChartPoint(it.day, it.weight) },
+                                formatValue = { fmtWeight(it) },
+                                height = 150.dp,
+                                highlightMax = false
+                            )
+                        }
+                    }
                     items(history, key = { it.id }) { entry -> HistoryRow(entry, history) }
                 }
             }

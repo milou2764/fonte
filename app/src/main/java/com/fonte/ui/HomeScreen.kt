@@ -72,6 +72,7 @@ fun HomeScreen(
     onPrograms: () -> Unit,
     onCalendar: () -> Unit,
     onReport: () -> Unit,
+    onStats: () -> Unit,
     onProfile: () -> Unit
 ) {
     val today = LocalDate.now()
@@ -209,10 +210,18 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(10.dp))
         BigAction(
+            icon = R.drawable.ic_bars,
+            tint = Color(0xFFF2B36B),
+            title = "Progression",
+            subtitle = "Volume par semaine et par muscle, poids de corps",
+            onClick = onStats
+        )
+        Spacer(Modifier.height(10.dp))
+        BigAction(
             icon = R.drawable.ic_chart,
             tint = MaterialTheme.colorScheme.tertiary,
             title = "Visualiser le suivi",
-            subtitle = "Résumé d'une période, à copier",
+            subtitle = "Résumé d'une période, à partager",
             onClick = onReport
         )
         Spacer(Modifier.height(24.dp))

@@ -21,8 +21,10 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
         db.execSQL(
             """
             CREATE TABLE exercise (
-                id   INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL UNIQUE COLLATE NOCASE
+                id        INTEGER PRIMARY KEY AUTOINCREMENT,
+                name      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                muscle    TEXT,
+                equipment TEXT
             )
             """.trimIndent()
         )
@@ -131,6 +133,7 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
         createPrograms(db)
         db.execSQL("ALTER TABLE session ADD COLUMN program_day_id INTEGER REFERENCES program_day(id) ON DELETE SET NULL")
         seedExercises(db)
+        classifySeedExercises(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -139,6 +142,27 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
         if (oldVersion < 4) createGoals(db)
         if (oldVersion < 5) addPrograms(db)
         if (oldVersion < 6) createVameval(db)
+        if (oldVersion < 7) addExerciseMetadata(db)
+    }
+
+    /**
+     * v6 → v7 : chaque exercice porte un groupe musculaire et un matériel. Les
+     * exercices de départ sont classés d'office ; ceux créés par l'usager restent à
+     * classer, on ne devine pas un muscle depuis un nom libre.
+     */
+    private fun addExerciseMetadata(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE exercise ADD COLUMN muscle TEXT")
+        db.execSQL("ALTER TABLE exercise ADD COLUMN equipment TEXT")
+        classifySeedExercises(db)
+    }
+
+    private fun classifySeedExercises(db: SQLiteDatabase) {
+        for ((name, tags) in SEED_TAGS) {
+            db.execSQL(
+                "UPDATE exercise SET muscle = ?, equipment = ? WHERE name = ? COLLATE NOCASE AND muscle IS NULL",
+                arrayOf(tags.first.name, tags.second.name, name)
+            )
+        }
     }
 
     /**
@@ -328,24 +352,52 @@ class FonteDb(context: Context) : SQLiteOpenHelper(context, NAME, null, VERSION)
 
     companion object {
         private const val NAME = "fonte.db"
-        private const val VERSION = 6
+        private const val VERSION = 7
 
         private const val CABLE_CURL = "Curl biceps à la poulie"
 
         /** Le terme anglais est le plus courant en salle : il doit rester cherchable. */
         private const val HAMMER_CURL = "Curl marteau (hammer curl)"
 
-        /** Base d'exercices courants, pour éviter de tout taper au premier lancement. */
-        private val SEED_EXERCISES = listOf(
-            "Développé couché", "Développé incliné", "Développé militaire", "Développé haltères",
-            "Écarté poulie", "Dips", "Pompes",
-            "Tractions", "Rowing barre", "Rowing haltère", "Tirage vertical", "Tirage horizontal",
-            "Soulevé de terre", "Squat", "Presse à cuisses", "Fentes",
-            "Leg extension", "Leg curl", "Mollets debout", "Hip thrust",
-            "Curl barre", "Curl haltères", HAMMER_CURL, CABLE_CURL,
-            "Extension triceps poulie", "Barre au front",
-            "Élévations latérales", "Oiseau", "Shrug",
-            "Gainage", "Crunch", "Relevé de jambes"
+        /**
+         * Base d'exercices courants, avec leur muscle principal et leur matériel, pour
+         * éviter de tout taper au premier lancement.
+         */
+        private val SEED_TAGS: List<Pair<String, Pair<Muscle, Equipment>>> = listOf(
+            "Développé couché" to (Muscle.PECTORAUX to Equipment.BARRE),
+            "Développé incliné" to (Muscle.PECTORAUX to Equipment.BARRE),
+            "Développé militaire" to (Muscle.EPAULES to Equipment.BARRE),
+            "Développé haltères" to (Muscle.PECTORAUX to Equipment.HALTERES),
+            "Écarté poulie" to (Muscle.PECTORAUX to Equipment.POULIE),
+            "Dips" to (Muscle.PECTORAUX to Equipment.CORPS),
+            "Pompes" to (Muscle.PECTORAUX to Equipment.CORPS),
+            "Tractions" to (Muscle.DOS to Equipment.CORPS),
+            "Rowing barre" to (Muscle.DOS to Equipment.BARRE),
+            "Rowing haltère" to (Muscle.DOS to Equipment.HALTERES),
+            "Tirage vertical" to (Muscle.DOS to Equipment.POULIE),
+            "Tirage horizontal" to (Muscle.DOS to Equipment.POULIE),
+            "Soulevé de terre" to (Muscle.DOS to Equipment.BARRE),
+            "Squat" to (Muscle.QUADRICEPS to Equipment.BARRE),
+            "Presse à cuisses" to (Muscle.QUADRICEPS to Equipment.MACHINE),
+            "Fentes" to (Muscle.QUADRICEPS to Equipment.HALTERES),
+            "Leg extension" to (Muscle.QUADRICEPS to Equipment.MACHINE),
+            "Leg curl" to (Muscle.ISCHIOS to Equipment.MACHINE),
+            "Mollets debout" to (Muscle.MOLLETS to Equipment.MACHINE),
+            "Hip thrust" to (Muscle.FESSIERS to Equipment.BARRE),
+            "Curl barre" to (Muscle.BICEPS to Equipment.BARRE),
+            "Curl haltères" to (Muscle.BICEPS to Equipment.HALTERES),
+            HAMMER_CURL to (Muscle.BICEPS to Equipment.HALTERES),
+            CABLE_CURL to (Muscle.BICEPS to Equipment.POULIE),
+            "Extension triceps poulie" to (Muscle.TRICEPS to Equipment.POULIE),
+            "Barre au front" to (Muscle.TRICEPS to Equipment.BARRE),
+            "Élévations latérales" to (Muscle.EPAULES to Equipment.HALTERES),
+            "Oiseau" to (Muscle.EPAULES to Equipment.HALTERES),
+            "Shrug" to (Muscle.DOS to Equipment.HALTERES),
+            "Gainage" to (Muscle.ABDOS to Equipment.CORPS),
+            "Crunch" to (Muscle.ABDOS to Equipment.CORPS),
+            "Relevé de jambes" to (Muscle.ABDOS to Equipment.CORPS)
         )
+
+        private val SEED_EXERCISES: List<String> = SEED_TAGS.map { it.first }
     }
 }

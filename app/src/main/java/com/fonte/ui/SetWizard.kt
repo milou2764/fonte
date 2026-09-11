@@ -1,6 +1,11 @@
 package com.fonte.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -29,7 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.fonte.data.Equipment
 import com.fonte.data.Exercise
+import com.fonte.data.Muscle
 import com.fonte.data.Repo
 import com.fonte.data.fmtRest
 import com.fonte.data.fmtWeight
@@ -43,13 +51,21 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
     var query by remember { mutableStateOf("") }
     var exercises by remember { mutableStateOf(Repo.exercisesByUsage()) }
     var menuFor by remember { mutableStateOf<Exercise?>(null) }
-    var renaming by remember { mutableStateOf<Exercise?>(null) }
+    var editing by remember { mutableStateOf<Exercise?>(null) }
+    var creating by remember { mutableStateOf<String?>(null) }
+    var muscleFilter by remember { mutableStateOf<Muscle?>(null) }
 
-    val filtered = remember(query, exercises) {
-        if (query.isBlank()) exercises
-        else exercises.filter { it.name.contains(query.trim(), ignoreCase = true) }
+    // Seuls les muscles réellement représentés méritent une puce : une liste de onze
+    // filtres dont huit ne montrent rien ferait perdre du temps.
+    val muscles = remember(exercises) {
+        Muscle.entries.filter { m -> exercises.any { it.muscle == m } }
     }
-    val exactMatch = filtered.any { it.name.equals(query.trim(), ignoreCase = true) }
+    val filtered = remember(query, exercises, muscleFilter) {
+        exercises
+            .filter { muscleFilter == null || it.muscle == muscleFilter }
+            .filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+    }
+    val exactMatch = exercises.any { it.name.equals(query.trim(), ignoreCase = true) }
 
     Column(
         Modifier
@@ -73,6 +89,29 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
                 .padding(horizontal = 20.dp)
         )
 
+        if (muscles.size > 1) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = muscleFilter == null,
+                    onClick = { muscleFilter = null },
+                    label = { Text("Tous") }
+                )
+                muscles.forEach { muscle ->
+                    FilterChip(
+                        selected = muscleFilter == muscle,
+                        onClick = { muscleFilter = if (muscleFilter == muscle) null else muscle },
+                        label = { Text(muscle.label) }
+                    )
+                }
+            }
+        }
+
         Spacer(Modifier.height(12.dp))
 
         LazyColumn(
@@ -83,13 +122,9 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
                 item {
                     ExerciseRow(
                         title = "Créer « ${query.trim()} »",
-                        detail = "Nouvel exercice",
+                        detail = "Nouvel exercice · muscle et matériel à préciser",
                         accent = true,
-                        onClick = {
-                            val id = Repo.findOrCreateExercise(query.trim())
-                            exercises = Repo.exercisesByUsage()
-                            onPick(id)
-                        }
+                        onClick = { creating = query.trim() }
                     )
                 }
             }
@@ -111,7 +146,7 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
             onDismiss = { menuFor = null },
             onRename = {
                 menuFor = null
-                renaming = exercise
+                editing = exercise
             },
             onDelete = {
                 menuFor = null
@@ -121,14 +156,37 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
         )
     }
 
-    renaming?.let { exercise ->
-        RenameExerciseDialog(
-            exercise = exercise,
-            onDismiss = { renaming = null },
-            onRename = { newName ->
-                Repo.renameExercise(exercise.id, newName)
+    editing?.let { exercise ->
+        ExerciseFormDialog(
+            title = "Modifier l'exercice",
+            confirm = "Enregistrer",
+            initialName = exercise.name,
+            initialMuscle = exercise.muscle,
+            initialEquipment = exercise.equipment,
+            exceptId = exercise.id,
+            onDismiss = { editing = null },
+            onConfirm = { name, muscle, equipment ->
+                Repo.updateExercise(exercise.id, name, muscle, equipment)
                 exercises = Repo.exercisesByUsage()
-                renaming = null
+                editing = null
+            }
+        )
+    }
+
+    creating?.let { name ->
+        ExerciseFormDialog(
+            title = "Nouvel exercice",
+            confirm = "Créer",
+            initialName = name,
+            initialMuscle = null,
+            initialEquipment = null,
+            exceptId = null,
+            onDismiss = { creating = null },
+            onConfirm = { finalName, muscle, equipment ->
+                val id = Repo.findOrCreateExercise(finalName, muscle, equipment)
+                exercises = Repo.exercisesByUsage()
+                creating = null
+                onPick(id)
             }
         )
     }
@@ -161,7 +219,7 @@ private fun ExerciseMenuDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                MenuAction("Renommer l'exercice", onRename)
+                MenuAction("Modifier (nom, muscle, matériel)", onRename)
                 if (setCount == 0) {
                     MenuAction(
                         "Supprimer l'exercice",
@@ -184,35 +242,89 @@ private fun ExerciseMenuDialog(
     )
 }
 
+/**
+ * Nom, muscle principal et matériel d'un exercice. Le muscle sert à la répartition
+ * du volume et au filtre de la liste ; ni l'un ni l'autre n'est obligatoire, un
+ * exercice « à classer » vaut mieux qu'un exercice pas créé.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RenameExerciseDialog(
-    exercise: Exercise,
+private fun ExerciseFormDialog(
+    title: String,
+    confirm: String,
+    initialName: String,
+    initialMuscle: Muscle?,
+    initialEquipment: Equipment?,
+    exceptId: Long?,
     onDismiss: () -> Unit,
-    onRename: (String) -> Unit
+    onConfirm: (String, Muscle?, Equipment?) -> Unit
 ) {
-    var name by remember(exercise.id) { mutableStateOf(exercise.name) }
-    val taken = remember(name) { name.isNotBlank() && Repo.exerciseNameTaken(name, exercise.id) }
+    var name by remember { mutableStateOf(initialName) }
+    var muscle by remember { mutableStateOf(initialMuscle) }
+    var equipment by remember { mutableStateOf(initialEquipment) }
+    val taken = remember(name) { name.isNotBlank() && Repo.exerciseNameTaken(name, exceptId) }
     val valid = name.isNotBlank() && !taken
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Renommer") },
+        title = { Text(title) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Nom de l'exercice") },
-                isError = taken,
-                supportingText = {
-                    if (taken) Text("Un autre exercice porte déjà ce nom.")
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Nom de l'exercice") },
+                    isError = taken,
+                    supportingText = {
+                        if (taken) Text("Un autre exercice porte déjà ce nom.")
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "MUSCLE PRINCIPAL",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    Muscle.entries.forEach { candidate ->
+                        FilterChip(
+                            selected = muscle == candidate,
+                            onClick = { muscle = if (muscle == candidate) null else candidate },
+                            label = { Text(candidate.label) }
+                        )
+                    }
+                }
+                Text(
+                    "MATÉRIEL",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp)
+                ) {
+                    Equipment.entries.forEach { candidate ->
+                        FilterChip(
+                            selected = equipment == candidate,
+                            onClick = { equipment = if (equipment == candidate) null else candidate },
+                            label = { Text(candidate.label) }
+                        )
+                    }
+                }
+            }
         },
         confirmButton = {
-            TextButton(onClick = { onRename(name) }, enabled = valid) { Text("Enregistrer") }
+            TextButton(onClick = { onConfirm(name.trim(), muscle, equipment) }, enabled = valid) {
+                Text(confirm)
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
     )
@@ -231,7 +343,8 @@ private fun exerciseDetail(exercise: Exercise): String {
         1 -> "1 séance"
         else -> "${exercise.sessionCount} séances"
     }
-    return exercise.lastSetLabel?.let { "$sessions · dernier : $it" } ?: sessions
+    val usage = exercise.lastSetLabel?.let { "$sessions · dernier : $it" } ?: sessions
+    return exercise.muscle?.let { "${it.label} · $usage" } ?: usage
 }
 
 @Composable

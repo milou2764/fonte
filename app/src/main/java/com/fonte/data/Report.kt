@@ -27,6 +27,7 @@ object Report {
         appendProfile(sb, from, to)
         val days = collectDays(from, to)
         appendSummary(sb, days, dayCount)
+        appendMuscles(sb, from, to)
         appendOneRm(sb)
         appendGoals(sb)
         appendProgram(sb)
@@ -121,6 +122,19 @@ object Report {
     }
 
     // ------------------------------------------------------------------ résumé
+
+    /** Répartition du volume par groupe musculaire : ce que la période a travaillé. */
+    private fun appendMuscles(sb: StringBuilder, from: LocalDate, to: LocalDate) {
+        val split = Repo.volumeByMuscle(from.toString(), to.toString())
+        val total = split.sumOf { it.volumeKg }
+        if (split.isEmpty() || total <= 0) return
+        sb.appendLine("VOLUME PAR GROUPE MUSCULAIRE")
+        for (part in split) {
+            val share = Math.round(part.volumeKg / total * 100)
+            sb.appendLine("- ${part.label} : ${num(part.volumeKg)} kg ($share %, ${part.setCount} séries)")
+        }
+        sb.appendLine()
+    }
 
     private fun appendSummary(sb: StringBuilder, days: List<DayData>, dayCount: Int) {
         val trainingDays = days.filter { it.hasSession }

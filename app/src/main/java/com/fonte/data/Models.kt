@@ -6,6 +6,31 @@ import java.time.Period
 import java.time.ZoneId
 import java.util.Locale
 
+/** Groupe musculaire principal d'un exercice — un seul, celui qu'on vise en le faisant. */
+enum class Muscle(val label: String) {
+    PECTORAUX("Pectoraux"),
+    DOS("Dos"),
+    EPAULES("Épaules"),
+    BICEPS("Biceps"),
+    TRICEPS("Triceps"),
+    QUADRICEPS("Quadriceps"),
+    ISCHIOS("Ischios"),
+    FESSIERS("Fessiers"),
+    MOLLETS("Mollets"),
+    ABDOS("Abdos"),
+    AUTRE("Autre")
+}
+
+/** Matériel avec lequel l'exercice se fait. */
+enum class Equipment(val label: String) {
+    BARRE("Barre"),
+    HALTERES("Haltères"),
+    POULIE("Poulie"),
+    MACHINE("Machine"),
+    CORPS("Poids du corps"),
+    AUTRE("Autre")
+}
+
 data class Exercise(
     val id: Long,
     val name: String,
@@ -13,7 +38,9 @@ data class Exercise(
     val sessionCount: Int = 0,
     val lastUsedAt: Long = 0L,
     val lastWeight: Double? = null,
-    val lastReps: Int? = null
+    val lastReps: Int? = null,
+    val muscle: Muscle? = null,
+    val equipment: Equipment? = null
 ) {
     /** « 80 kg × 5 », rappel de la dernière série faite sur cet exercice. */
     val lastSetLabel: String?
@@ -374,6 +401,22 @@ data class DayExercise(
 ) {
     val setCount: Int get() = charges.sumOf { it.count }
     val totalReps: Int get() = charges.sumOf { it.totalReps }
+}
+
+/** Le volume soulevé une semaine donnée ; [weekStart] est le lundi, en jour ISO. */
+data class WeekVolume(
+    val weekStart: String,
+    val volumeKg: Double,
+    val setCount: Int
+)
+
+/** Le volume d'une période rapporté à un groupe musculaire ; null = exercices non classés. */
+data class MuscleVolume(
+    val muscle: Muscle?,
+    val volumeKg: Double,
+    val setCount: Int
+) {
+    val label: String get() = muscle?.label ?: "Non classé"
 }
 
 /** « 72 % » ou « — » quand la charge n'est pas rapportable à un maximum. */

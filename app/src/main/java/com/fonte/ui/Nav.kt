@@ -20,6 +20,8 @@ sealed interface Screen {
     data class EditMeal(val mealId: Long?) : Screen
     data class MealAmount(val mealId: Long) : Screen
     data object Report : Screen
+    /** Courbes de volume, de répartition musculaire et de poids de corps. */
+    data object Stats : Screen
     data object Profile : Screen
     data object Weigh : Screen
     data class OneRmTest(val exerciseId: Long) : Screen

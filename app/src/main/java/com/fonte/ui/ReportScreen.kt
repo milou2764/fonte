@@ -3,6 +3,7 @@ package com.fonte.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -134,14 +136,21 @@ fun ReportScreen(onBack: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(14.dp))
             PrimaryButton(
-                text = "Copier dans le presse-papier",
+                text = "Partager le résumé",
                 enabled = !from.isAfter(to),
+                onClick = { share(context, report) }
+            )
+            TextButton(
                 onClick = {
                     copyToClipboard(context, report)
                     Toast.makeText(context, "Résumé copié", Toast.LENGTH_SHORT).show()
-                }
-            )
-            Spacer(Modifier.height(16.dp))
+                },
+                enabled = !from.isAfter(to),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Copier dans le presse-papier")
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -178,6 +187,16 @@ private fun DateField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier
     )
+}
+
+/** Feuille de partage du système : vers une IA, une messagerie, une note… au choix. */
+private fun share(context: Context, text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Suivi Fonte")
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(send, "Partager le suivi"))
 }
 
 private fun copyToClipboard(context: Context, text: String) {

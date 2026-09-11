@@ -1,5 +1,9 @@
 package com.fonte.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fonte.data.ChargeGroup
@@ -44,6 +50,7 @@ import com.fonte.data.epley
 import com.fonte.data.fmtElapsed
 import com.fonte.data.fmtVolume
 import com.fonte.data.fmtWeight
+import com.fonte.rest.RestTimer
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -109,13 +116,41 @@ fun SessionScreen(
 
     // Chronomètre de récupération : il repart de la dernière série enregistrée, quel
     // que soit l'exercice, et se rafraîchit tant que l'écran est affiché.
-    val lastAt = sets.maxOfOrNull { it.performedAt }
+    val context = LocalContext.current
+    val lastSet = sets.maxWithOrNull(compareBy({ it.performedAt }, { it.id }))
+    val lastAt = lastSet?.performedAt
+    var skippedRestFor by remember { mutableStateOf<Long?>(null) }
+    // Fin de la récup prescrite sur la dernière série ; null si passée à la main.
+    val restEnd = lastSet
+        ?.takeIf { it.restSeconds > 0 && it.id != skippedRestFor }
+        ?.let { it.performedAt + it.restSeconds * 1000L }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(lastAt) {
+    LaunchedEffect(lastAt, restEnd) {
+        var rang = false
         while (lastAt != null) {
             now = System.currentTimeMillis()
+            // Au premier plan, on sonne à l'heure juste sans attendre l'alarme système,
+            // qui peut glisser quand l'app n'a pas le droit aux alarmes exactes.
+            if (restEnd != null && !rang && now >= restEnd) {
+                rang = true
+                RestTimer.finish(context, lastSet?.exerciseName ?: "")
+            }
             delay(1000)
         }
+    }
+
+    // La notification a besoin d'une permission sur Android 13+ : demandée à la
+    // première récup, là où l'usager comprend à quoi elle sert.
+    val askNotifications = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {}
+    LaunchedEffect(lastSet?.id, restEnd) {
+        val end = restEnd ?: return@LaunchedEffect
+        if (end <= System.currentTimeMillis()) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= 33 && !RestTimer.canNotify(context)) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        RestTimer.schedule(context, end, lastSet?.exerciseName ?: "")
     }
 
     // Exercice de la séance ayant atteint le seuil de séances sans point de 1RM.
@@ -195,7 +230,18 @@ fun SessionScreen(
             }
         }
 
-        if (exercises.isNotEmpty()) {
+        val remaining = restEnd?.let { it - now }?.takeIf { it > 0 }
+        if (remaining != null && lastSet != null) {
+            RestCountdown(
+                remainingMillis = remaining,
+                totalMillis = lastSet.restSeconds * 1000L,
+                label = lastSet.exerciseName,
+                onSkip = {
+                    skippedRestFor = lastSet.id
+                    RestTimer.cancel(context)
+                }
+            )
+        } else if (exercises.isNotEmpty()) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -260,6 +306,54 @@ fun SessionScreen(
                 onTestOneRm(oneRmCandidate)
             }
         )
+    }
+}
+
+/**
+ * Compte à rebours de la récup prescrite sur la dernière série. Le temps restant
+ * s'affiche en gros : c'est la seule chose qu'on regarde entre deux séries.
+ */
+@Composable
+private fun RestCountdown(
+    remainingMillis: Long,
+    totalMillis: Long,
+    label: String,
+    onSkip: () -> Unit
+) {
+    val fraction = (remainingMillis.toFloat() / totalMillis.coerceAtLeast(1)).coerceIn(0f, 1f)
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "RÉCUPÉRATION · $label",
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
+                    )
+                    Text(
+                        fmtElapsed(remainingMillis + 999),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+                TextButton(onClick = onSkip) { Text("Passer") }
+            }
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 12.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            )
+        }
     }
 }
 

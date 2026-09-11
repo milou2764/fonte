@@ -113,7 +113,8 @@ object Repo {
                    COUNT(DISTINCT s.session_id) AS n,
                    COALESCE(MAX(s.performed_at), 0) AS last_used,
                    (SELECT weight FROM set_entry WHERE exercise_id = e.id ORDER BY performed_at DESC LIMIT 1) AS lw,
-                   (SELECT reps   FROM set_entry WHERE exercise_id = e.id ORDER BY performed_at DESC LIMIT 1) AS lr
+                   (SELECT reps   FROM set_entry WHERE exercise_id = e.id ORDER BY performed_at DESC LIMIT 1) AS lr,
+                   e.muscle, e.equipment
             FROM exercise e LEFT JOIN set_entry s ON s.exercise_id = e.id
             GROUP BY e.id, e.name
             ORDER BY n DESC, last_used DESC, e.name COLLATE NOCASE ASC
@@ -126,18 +127,37 @@ object Repo {
                     sessionCount = c.getInt(2),
                     lastUsedAt = c.getLong(3),
                     lastWeight = if (c.isNull(4)) null else c.getDouble(4),
-                    lastReps = if (c.isNull(5)) null else c.getInt(5)
+                    lastReps = if (c.isNull(5)) null else c.getInt(5),
+                    muscle = muscleOf(c.getString(6)),
+                    equipment = equipmentOf(c.getString(7))
                 )
             }
         }
     }
 
-    fun findOrCreateExercise(name: String): Long {
+    fun findOrCreateExercise(name: String, muscle: Muscle? = null, equipment: Equipment? = null): Long {
         val clean = name.trim()
         db.rawQuery("SELECT id FROM exercise WHERE name = ? COLLATE NOCASE", arrayOf(clean)).use { c ->
             if (c.moveToFirst()) return c.getLong(0)
         }
-        return db.insert("exercise", null, ContentValues().apply { put("name", clean) })
+        return db.insert("exercise", null, ContentValues().apply {
+            put("name", clean)
+            put("muscle", muscle?.name)
+            put("equipment", equipment?.name)
+        })
+    }
+
+    /** Nom, muscle et matériel d'un exercice ; l'id ne bouge pas, l'historique suit. */
+    fun updateExercise(id: Long, name: String, muscle: Muscle?, equipment: Equipment?) {
+        db.update(
+            "exercise",
+            ContentValues().apply {
+                put("name", name.trim())
+                put("muscle", muscle?.name)
+                put("equipment", equipment?.name)
+            },
+            "id = ?", arrayOf(id.toString())
+        )
     }
 
     fun exerciseName(id: Long): String =
@@ -903,6 +923,41 @@ object Repo {
             }
     }
 
+    /**
+     * Le volume soulevé semaine par semaine sur les [weeks] dernières, la courante
+     * comprise. Les semaines sans séance sont présentes à zéro : un trou se voit.
+     */
+    fun weeklyVolume(weeks: Int = 12): List<WeekVolume> {
+        val thisMonday = LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+        val firstMonday = thisMonday.minusWeeks((weeks - 1).toLong())
+        val bySets = setsBetween(firstMonday.toString(), LocalDate.now().toString())
+            .groupBy { LocalDate.parse(it.first).with(java.time.DayOfWeek.MONDAY).toString() }
+        return (0 until weeks).map { i ->
+            val monday = firstMonday.plusWeeks(i.toLong()).toString()
+            val sets = bySets[monday].orEmpty()
+            WeekVolume(
+                weekStart = monday,
+                volumeKg = sets.sumOf { it.second.reps * it.second.weight },
+                setCount = sets.size
+            )
+        }
+    }
+
+    /** Le volume de la période par groupe musculaire, du plus travaillé au moins. */
+    fun volumeByMuscle(from: String, to: String): List<MuscleVolume> {
+        val sql = """
+            SELECT e.muscle, SUM(s.reps * s.weight), COUNT(*)
+            FROM set_entry s
+            JOIN exercise e ON e.id = s.exercise_id
+            JOIN session ses ON ses.id = s.session_id
+            WHERE ses.day BETWEEN ? AND ?
+            GROUP BY e.muscle
+        """.trimIndent()
+        return db.rawQuery(sql, arrayOf(from, to)).use {
+            it.mapAll { c -> MuscleVolume(muscleOf(c.getString(0)), c.getDouble(1), c.getInt(2)) }
+        }.sortedWith(compareByDescending<MuscleVolume> { it.volumeKg }.thenByDescending { it.setCount })
+    }
+
     /** Le détail d'une journée, exercice par exercice, du plus lourd au plus léger. */
     fun dayExercises(day: String): List<DayExercise> {
         val refs = strengthRefs()
@@ -1379,6 +1434,10 @@ object Repo {
 
     private fun unitOf(name: String?): MealUnit =
         MealUnit.entries.firstOrNull { it.name == name } ?: MealUnit.UNITE
+
+    private fun muscleOf(name: String?): Muscle? = Muscle.entries.firstOrNull { it.name == name }
+
+    private fun equipmentOf(name: String?): Equipment? = Equipment.entries.firstOrNull { it.name == name }
 
     private fun count(sql: String, args: Array<String>): Int =
         db.rawQuery(sql, args).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }

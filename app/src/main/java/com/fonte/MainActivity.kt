@@ -38,6 +38,7 @@ import com.fonte.ui.ProgramsScreen
 import com.fonte.ui.ReportScreen
 import com.fonte.ui.Screen
 import com.fonte.ui.SessionScreen
+import com.fonte.ui.StatsScreen
 import com.fonte.ui.TopBar
 import com.fonte.ui.VamevalGoalScreen
 import com.fonte.ui.VamevalScreen
@@ -93,6 +94,7 @@ private fun AppRoot() {
             onPrograms = { nav.push(Screen.Programs) },
             onCalendar = { nav.push(Screen.Calendar) },
             onReport = { nav.push(Screen.Report) },
+            onStats = { nav.push(Screen.Stats) },
             onProfile = { nav.push(Screen.Profile) }
         )
 
@@ -250,6 +252,8 @@ private fun AppRoot() {
         )
 
         Screen.Report -> ReportScreen(onBack = { nav.pop() })
+
+        Screen.Stats -> StatsScreen(onBack = { nav.pop() })
 
         Screen.Profile -> ProfileScreen(
             onBack = { nav.pop() },
