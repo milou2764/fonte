@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.fonte.data.FoodProduct
 import com.fonte.data.MealUnit
 import com.fonte.data.Repo
 import com.fonte.data.fmtAmount
@@ -41,17 +42,25 @@ import com.fonte.data.fmtWeight
 fun EditMealScreen(
     mealId: Long?,
     onBack: () -> Unit,
-    onDone: () -> Unit
+    onDone: () -> Unit,
+    prefill: FoodProduct? = null
 ) {
     val existing = remember(mealId) { mealId?.let { Repo.meal(it) } }
 
-    var name by remember { mutableStateOf(existing?.name ?: "") }
-    var unit by remember { mutableStateOf(existing?.unit ?: MealUnit.UNITE) }
+    // Un produit Open Food Facts pré-remplit tout ; les valeurs sont pour 100 g ou
+    // 100 ml, soit exactement la référence par défaut de l'unité correspondante.
+    val startUnit = existing?.unit ?: prefill?.unit ?: MealUnit.UNITE
+    var name by remember { mutableStateOf(existing?.name ?: prefill?.fullName ?: "") }
+    var unit by remember { mutableStateOf(startUnit) }
     var refText by remember {
-        mutableStateOf(existing?.refQuantity?.let { fmtWeight(it) } ?: fmtWeight(MealUnit.UNITE.defaultRef))
+        mutableStateOf(existing?.refQuantity?.let { fmtWeight(it) } ?: fmtWeight(startUnit.defaultRef))
     }
-    var caloriesText by remember { mutableStateOf(existing?.calories?.toString() ?: "") }
-    var proteinText by remember { mutableStateOf(existing?.protein?.let { fmtWeight(it) } ?: "") }
+    var caloriesText by remember {
+        mutableStateOf(existing?.calories?.toString() ?: prefill?.kcalPer100?.toString() ?: "")
+    }
+    var proteinText by remember {
+        mutableStateOf((existing?.protein ?: prefill?.proteinPer100)?.let { fmtWeight(it) } ?: "")
+    }
 
     val refQuantity = refText.replace(',', '.').toDoubleOrNull()
     val calories = caloriesText.toIntOrNull()

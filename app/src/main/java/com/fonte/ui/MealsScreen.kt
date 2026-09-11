@@ -54,6 +54,7 @@ import java.util.Locale
 fun MealsScreen(
     onBack: () -> Unit,
     onCreate: () -> Unit,
+    onSearchFood: () -> Unit,
     onEdit: (Long) -> Unit,
     onAmount: (Long) -> Unit
 ) {
@@ -140,7 +141,10 @@ fun MealsScreen(
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(text = "Créer un plat", onClick = onCreate)
-            Spacer(Modifier.height(16.dp))
+            TextButton(onClick = onSearchFood, modifier = Modifier.fillMaxWidth()) {
+                Text("Scanner ou chercher un aliment · Open Food Facts")
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 

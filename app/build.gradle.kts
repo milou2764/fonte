@@ -50,5 +50,11 @@ dependencies {
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
+    // Lecture de codes-barres par le module Google Play services : pas de caméra à
+    // gérer ni de permission à demander, l'écran de scan est fourni par le système.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+
     testImplementation("junit:junit:4.13.2")
+    // org.json réel pour les tests : celui de l'android.jar de test est vide.
+    testImplementation("org.json:json:20240303")
 }

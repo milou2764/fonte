@@ -3,6 +3,7 @@ package com.fonte.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import com.fonte.data.FoodProduct
 
 /**
  * Pile d'écrans minimaliste. Le parcours « ajouter une série » est un assistant
@@ -17,7 +18,10 @@ sealed interface Screen {
     data class PickWeight(val sessionId: Long, val exerciseId: Long, val reps: Int) : Screen
     data class PickRest(val sessionId: Long, val exerciseId: Long, val reps: Int, val weight: Double) : Screen
     data object Meals : Screen
-    data class EditMeal(val mealId: Long?) : Screen
+    /** [prefill] : un produit Open Food Facts dont on part pour créer le plat. */
+    data class EditMeal(val mealId: Long?, val prefill: FoodProduct? = null) : Screen
+    /** Recherche d'un aliment dans Open Food Facts, par nom ou code-barres. */
+    data object FoodSearch : Screen
     data class MealAmount(val mealId: Long) : Screen
     data object Report : Screen
     /** Courbes de volume, de répartition musculaire et de poids de corps. */

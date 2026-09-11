@@ -21,6 +21,7 @@ import com.fonte.ui.CalendarScreen
 import com.fonte.ui.EditGoalScreen
 import com.fonte.ui.EditProgramItemScreen
 import com.fonte.ui.EditMealScreen
+import com.fonte.ui.FoodSearchScreen
 import com.fonte.ui.GoalsScreen
 import com.fonte.ui.HomeScreen
 import com.fonte.ui.MealAmountScreen
@@ -235,8 +236,14 @@ private fun AppRoot() {
         Screen.Meals -> MealsScreen(
             onBack = { nav.pop() },
             onCreate = { nav.push(Screen.EditMeal(null)) },
+            onSearchFood = { nav.push(Screen.FoodSearch) },
             onEdit = { mealId -> nav.push(Screen.EditMeal(mealId)) },
             onAmount = { mealId -> nav.push(Screen.MealAmount(mealId)) }
+        )
+
+        Screen.FoodSearch -> FoodSearchScreen(
+            onBack = { nav.pop() },
+            onPick = { product -> nav.push(Screen.EditMeal(null, product)) }
         )
 
         is Screen.MealAmount -> MealAmountScreen(
@@ -247,8 +254,10 @@ private fun AppRoot() {
 
         is Screen.EditMeal -> EditMealScreen(
             mealId = screen.mealId,
+            prefill = screen.prefill,
             onBack = { nav.pop() },
-            onDone = { nav.pop() }
+            // Depuis la recherche d'aliment, on revient directement aux plats.
+            onDone = { nav.popUntil { it is Screen.Meals } }
         )
 
         Screen.Report -> ReportScreen(onBack = { nav.pop() })
