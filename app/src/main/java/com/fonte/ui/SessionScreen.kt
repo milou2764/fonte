@@ -159,10 +159,13 @@ fun SessionScreen(
             RestTimer.schedule(context, end, lastSet?.exerciseName ?: "")
         }
     }
+    // Une seule demande par séance : refusée, on n'insiste pas à chaque série.
+    var askedNotifications by remember { mutableStateOf(false) }
     LaunchedEffect(lastSet?.id, restEnd) {
         val end = restEnd ?: return@LaunchedEffect
         if (end <= System.currentTimeMillis()) return@LaunchedEffect
-        if (Build.VERSION.SDK_INT >= 33 && !RestTimer.canNotify(context)) {
+        if (Build.VERSION.SDK_INT >= 33 && !RestTimer.canNotify(context) && !askedNotifications) {
+            askedNotifications = true
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         RestTimer.schedule(context, end, lastSet?.exerciseName ?: "")
