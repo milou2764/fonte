@@ -46,7 +46,7 @@ actual fun databasePath(name: String): String {
     return "$documents/$name"
 }
 
-private fun topViewController(): UIViewController? {
+internal fun topViewController(): UIViewController? {
     var top = UIApplication.sharedApplication.keyWindow?.rootViewController
     while (top?.presentedViewController != null) top = top.presentedViewController
     return top
@@ -71,9 +71,6 @@ actual fun toast(text: String) {
     }
 }
 
-actual fun scanBarcode(onResult: (String) -> Unit, onError: (String) -> Unit) {
-    onError("Le scan de code-barres n'est pas encore disponible sur iOS : cherche l'aliment par son nom.")
-}
 
 private val client: HttpClient by lazy { HttpClient(Darwin) }
 actual fun httpClient(): HttpClient = client
