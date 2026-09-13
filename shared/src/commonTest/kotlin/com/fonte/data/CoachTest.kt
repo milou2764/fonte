@@ -167,7 +167,7 @@ class CoachTest {
         val heavy = plan.days[0].items.single()
         assertEquals(deadlift, heavy.exercise)
         assertEquals(10, heavy.sets * heavy.reps)          // bas de la fourchette 10–20 à 85 %
-        assertTrue(heavy.amrap)
+        assertFalse(heavy.amrap)                           // jamais de série au max au soulevé de terre
         val light = plan.days[2].items.first()
         assertEquals(romanian, light.exercise)              // variante le jour léger, à charge libre
         assertNull(light.percent)
@@ -188,10 +188,18 @@ class CoachTest {
     fun `assistance takes up to two complements and never a main lift`() {
         val ohp = Prilepin.PlanExercise(9, "Développé militaire", Muscle.EPAULES)
         val dips = Prilepin.PlanExercise(10, "Dips", Muscle.PECTORAUX)
-        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, squat)) { if (it == bench) listOf(ohp, dips, squat) else emptyList() }
+        val row = Prilepin.PlanExercise(11, "Rowing barre", Muscle.DOS)
+        val pull = Prilepin.PlanExercise(12, "Tractions", Muscle.DOS)
+        val lat = Prilepin.PlanExercise(13, "Tirage vertical", Muscle.DOS)
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, pull, squat)) {
+            when (it) { bench -> listOf(ohp, dips, squat); pull -> listOf(row, lat); else -> emptyList() }
+        }
+        // Jour léger : premier complément de chaque mouvement, le rowing toujours. Jour moyen : le second.
         val lightUpper = plan.days[3]
-        assertEquals(listOf(bench, ohp, dips), lightUpper.items.map { it.exercise })   // le squat, objectif, n'est pas un complément
-        assertTrue(lightUpper.items.drop(1).all { it.sets == 3 && it.reps == 8 && it.percent == null })
+        assertEquals(listOf(bench, pull, ohp, row), lightUpper.items.map { it.exercise })   // le squat, objectif, n'est pas un complément
+        val mediumUpper = plan.days[5]
+        assertEquals(listOf(bench, pull, dips, lat, row), mediumUpper.items.map { it.exercise })
+        assertTrue(lightUpper.items.drop(2).all { it.sets == 3 && it.reps == 8 && it.percent == null })
     }
 
     @Test

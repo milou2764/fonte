@@ -1,6 +1,7 @@
 package com.fonte.data
 
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
@@ -159,6 +160,39 @@ class PhaseTest {
         assertEquals(42.5, fixed.inPhase(Phase.DECHARGE).resolvedWeight!!, 0.0)
         val bodyweight = item(exerciseId = 2, sets = 3, reps = 8, weight = 0.0)
         assertEquals(0.0, bodyweight.inPhase(Phase.DECHARGE).resolvedWeight!!, 0.0)
+    }
+}
+
+class AmrapAndDeadliftTest {
+    @Test
+    fun `the max set switches off when the phase drops the line under 70 percent`() {
+        val line = item(exerciseId = 1, sets = 4, reps = 6, percent = 65.0, strength = strength(1, 100.0)).copy(amrap = true)
+        assertFalse(line.effectiveAmrap)                                 // 65 % : déjà sous le seuil
+        assertFalse(line.inPhase(Phase.VOLUME).effectiveAmrap)           // 55 %
+        val heavy = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(amrap = true)
+        assertTrue(heavy.effectiveAmrap)
+        assertTrue(heavy.inPhase(Phase.VOLUME).effectiveAmrap)           // 75 %
+        assertFalse(heavy.inPhase(Phase.DECHARGE).effectiveAmrap)        // 59,5 %
+        assertTrue(heavy.prescriptionLabel.contains("dernière au max"))
+        assertFalse(heavy.inPhase(Phase.DECHARGE).prescriptionLabel.contains("dernière au max"))
+    }
+
+    @Test
+    fun `the deadlift never exceeds four reps per set in any phase`() {
+        val dl = item(exerciseId = 3, sets = 5, reps = 2, percent = 85.0, strength = strength(3, 120.0)).copy(exerciseName = "Soulevé de terre")
+        assertEquals(2, dl.effectiveReps)
+        assertEquals(4, dl.inPhase(Phase.VOLUME).effectiveReps)          // la zone à 75 % donnerait 6 : plafonné
+        assertTrue(dl.inPhase(Phase.VOLUME).prescriptionLabel.startsWith("volume · "))
+        val bench = dl.copy(exerciseName = "Développé couché")
+        assertEquals(6, bench.inPhase(Phase.VOLUME).effectiveReps)
+    }
+
+    @Test
+    fun `bodyweight percentage lines say they follow the scale`() {
+        val ref = StrengthRef(1, "Tractions", weight = 120.0, measured = false, fromSet = set(1, 1, 3, 25.0), at = 0, bodyWeight = 86.0)
+        val line = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = ref)
+        assertTrue(line.prescriptionLabel.endsWith("corps compris, suit tes pesées"))
+        assertFalse(item(exerciseId = 2, sets = 5, reps = 3, percent = 85.0, strength = strength(2, 100.0)).prescriptionLabel.contains("pesées"))
     }
 }
 

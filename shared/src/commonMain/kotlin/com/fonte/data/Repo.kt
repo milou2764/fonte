@@ -1370,6 +1370,9 @@ object Repo {
     fun prilepinPreview(exerciseIds: List<Long>): CoachPlan =
         Coach.plan(StrengthLevel.INTERMEDIAIRE, planExercises(exerciseIds), ::substituteFor, ::assistanceFor)
 
+    /** Les objectifs en cours qui ne sont pas dans la sélection : à proposer plutôt qu'à reléguer en complément. */
+    fun pendingGoalExerciseIds(): Set<Long> = goals().filter { !it.reached }.map { it.exerciseId }.toSet()
+
     fun createPrilepinProgram(exerciseIds: List<Long>, name: String = "Force · Prilepin"): Long =
         saveCoachPlan(prilepinPreview(exerciseIds), name)
 

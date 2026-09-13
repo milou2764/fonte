@@ -511,6 +511,14 @@ data class ProgramItem(
     fun inPhase(phase: Phase): ProgramItem = copy(phase = phase)
 
     /**
+     * La série au max n'a de sens que sur une charge qui compte : sous 70 % du 1RM,
+     * un « max » à RIR 1–2 ferait quinze reps sans rien dire de la force. Elle
+     * s'éteint donc quand la phase fait descendre la ligne sous ce seuil.
+     */
+    val effectiveAmrap: Boolean
+        get() = amrap && (effectivePercent?.let { it >= AMRAP_MIN_PERCENT } ?: true)
+
+    /**
      * En phase volume, une ligne en % du 1RM se represcrit dans la zone Prilepin de
      * l'intensité baissée : la dose la plus proche du haut de la fourchette, une
      * série de plus que la ligne d'origine au plus. Ajouter des reps à la ligne de
@@ -539,9 +547,16 @@ data class ProgramItem(
             Phase.DECHARGE -> maxOf(1, (sets * 2 + 2) / 3)
         }
 
-    /** Répétitions par série dans la phase : celles de la dose de la zone en volume. */
+    /**
+     * Répétitions par série dans la phase : celles de la dose de la zone en volume,
+     * plafonnées à [DEADLIFT_MAX_REPS] sur le soulevé de terre, dont chaque rep coûte
+     * bien plus qu'au couché.
+     */
     val effectiveReps: Int
-        get() = if (phase == Phase.VOLUME) volumePrescription?.reps ?: reps else reps
+        get() {
+            val base = if (phase == Phase.VOLUME) volumePrescription?.reps ?: reps else reps
+            return if (Coach.isDeadlift(exerciseName)) minOf(base, DEADLIFT_MAX_REPS) else base
+        }
 
     /** Pourcentage du 1RM dans la phase : −10 points en volume, × 0,7 en décharge, au demi-point. */
     val effectivePercent: Double?
@@ -564,7 +579,8 @@ data class ProgramItem(
     val prescriptionLabel: String
         get() = (if (phase != Phase.FORCE) "${phase.label} · " else "") +
             "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
-            (if (amrap) " · dernière au max (RIR 1–2)" else "")
+            (if (effectiveAmrap) " · dernière au max (RIR 1–2)" else "") +
+            (if (loadKind == LoadKind.POURCENT && strength?.systemBased == true) " · corps compris, suit tes pesées" else "")
 
     val loadKind: LoadKind
         get() = when {
@@ -642,6 +658,12 @@ data class ProgramDay(
 
     fun inPhase(phase: Phase): ProgramDay = copy(items = items.map { it.inPhase(phase) })
 }
+
+/** Sous ce pourcentage, pas de série au max : la charge ne dit plus rien de la force. */
+const val AMRAP_MIN_PERCENT = 70.0
+
+/** Le soulevé de terre ne dépasse pas 4 reps par série, quelle que soit la phase. */
+const val DEADLIFT_MAX_REPS = 4
 
 /**
  * Estimation de la durée d'une séance à partir des lignes du jour. Une série

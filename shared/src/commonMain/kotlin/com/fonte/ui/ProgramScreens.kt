@@ -590,7 +590,10 @@ private fun prilepinSummary(day: ProgramDay): String {
 private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) -> Unit) {
     val exercises = remember { Repo.exercisesByUsage() }
     val bigLifts = remember { Repo.exerciseIdsByName(Prilepin.BIG_LIFTS).toSet() }
-    var selected by remember { mutableStateOf(bigLifts) }
+    // Un objectif en cours est coché d'office : décoché, il finirait en complément 2 × 8
+    // sous un autre mouvement, ce qui n'est pas la place d'un objectif.
+    val goalIds = remember { Repo.pendingGoalExerciseIds() }
+    var selected by remember { mutableStateOf(bigLifts + goalIds) }
     var query by remember { mutableStateOf("") }
 
     // Le programme tel qu'il sera créé, recalculé à chaque changement de sélection.
@@ -653,6 +656,13 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (goalIds.isNotEmpty()) {
+                    Text(
+                        "Tes objectifs en cours sont cochés : un objectif se travaille en principal, pas en complément.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = query,

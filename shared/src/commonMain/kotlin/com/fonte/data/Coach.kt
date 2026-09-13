@@ -244,7 +244,9 @@ object Coach {
         "Échec deux séances de suite sur un mouvement : sa référence baisse de 10 % (remise à zéro de Wendler et Rippetoe).",
         "Compléments (3 × 8 à charge libre, 2 × 8 pendant les cycles de volume) : 1 à 3 reps en réserve ; on monte la charge quand toutes les séries sont propres, pas besoin de chercher l'échec. Ils soutiennent les mouvements visés, ils ne sont pas des objectifs.",
         "Blocs : 3 cycles de volume (intensité −10 points, dose prise dans la zone Prilepin correspondante), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
-        "Soulevé de terre : bas de la fourchette de Prilepin le jour lourd, 3 × 4 le jour moyen, et roumain à charge libre le jour léger."
+        "Soulevé de terre : jamais plus de 4 reps par série ni de série au max (trop coûteux : sa référence progresse par les retests), bas de la fourchette de Prilepin le jour lourd, 3 × 4 le jour moyen, roumain à charge libre le jour léger.",
+        "La série au max s'éteint sous 70 % du 1RM : sur un jour léger elle ne dirait rien de la force.",
+        "Exercices au poids du corps (tractions, dips) : la référence et les pourcentages sont calculés corps compris ; le lest ou l'assistance prescrits suivent donc tes pesées."
     )
 
     const val PRILEPIN_CAVEAT: String =
@@ -307,12 +309,23 @@ object Coach {
         // Compléments : 3 × 8 à charge libre, à 1–3 reps de la limite, jamais un mouvement
         // qui est déjà un objectif — il a sa propre dose, et le doubler en 3 × 10 le fatigue
         // sans le faire progresser.
-        fun assistance(members: List<Prilepin.PlanExercise>, rest: Int, already: List<PlanItem>): List<PlanItem> {
-            // Ni un objectif, ni un exercice déjà dans le jour : le roumain qui remplace le
-            // soulevé de terre le jour léger ne doit pas revenir en complément juste dessous.
-            val taken = mainIds + already.map { it.exercise.id }
-            return members.flatMap { assistanceFor(it) }.distinctBy { it.id }.filter { it.id !in taken }
-                .map { PlanItem(it, sets = ASSIST_SETS, reps = ASSIST_REPS, percent = null, restSeconds = rest, amrap = false) }
+        /**
+         * Compléments d'un jour. Ni un objectif, ni un exercice déjà dans le jour : le
+         * roumain qui remplace le soulevé de terre ne revient pas en complément dessous.
+         * Le jour léger prend le premier complément de chaque mouvement, le jour moyen le
+         * second, sauf le tirage horizontal qui garde sa place chaque fois qu'il y a un
+         * mouvement de tirage : deux fois les quatre mêmes, c'est de la fatigue sans force.
+         */
+        fun assistance(members: List<Prilepin.PlanExercise>, rest: Int, already: List<PlanItem>, slot: Int): List<PlanItem> {
+            val taken = (mainIds + already.map { it.exercise.id }).toMutableSet()
+            val picked = mutableListOf<Prilepin.PlanExercise>()
+            members.forEach { main ->
+                val candidates = assistanceFor(main).filter { it.id !in taken }
+                val chosen = candidates.getOrNull(slot) ?: candidates.firstOrNull()
+                val row = candidates.firstOrNull { it.name.startsWith("Rowing", ignoreCase = true) }
+                listOfNotNull(chosen, row).distinctBy { it.id }.forEach { if (taken.add(it.id)) picked += it }
+            }
+            return picked.map { PlanItem(it, sets = ASSIST_SETS, reps = ASSIST_REPS, percent = null, restSeconds = rest, amrap = false) }
         }
 
         // Le soulevé de terre se dose au bas de la fourchette le jour lourd, en 3 × 4 le
@@ -331,7 +344,9 @@ object Coach {
                 deadlift && wave.name == "Moyen" -> Prescription(3, 4)
                 else -> wave.prescription
             }
-            return listOf(PlanItem(exercise, prescription.sets, prescription.reps, wave.percent, wave.restSeconds, amrap = amrap))
+            // Pas de série au max sur le soulevé de terre : trop coûteux ; sa référence
+            // progresse par les retests, et une limite RIR stricte s'applique.
+            return listOf(PlanItem(exercise, prescription.sets, prescription.reps, wave.percent, wave.restSeconds, amrap = amrap && !deadlift))
         }
 
         // Un objectif en répétitions (« 20 tractions ») se travaille aussi sans lest :
@@ -344,8 +359,8 @@ object Coach {
         val days = when (level) {
             StrengthLevel.DEBUTANT -> groups.map { (label, members) ->
                 run {
-                    val mains = members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = true) } + enduranceLines(members)
-                    CoachDay("$label · 3 × 5", mains + assistance(members, 90, mains))
+                    val mains = members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = !isDeadlift(it.name)) } + enduranceLines(members)
+                    CoachDay("$label · 3 × 5", mains + assistance(members, 90, mains, slot = 0))
                 }
             }
             else -> Prilepin.FORCE_TEMPLATE.flatMap { wave ->
@@ -354,7 +369,8 @@ object Coach {
                     run {
                         val mains = members.flatMap { mainItems(it, wave, amrap = heavy) } +
                             (if (heavy) emptyList() else enduranceLines(members))
-                        CoachDay("$label · ${wave.name.lowercase()}", mains + (if (heavy) emptyList() else assistance(members, 90, mains)))
+                        val slot = if (wave.name == "Léger") 0 else 1
+                        CoachDay("$label · ${wave.name.lowercase()}", mains + (if (heavy) emptyList() else assistance(members, 90, mains, slot)))
                     }
                 }
             }
