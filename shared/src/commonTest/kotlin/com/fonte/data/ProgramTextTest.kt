@@ -59,7 +59,7 @@ class ProgramTextTest {
             1 jour · 8 séries par cycle · exporté depuis Fonte le 13/09/2026
 
             OBJECTIFS
-            - Squat : 110 kg, pour le 20/11/2026 — Réaliste · +10 kg de 1RM en 9 sem, il en faut ~8 à 1,25 kg/sem (intermédiaire)
+            - Squat : 110 kg, pour le 20/11/2026 — Réaliste · +10 kg de 1RM en 9 sem, il en faut ~8 (1,25 kg/sem au départ, intermédiaire)
             - Dips : 12 répétitions — atteint
 
             PERFORMANCES ACTUELLES

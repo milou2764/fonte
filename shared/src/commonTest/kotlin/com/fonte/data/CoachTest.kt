@@ -87,6 +87,30 @@ class CoachTest {
     }
 
     @Test
+    fun `weeks to reach slow down at each level threshold when standards apply`() {
+        // Squat, 80 kg de corps : 100 → 120 kg reste intermédiaire (1,25 kg/sem) → 16 semaines.
+        assertEquals(16, Coach.weeksToReach("Squat", 100.0, 120.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
+        // 100 → 160 : 16 semaines jusqu'à 120 (avancé à 1,5 × le poids), puis 40 kg à 0,6 kg/sem = 67.
+        assertEquals(83, Coach.weeksToReach("Squat", 100.0, 160.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
+        // Sans standard (curl), la vitesse du niveau reste constante : 60 kg / 0,5 = 120 semaines.
+        assertEquals(120, Coach.weeksToReach("Curl barre", 40.0, 100.0, StrengthLevel.INTERMEDIAIRE, false, 80.0, Sex.HOMME))
+        // Sans poids de corps, pareil.
+        assertEquals(48, Coach.weeksToReach("Squat", 100.0, 160.0, StrengthLevel.INTERMEDIAIRE, true, null, null))
+        assertEquals(0, Coach.weeksToReach("Squat", 100.0, 90.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
+    }
+
+    @Test
+    fun `an outlook with body weight uses the slowing projection`() {
+        val g = goal(160.0, null, today.plusWeeks(60))
+        val flat = Coach.outlook(g, 100.0, inter, lower = true, today = today)!!
+        val slowing = Coach.outlook(g, 100.0, inter, lower = true, today = today, bodyWeight = 80.0, sex = Sex.HOMME)!!
+        assertEquals(48, flat.weeksNeeded)
+        assertEquals(83, slowing.weeksNeeded)
+        assertEquals(Verdict.REALISTE, flat.verdict)
+        assertEquals(Verdict.AMBITIEUX, slowing.verdict)     // 83 semaines pour 60 : entre 1 et 1,5 fois
+    }
+
+    @Test
     fun `weekly gains fall with the level and are larger for the lower body`() {
         assertTrue(Coach.weeklyGainKg(StrengthLevel.DEBUTANT, true) > Coach.weeklyGainKg(StrengthLevel.INTERMEDIAIRE, true))
         assertTrue(Coach.weeklyGainKg(StrengthLevel.INTERMEDIAIRE, true) > Coach.weeklyGainKg(StrengthLevel.AVANCE, true))

@@ -1421,7 +1421,9 @@ object Repo {
     fun outlooks(): List<Outlook> {
         val muscles = exercisesByUsage().associateBy { it.id }
         val bodyweightIds = bodyweightExerciseIds()
-        val bodyWeight = latestWeight()?.weight ?: 0.0
+        val latest = latestWeight()?.weight
+        val bodyWeight = latest ?: 0.0
+        val sex = profile().sex
         return goals().filter { !it.reached }.mapNotNull { goal ->
             val exercise = muscles[goal.exerciseId]
             val plan = Prilepin.PlanExercise(goal.exerciseId, goal.exerciseName, exercise?.muscle)
@@ -1430,7 +1432,9 @@ object Repo {
                 currentOneRm = strengthRef(goal.exerciseId)?.weight,
                 level = levelFor(goal.exerciseId, goal.exerciseName),
                 lower = Prilepin.isLowerBody(plan),
-                systemOffset = if (goal.exerciseId in bodyweightIds) bodyWeight else 0.0
+                systemOffset = if (goal.exerciseId in bodyweightIds) bodyWeight else 0.0,
+                bodyWeight = latest,
+                sex = sex
             )
         }
     }

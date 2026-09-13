@@ -42,10 +42,10 @@ data class Outlook(
         get() = when {
             currentOneRm == null -> "Force inconnue : fais une série chargée pour situer l'objectif"
             gainKg <= 0 -> "Déjà à portée d'après ta force de référence"
-            verdict == null -> "+${fmtWeight(gainKg)} kg de 1RM · ${fmtWeight(weeklyRate)} kg/sem attendus " +
-                "(${level.level.label.lowercase()}) · ~$weeksNeeded sem"
+            verdict == null -> "+${fmtWeight(gainKg)} kg de 1RM · ${fmtWeight(weeklyRate)} kg/sem au départ " +
+                "(${level.level.label.lowercase()}, ça ralentit à chaque palier) · ~$weeksNeeded sem"
             else -> "${verdict.label} · +${fmtWeight(gainKg)} kg de 1RM en $weeksAvailable sem, " +
-                "il en faut ~$weeksNeeded à ${fmtWeight(weeklyRate)} kg/sem (${level.level.label.lowercase()})"
+                "il en faut ~$weeksNeeded (${fmtWeight(weeklyRate)} kg/sem au départ, ${level.level.label.lowercase()})"
         }
 }
 
@@ -98,17 +98,24 @@ object Coach {
     const val NOVICE_SESSIONS = 20
     const val INTERMEDIATE_SESSIONS = 60
 
+    /** Niveau d'après les standards de force seuls, ou null si l'exercice n'en a pas. */
+    fun levelFromStandards(exerciseName: String, oneRm: Double?, bodyWeight: Double?, sex: Sex?): StrengthLevel? {
+        val standard = STANDARDS[exerciseName.trim().lowercase()] ?: return null
+        if (oneRm == null || bodyWeight == null || bodyWeight <= 0) return null
+        val factor = if (sex == Sex.FEMME) FEMALE_FACTOR else 1.0
+        val ratio = oneRm / bodyWeight
+        return when {
+            ratio >= standard.advanced * factor -> StrengthLevel.AVANCE
+            ratio >= standard.intermediate * factor -> StrengthLevel.INTERMEDIAIRE
+            else -> StrengthLevel.DEBUTANT
+        }
+    }
+
     fun level(exerciseName: String, oneRm: Double?, bodyWeight: Double?, sex: Sex?, sessions: Int): LevelEstimate {
-        val standard = STANDARDS[exerciseName.trim().lowercase()]
-        if (standard != null && oneRm != null && bodyWeight != null && bodyWeight > 0) {
-            val factor = if (sex == Sex.FEMME) FEMALE_FACTOR else 1.0
-            val ratio = oneRm / bodyWeight
-            val level = when {
-                ratio >= standard.advanced * factor -> StrengthLevel.AVANCE
-                ratio >= standard.intermediate * factor -> StrengthLevel.INTERMEDIAIRE
-                else -> StrengthLevel.DEBUTANT
-            }
-            return LevelEstimate(level, "1RM à ${fmtWeight(Math.round(ratio * 100) / 100.0)} × le poids de corps")
+        val fromStandards = levelFromStandards(exerciseName, oneRm, bodyWeight, sex)
+        if (fromStandards != null) {
+            val ratio = oneRm!! / bodyWeight!!
+            return LevelEstimate(fromStandards, "1RM à ${fmtWeight(Math.round(ratio * 100) / 100.0)} × le poids de corps")
         }
         val level = when {
             sessions < NOVICE_SESSIONS -> StrengthLevel.DEBUTANT
@@ -141,12 +148,18 @@ object Coach {
         lower: Boolean,
         today: LocalDate = today(),
         /** Poids de corps à ajouter au lest visé pour un exercice au poids du corps. */
-        systemOffset: Double = 0.0
+        systemOffset: Double = 0.0,
+        /** Avec le poids de corps, la progression ralentit à chaque palier de niveau franchi. */
+        bodyWeight: Double? = null,
+        sex: Sex? = null
     ): Outlook? {
         val target = goalOneRm(goal.targetReps, goal.targetWeight?.plus(systemOffset)) ?: return null
         val rate = weeklyGainKg(level.level, lower)
         val gain = currentOneRm?.let { Math.round((target - it) * 10) / 10.0 } ?: target
-        val weeksNeeded = if (currentOneRm == null || gain <= 0) 0 else Math.ceil(gain / rate).toInt()
+        val weeksNeeded = when {
+            currentOneRm == null || gain <= 0 -> 0
+            else -> weeksToReach(goal.exerciseName, currentOneRm, target, level.level, lower, bodyWeight, sex)
+        }
         val available = goal.targetDate?.let { daysBetween(today, it).toInt() / 7 }?.coerceAtLeast(1)
         val verdict = when {
             currentOneRm == null || available == null -> null
@@ -214,6 +227,32 @@ object Coach {
     const val PRILEPIN_CAVEAT: String =
         "Le tableau de Prilepin vient de l'haltérophilie soviétique (arraché, épaulé-jeté) ; pour le " +
             "développé couché ou le soulevé de terre c'est une heuristique raisonnable, pas une donnée validée."
+
+    /**
+     * Semaines pour aller de [from] à [target] kg de 1RM. Quand les standards de force
+     * s'appliquent, la vitesse est celle du niveau courant, réévaluée chaque semaine :
+     * on avance en débutant, puis en intermédiaire, puis en avancé, et ça ralentit.
+     * Sans standard, la vitesse du niveau estimé reste constante. Plafond : dix ans.
+     */
+    fun weeksToReach(
+        exerciseName: String, from: Double, target: Double, level: StrengthLevel, lower: Boolean,
+        bodyWeight: Double?, sex: Sex?
+    ): Int {
+        if (target <= from) return 0
+        if (levelFromStandards(exerciseName, from, bodyWeight, sex) == null) {
+            return Math.ceil((target - from) / weeklyGainKg(level, lower)).toInt()
+        }
+        var current = from
+        var weeks = 0
+        while (current < target && weeks < MAX_WEEKS) {
+            val now = levelFromStandards(exerciseName, current, bodyWeight, sex) ?: level
+            current += weeklyGainKg(now, lower)
+            weeks++
+        }
+        return weeks
+    }
+
+    private const val MAX_WEEKS = 520
 
     /** Le niveau qui gouverne le programme : le plus bas des mouvements visés, par prudence. */
     fun overallLevel(levels: List<StrengthLevel>): StrengthLevel =
