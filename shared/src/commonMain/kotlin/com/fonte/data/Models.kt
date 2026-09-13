@@ -613,7 +613,50 @@ data class ProgramDay(
 
     val setCount: Int get() = items.sumOf { it.effectiveSets }
 
+    /** Durée estimée de la séance, en minutes ; 0 pour un jour vide. */
+    val estimatedMinutes: Int get() = Duration.minutes(items)
+
+    /** « ~55 min », ou « ~1 h 10 ». */
+    val durationLabel: String get() = Duration.label(estimatedMinutes)
+
     fun inPhase(phase: Phase): ProgramDay = copy(items = items.map { it.inPhase(phase) })
+}
+
+/**
+ * Estimation de la durée d'une séance à partir des lignes du jour. Une série
+ * dure à peu près 3 secondes par répétition plus la mise en place ; entre deux
+ * séries on récupère ce qui est prescrit, sinon 90 s ; entre deux exercices on
+ * change de poste ; et on s'échauffe avant de commencer.
+ */
+object Duration {
+    const val WARMUP_SECONDS = 600
+    const val SECONDS_PER_REP = 3
+    const val SETUP_SECONDS_PER_SET = 15
+    const val TRANSITION_SECONDS = 120
+    const val DEFAULT_REST_SECONDS = 90
+
+    fun setSeconds(item: ProgramItem): Int = item.effectiveReps * SECONDS_PER_REP + SETUP_SECONDS_PER_SET
+
+    /** Secondes d'une ligne : ses séries, et les récupérations entre elles (pas après la dernière). */
+    fun itemSeconds(item: ProgramItem): Int {
+        val sets = item.effectiveSets
+        if (sets <= 0) return 0
+        val rest = item.restSeconds?.takeIf { it > 0 } ?: DEFAULT_REST_SECONDS
+        return sets * setSeconds(item) + (sets - 1) * rest
+    }
+
+    fun minutes(items: List<ProgramItem>): Int {
+        if (items.isEmpty()) return 0
+        val work = items.sumOf { itemSeconds(it) } + (items.size - 1) * TRANSITION_SECONDS
+        return Math.round((WARMUP_SECONDS + work) / 60.0).toInt()
+    }
+
+    fun label(minutes: Int): String = when {
+        minutes <= 0 -> "—"
+        minutes < 60 -> "~$minutes min"
+        minutes % 60 == 0 -> "~${minutes / 60} h"
+        else -> "~${minutes / 60} h ${pad2(minutes % 60)}"
+    }
 }
 
 data class Program(
@@ -632,13 +675,17 @@ data class Program(
      */
     fun toText(): String = buildString {
         appendLine(name)
+        val filled = days.filter { it.items.isNotEmpty() }
+        val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(
             "${days.size} ${if (days.size > 1) "jours" else "jour"} · " +
-                "${days.sumOf { it.setCount }} séries par cycle · exporté depuis Fonte"
+                "${days.sumOf { it.setCount }} séries par cycle · " +
+                (if (average > 0) "${Duration.label(average)} par séance · " else "") +
+                "exporté depuis Fonte"
         )
         days.forEach { day ->
             appendLine()
-            appendLine(day.title)
+            appendLine(day.title + if (day.items.isNotEmpty()) " · ${day.durationLabel}" else "")
             if (day.items.isEmpty()) appendLine("- (aucun exercice)")
             day.items.forEach { item -> appendLine("- ${item.exerciseName} : ${item.prescriptionLabel}") }
         }

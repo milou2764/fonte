@@ -406,9 +406,11 @@ private fun ProgramPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(day.title, style = MaterialTheme.typography.titleMedium)
-                    cycleLabel?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Text(
+                        listOfNotNull(cycleLabel, day.durationLabel.takeIf { day.items.isNotEmpty() }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 TextButton(onClick = onChangeDay) { Text("Changer") }
             }

@@ -597,7 +597,7 @@ fun GoalProgramDialog(onDismiss: () -> Unit, onCreate: (CoachPlan) -> Unit) {
                 }
                 Spacer(Modifier.height(10.dp))
                 plan.days.forEachIndexed { index, day ->
-                    Text("Jour ${index + 1} · ${day.name}", style = MaterialTheme.typography.titleMedium)
+                    Text("Jour ${index + 1} · ${day.name} · ${day.durationLabel}", style = MaterialTheme.typography.titleMedium)
                     day.items.forEach { item ->
                         Text("· ${item.label}", style = MaterialTheme.typography.bodyMedium)
                     }

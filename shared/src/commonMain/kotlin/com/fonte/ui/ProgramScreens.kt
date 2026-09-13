@@ -342,7 +342,7 @@ fun ProgramDetailScreen(
                             Text(day.title, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 if (day.items.isEmpty()) "Aucun exercice"
-                                else "${day.setCount} ${if (day.setCount > 1) "séries" else "série"}" +
+                                else "${day.setCount} ${if (day.setCount > 1) "séries" else "série"} · ${day.durationLabel}" +
                                     prilepinSummary(day),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -633,7 +633,7 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
                     )
                 }
                 plan.days.forEachIndexed { index, day ->
-                    Text("Jour ${index + 1} · ${day.name}", style = MaterialTheme.typography.titleMedium)
+                    Text("Jour ${index + 1} · ${day.name} · ${day.durationLabel}", style = MaterialTheme.typography.titleMedium)
                     day.items.forEach { item ->
                         Text("· ${item.label}", style = MaterialTheme.typography.bodyMedium)
                     }

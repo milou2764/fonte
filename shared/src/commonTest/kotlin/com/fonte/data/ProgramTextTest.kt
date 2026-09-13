@@ -21,12 +21,12 @@ class ProgramTextTest {
         )
         val expected = """
             Force · Prilepin
-            3 jours · 8 séries par cycle · exporté depuis Fonte
+            3 jours · 8 séries par cycle · ~19 min par séance · exporté depuis Fonte
 
-            Jour 1 · Bas du corps · lourd
+            Jour 1 · Bas du corps · lourd · ~24 min
             - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max
 
-            Jour 2
+            Jour 2 · ~15 min
             - Dips : 3 × 10 · charge libre
 
             Jour 3 · Repos
@@ -56,7 +56,7 @@ class ProgramTextTest {
         )
         val expectedHead = """
             Force
-            1 jour · 8 séries par cycle · exporté depuis Fonte le 13/09/2026
+            1 jour · 8 séries par cycle · ~31 min par séance · exporté depuis Fonte le 13/09/2026
 
             OBJECTIFS
             - Squat : 110 kg, pour le 20/11/2026 — Réaliste · +10 kg de 1RM en 9 sem, il en faut ~8 (1,25 kg/sem au départ, intermédiaire)
@@ -67,7 +67,7 @@ class ProgramTextTest {
             - Squat : 1RM estimé 100 kg (estimé d'après 100 kg × 8)
             - Dips : aucune série chargée enregistrée
 
-            Jour 1 · Lourd
+            Jour 1 · Lourd · ~31 min
             - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max
             - Dips : 3 × 10 · charge libre
         """.trimIndent()

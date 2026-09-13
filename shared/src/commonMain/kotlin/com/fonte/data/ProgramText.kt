@@ -20,9 +20,12 @@ object ProgramText {
         phase: Phase? = null
     ): String = buildString {
         appendLine(program.name)
+        val filled = program.days.filter { it.items.isNotEmpty() }
+        val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(
             "${program.days.size} ${if (program.days.size > 1) "jours" else "jour"} · " +
                 "${program.days.sumOf { it.setCount }} séries par cycle · " +
+                (if (average > 0) "${Duration.label(average)} par séance · " else "") +
                 "exporté depuis Fonte le ${today.formatFr("dd/MM/yyyy")}"
         )
 

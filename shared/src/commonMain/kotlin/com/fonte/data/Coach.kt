@@ -68,7 +68,19 @@ data class PlanItem(
             (if (amrap) ", dernière au max" else "")
 }
 
-data class CoachDay(val name: String, val items: List<PlanItem>)
+data class CoachDay(val name: String, val items: List<PlanItem>) {
+    /** Durée estimée, calculée sur les mêmes règles que le programme enregistré. */
+    val estimatedMinutes: Int
+        get() = Duration.minutes(
+            items.map {
+                ProgramItem(
+                    id = 0, dayId = 0, exerciseId = it.exercise.id, exerciseName = it.exercise.name, position = 0,
+                    sets = it.sets, reps = it.reps, percentOneRm = it.percent, weight = null, restSeconds = it.restSeconds
+                )
+            }
+        )
+    val durationLabel: String get() = Duration.label(estimatedMinutes)
+}
 
 data class CoachPlan(
     val level: StrengthLevel,
