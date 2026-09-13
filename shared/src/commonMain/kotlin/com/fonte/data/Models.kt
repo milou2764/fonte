@@ -40,9 +40,7 @@ data class Exercise(
 ) {
     /** « 80 kg × 5 », rappel de la dernière série faite sur cet exercice. */
     val lastSetLabel: String?
-        get() = if (lastReps == null) null
-        else if (lastWeight == null || lastWeight == 0.0) "poids du corps × $lastReps"
-        else "${fmtWeight(lastWeight)} kg × $lastReps"
+        get() = if (lastReps == null) null else "${fmtLoad(lastWeight ?: 0.0)} × $lastReps"
 }
 
 data class SetEntry(
@@ -55,9 +53,9 @@ data class SetEntry(
     val restSeconds: Int,
     val performedAt: Long
 ) {
-    /** « 80 kg × 5 », ou « poids du corps × 5 » quand rien n'est chargé. */
+    /** « 80 kg × 5 », « poids du corps × 5 », « assistance 12 kg × 5 ». */
     val label: String
-        get() = if (weight == 0.0) "poids du corps × $reps" else "${fmtWeight(weight)} kg × $reps"
+        get() = "${fmtLoad(weight)} × $reps"
 
     /** Jour de la série (« 2026-08-11 »), déduit de l'instant d'enregistrement. */
     val day: String
@@ -117,7 +115,7 @@ data class ChargeGroup(
      * se coupe alors entre deux informations, jamais entre un nombre et son unité.
      */
     val loadLabel: String
-        get() = if (weight == 0.0) "poids du corps".nb() else "${fmtWeight(weight)} kg".nb()
+        get() = fmtLoad(weight).nb()
 
     /**
      * Les répétitions faites à cette charge et leur total : « 6 × 3 = 18 reps », ou
@@ -516,22 +514,22 @@ data class ProgramItem(
     /** « 5 × 4 » */
     val volumeLabel: String get() = "$sets × $reps"
 
-    /** La masse à charger, quand elle est connue. */
+    /** La masse à charger, quand elle est connue (négative = assistance, 0 = poids du corps). */
     val resolvedWeight: Double?
         get() = when (loadKind) {
             LoadKind.MASSE -> weight
-            LoadKind.POURCENT -> strength?.let { plateRound(it.weight * percentOneRm!! / 100.0) }
+            LoadKind.POURCENT -> strength?.loadFor(percentOneRm!!)
             LoadKind.LIBRE -> null
         }
 
-    /** « 85 % du 1RM ≈ 80 kg », « 60 kg », « poids du corps ». */
+    /** « 85 % du 1RM ≈ 80 kg », « 85 % du 1RM ≈ assistance 12 kg », « 60 kg », « charge libre ». */
     val loadLabel: String
         get() = when (loadKind) {
-            LoadKind.MASSE -> "${fmtWeight(weight!!)} kg"
-            LoadKind.LIBRE -> "poids du corps"
+            LoadKind.MASSE -> fmtLoad(weight!!)
+            LoadKind.LIBRE -> "charge libre"
             LoadKind.POURCENT -> {
                 val pct = "${fmtWeight(percentOneRm!!)} % du ${strength?.kindLabel ?: "1RM"}"
-                resolvedWeight?.let { "$pct ≈ ${fmtWeight(it)} kg" }
+                resolvedWeight?.let { "$pct ≈ ${fmtLoad(it)}" }
                     ?: "$pct (aucune référence de force)"
             }
         }
@@ -612,20 +610,49 @@ data class Program(
 data class StrengthRef(
     val exerciseId: Long,
     val exerciseName: String,
+    /**
+     * Le maximum, en kg. Pour un exercice au poids du corps (tractions, dips), c'est
+     * la charge système — corps + lest — car c'est elle que les muscles déplacent ;
+     * [bodyWeight] est alors renseigné et [addedLoad] rend le lest seul.
+     */
     val weight: Double,
     /** true = 1RM enregistré, false = estimé depuis [fromSet]. */
     val measured: Boolean,
     /** Série d'où sort l'estimation ; null quand la valeur est enregistrée. */
     val fromSet: SetEntry?,
-    val at: Long
+    val at: Long,
+    val bodyWeight: Double? = null
 ) {
+    val systemBased: Boolean get() = bodyWeight != null
+
+    /** Le lest équivalent au maximum (négatif = assistance) ; la charge elle-même sinon. */
+    val addedLoad: Double get() = weight - (bodyWeight ?: 0.0)
+
+    /** Charge système d'une série à [added] kg de lest sur cet exercice. */
+    fun systemLoad(added: Double): Double = added + (bodyWeight ?: 0.0)
+
+    /** Le lest (ou la charge) à mettre pour [percent] % du maximum, arrondi aux 2,5 kg. */
+    fun loadFor(percent: Double): Double = plateRound(weight * percent / 100.0 - (bodyWeight ?: 0.0))
+
     /** « 1RM » ou « 1RM estimé ». */
     val kindLabel: String get() = if (measured) "1RM" else "1RM estimé"
 
-    /** « 1RM testé », « estimé d'après 70 kg × 8 ». */
+    /** « 96,3 kg », ou « lest 34 kg (120 kg corps compris) ». */
+    val valueLabel: String
+        get() = if (!systemBased) "${fmtWeight(weight)} kg"
+        else "${fmtLoad(addedLoad)} (${fmtWeight(weight)} kg corps compris)"
+
+    /** « 1RM enregistré », « estimé d'après 70 kg × 8 ». */
     val originLabel: String
         get() = if (measured) "1RM enregistré"
-        else "estimé d'après ${fromSet?.label ?: "tes séries"}"
+        else "estimé d'après ${fromSet?.label ?: "tes séries"}" + (if (systemBased) ", corps compris" else "")
+}
+
+/** « 80 kg », « poids du corps », « assistance 12 kg » : une charge sur un exercice. */
+fun fmtLoad(weight: Double): String = when {
+    weight > 0.0 -> "${fmtWeight(weight)} kg"
+    weight < 0.0 -> "assistance ${fmtWeight(-weight)} kg"
+    else -> "poids du corps"
 }
 
 /**

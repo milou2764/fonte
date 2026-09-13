@@ -88,7 +88,7 @@ fun EditProgramItemScreen(
     val intensity = when (kind) {
         LoadKind.POURCENT -> percent
         LoadKind.MASSE -> if (weight != null && strength != null && strength.weight > 0)
-            Math.round(weight / strength.weight * 1000) / 10.0 else null
+            Math.round(strength.systemLoad(weight) / strength.weight * 1000) / 10.0 else null
         LoadKind.LIBRE -> null
     }
 
@@ -316,7 +316,7 @@ private fun PercentPreview(strength: StrengthRef?, percent: Double?) {
                 )
             } else if (percent == null) {
                 Text(
-                    "Référence : ${fmtWeight(strength.weight)} kg",
+                    "Référence : ${strength.valueLabel}",
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
@@ -326,13 +326,14 @@ private fun PercentPreview(strength: StrengthRef?, percent: Double?) {
                 )
             } else {
                 Text(
-                    "≈ ${fmtWeight(plateRound(strength.weight * percent / 100.0))} kg",
+                    "≈ ${com.fonte.data.fmtLoad(strength.loadFor(percent))}",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    "${fmtWeight(percent)} % de ${fmtWeight(strength.weight)} kg " +
-                        "(${strength.originLabel}), arrondi aux 2,5 kg. " +
+                    "${fmtWeight(percent)} % de ${fmtWeight(strength.weight)} kg" +
+                        (if (strength.systemBased) " corps compris" else "") +
+                        " (${strength.originLabel}), arrondi aux 2,5 kg. " +
                         "La charge suivra l'évolution de ta force.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

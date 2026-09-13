@@ -27,7 +27,7 @@ class ProgramTextTest {
             - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max
 
             Jour 2
-            - Dips : 3 × 10 · poids du corps
+            - Dips : 3 × 10 · charge libre
 
             Jour 3 · Repos
             - (aucun exercice)
@@ -69,7 +69,7 @@ class ProgramTextTest {
 
             Jour 1 · Lourd
             - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max
-            - Dips : 3 × 10 · poids du corps
+            - Dips : 3 × 10 · charge libre
         """.trimIndent()
         assertEquals(expectedHead, text)
         assertTrue(!text.contains("Curl barre"))

@@ -553,7 +553,7 @@ private fun OneRmDialog(
     val name = remember(exerciseId) { Repo.exerciseName(exerciseId) }
     val best = remember(exerciseId) { Repo.bestSetForOneRm(exerciseId) }
     val previous = remember(exerciseId) { Repo.latestOneRm(exerciseId) }
-    val estimate = best?.let { epley(it.weight, it.reps) }
+    val estimate = best?.let { Repo.oneRmEstimate(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -567,12 +567,12 @@ private fun OneRmDialog(
                 if (best != null) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Estimation : ${fmtWeight(epley(best.weight, best.reps))} kg",
+                        "Estimation : ${fmtWeight(estimate!!)} kg",
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        "d'après ta meilleure série : ${fmtWeight(best.weight)} kg × ${best.reps}",
+                        "d'après ta meilleure série : ${best.label}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

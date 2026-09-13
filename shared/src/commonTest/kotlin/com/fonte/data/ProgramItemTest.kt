@@ -2,6 +2,7 @@ package com.fonte.data
 
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.Test
 
 class ProgramItemTest {
@@ -20,9 +21,9 @@ class ProgramItemTest {
     }
 
     @Test
-    fun `free load resolves to nothing and reads as bodyweight`() {
+    fun `free load resolves to nothing and reads as free`() {
         assertNull(item().resolvedWeight)
-        assertEquals("poids du corps", item().loadLabel)
+        assertEquals("charge libre", item().loadLabel)
     }
 
     @Test
@@ -112,5 +113,38 @@ class ProgramItemTest {
         assertEquals(8, day.setCount)
         assertEquals("Jour 2 · Tirage", day.copy(name = "Tirage").title)
         assertEquals("Jour 2", day.copy(name = "   ").title)
+    }
+}
+
+class SystemLoadTest {
+    @Test
+    fun `a bodyweight reference resolves percentages as added load or assistance`() {
+        // Tractions : 86 kg de corps, meilleure série 25 kg × 3 → 1RM système 120 kg.
+        val ref = StrengthRef(1, "Tractions", weight = 120.0, measured = false, fromSet = set(1, 1, 3, 25.0), at = 0, bodyWeight = 86.0)
+        assertTrue(ref.systemBased)
+        assertEquals(34.0, ref.addedLoad, 0.0)
+        assertEquals(15.0, ref.loadFor(85.0), 0.0)      // 102 − 86 = 16 → 15 aux 2,5 kg
+        assertEquals(-7.5, ref.loadFor(65.0), 0.0)      // 78 − 86 = −8 → assistance 7,5
+        assertEquals("lest".length > 0, true)
+        assertEquals("34 kg (120 kg corps compris)", ref.valueLabel)
+        assertEquals("estimé d'après 25 kg × 3, corps compris", ref.originLabel)
+
+        val heavy = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = ref)
+        assertEquals(15.0, heavy.resolvedWeight!!, 0.0)
+        assertEquals("85 % du 1RM estimé ≈ 15 kg", heavy.loadLabel)
+        val light = item(exerciseId = 1, sets = 4, reps = 6, percent = 65.0, strength = ref)
+        assertEquals("65 % du 1RM estimé ≈ assistance 7,5 kg", light.loadLabel)
+        // La masse fixe de 10 kg de lest vaut (86 + 10) / 120 = 80 %.
+        assertEquals(80.0, Prilepin.percentOf(item(exerciseId = 1, weight = 10.0, strength = ref))!!, 0.0)
+    }
+
+    @Test
+    fun `load labels cover barbell, bodyweight and assistance`() {
+        assertEquals("80 kg", fmtLoad(80.0))
+        assertEquals("poids du corps", fmtLoad(0.0))
+        assertEquals("assistance 12 kg", fmtLoad(-12.0))
+        assertEquals("assistance 12 kg × 5", set(1, 1, 5, -12.0).label)
+        assertEquals("poids du corps", item(exerciseId = 1, weight = 0.0).loadLabel)
+        assertEquals("charge libre", item().loadLabel)
     }
 }

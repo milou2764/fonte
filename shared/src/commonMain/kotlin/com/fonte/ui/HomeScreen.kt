@@ -109,7 +109,7 @@ fun HomeScreen(
                 oneRmLabel = latestOneRm?.let {
                     "${it.exerciseName} : ${fmtWeight(it.latest.weight)} kg"
                 } ?: Repo.estimatedOnlyStrength().firstOrNull()?.let {
-                    "${it.exerciseName} : ${fmtWeight(it.weight)} kg estimés"
+                    "${it.exerciseName} : ${it.valueLabel} estimés"
                 },
                 goalLabel = goalLabel(goals.count { it.reached }, goals.size),
                 programLabel = program?.let {

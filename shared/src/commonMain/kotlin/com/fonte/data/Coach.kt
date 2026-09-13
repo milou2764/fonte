@@ -58,11 +58,13 @@ data class PlanItem(
     val percent: Double?,
     val restSeconds: Int,
     /** Dernière série au maximum de répétitions propres : c'est elle qui fait monter le 1RM estimé. */
-    val amrap: Boolean
+    val amrap: Boolean,
+    /** Strictement au poids du corps, sans lest : l'endurance de force d'un objectif en reps. */
+    val bodyweightOnly: Boolean = false
 ) {
     val label: String
         get() = "${exercise.name} $sets × $reps" +
-            (percent?.let { " à ${fmtWeight(it)} %" } ?: " libre") +
+            (percent?.let { " à ${fmtWeight(it)} %" } ?: if (bodyweightOnly) " au poids du corps" else " libre") +
             (if (amrap) ", dernière au max" else "")
 }
 
@@ -137,9 +139,11 @@ object Coach {
         currentOneRm: Double?,
         level: LevelEstimate,
         lower: Boolean,
-        today: LocalDate = today()
+        today: LocalDate = today(),
+        /** Poids de corps à ajouter au lest visé pour un exercice au poids du corps. */
+        systemOffset: Double = 0.0
     ): Outlook? {
-        val target = goalOneRm(goal.targetReps, goal.targetWeight) ?: return null
+        val target = goalOneRm(goal.targetReps, goal.targetWeight?.plus(systemOffset)) ?: return null
         val rate = weeklyGainKg(level.level, lower)
         val gain = currentOneRm?.let { Math.round((target - it) * 10) / 10.0 } ?: target
         val weeksNeeded = if (currentOneRm == null || gain <= 0) 0 else Math.ceil(gain / rate).toInt()
@@ -195,11 +199,18 @@ object Coach {
             members.mapNotNull { assistanceFor(it) }.distinctBy { it.id }
                 .map { PlanItem(it, sets = 3, reps = 10, percent = null, restSeconds = rest, amrap = false) }
 
+        // Un objectif en répétitions (« 20 tractions ») se travaille aussi sans lest :
+        // des séries au poids du corps, la dernière au maximum.
+        fun enduranceLines(members: List<Prilepin.PlanExercise>): List<PlanItem> =
+            members.filter { it.repsGoal != null }.map {
+                PlanItem(it, sets = 3, reps = maxOf(3, it.repsGoal!! / 2), percent = null, restSeconds = 120, amrap = true, bodyweightOnly = true)
+            }
+
         val days = when (level) {
             StrengthLevel.DEBUTANT -> groups.map { (label, members) ->
                 CoachDay(
                     "$label · 3 × 5",
-                    members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = true) } + assistance(members, 90)
+                    members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = true) } + enduranceLines(members) + assistance(members, 90)
                 )
             }
             else -> Prilepin.FORCE_TEMPLATE.flatMap { wave ->
@@ -209,7 +220,7 @@ object Coach {
                         "$label · ${wave.name.lowercase()}",
                         members.map {
                             PlanItem(it, wave.prescription.sets, wave.prescription.reps, wave.percent, wave.restSeconds, amrap = heavy)
-                        } + if (heavy) emptyList() else assistance(members, 90)
+                        } + (if (heavy) emptyList() else enduranceLines(members) + assistance(members, 90))
                     )
                 }
             }

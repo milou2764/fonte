@@ -114,7 +114,7 @@ object Prilepin {
     fun percentOf(item: ProgramItem): Double? = when (item.loadKind) {
         LoadKind.POURCENT -> item.percentOneRm
         LoadKind.MASSE -> item.strength?.takeIf { it.weight > 0 }?.let { ref ->
-            Math.round(item.weight!! / ref.weight * 1000) / 10.0
+            Math.round(ref.systemLoad(item.weight!!) / ref.weight * 1000) / 10.0
         }
         LoadKind.LIBRE -> null
     }
@@ -158,7 +158,13 @@ object Prilepin {
     val BIG_LIFTS = listOf("Squat", "Développé couché", "Soulevé de terre", "Développé militaire")
 
     /** Ce que le planificateur a besoin de savoir d'un exercice. */
-    data class PlanExercise(val id: Long, val name: String, val muscle: Muscle?)
+    data class PlanExercise(
+        val id: Long,
+        val name: String,
+        val muscle: Muscle?,
+        /** Objectif en répétitions au poids du corps (« 20 tractions »), s'il y en a un. */
+        val repsGoal: Int? = null
+    )
 
     /** Un jour du programme généré : quels exercices, à quelle dose. */
     data class PlanDay(

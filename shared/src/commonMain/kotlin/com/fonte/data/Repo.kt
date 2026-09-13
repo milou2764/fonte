@@ -786,17 +786,17 @@ object Repo {
      */
     fun bestSetForOneRm(exerciseId: Long): SetEntry? {
         val since = latestOneRm(exerciseId)?.recordedAt ?: 0L
+        val bodyweight = isBodyweight(exerciseId)
+        val bodyWeight = latestWeight()?.weight
         val sql = """
             SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
-            WHERE s.exercise_id = ? AND s.performed_at > ? AND s.weight > 0
-              AND s.reps <= $EPLEY_MAX_REPS
-            ORDER BY $EPLEY_SQL DESC, s.performed_at DESC
-            LIMIT 1
+            WHERE s.exercise_id = ? AND s.performed_at > ? AND s.reps <= $EPLEY_MAX_REPS
+            ORDER BY s.performed_at DESC
         """.trimIndent()
-        return db.rawQuery(sql, arrayOf(exerciseId.toString(), since.toString())).use {
-            it.mapAll(::readSet).firstOrNull()
-        }
+        return db.rawQuery(sql, arrayOf(exerciseId.toString(), since.toString())).use { it.mapAll(::readSet) }
+            .filter { if (bodyweight && bodyWeight != null) it.weight + bodyWeight > 0 else it.weight > 0 }
+            .maxByOrNull { epley(if (bodyweight && bodyWeight != null) it.weight + bodyWeight else it.weight, it.reps) }
     }
 
     // -------------------------------------------------------------- objectifs
@@ -1140,7 +1140,8 @@ object Repo {
     private fun meanIntensity(sets: List<SetEntry>, refs: Map<Long, StrengthRef>): Double? {
         val ratios = sets.mapNotNull { set ->
             val ref = refs[set.exerciseId] ?: return@mapNotNull null
-            if (set.weight <= 0 || ref.weight <= 0) null else set.weight / ref.weight
+            val load = ref.systemLoad(set.weight)
+            if (load <= 0 || ref.weight <= 0) null else load / ref.weight
         }
         return if (ratios.isEmpty()) null else ratios.average()
     }
@@ -1174,34 +1175,67 @@ object Repo {
     fun strengthRef(exerciseId: Long): StrengthRef? = strengthRefs(exerciseId)[exerciseId]
 
     /** Références de force par exercice — [only] pour n'en calculer qu'une. */
+    /** Les exercices au poids du corps (tractions, dips…) : leur charge réelle inclut le corps. */
+    fun bodyweightExerciseIds(): Set<Long> =
+        db.rawQuery("SELECT id FROM exercise WHERE equipment = ?", arrayOf(Equipment.CORPS.name))
+            .use { it.mapAll { c -> c.getLong(0) } }.toSet()
+
+    fun isBodyweight(exerciseId: Long): Boolean = exerciseId in bodyweightExerciseIds()
+
+    /**
+     * Charge système d'une série : le lest plus le corps sur un exercice au poids du
+     * corps, la charge seule sinon. C'est elle qu'Epley doit voir : 25 kg de lest sur
+     * une traction, c'est 111 kg soulevés, pas 25.
+     */
+    private fun systemLoad(exerciseId: Long, added: Double, bodyweightIds: Set<Long>, bodyWeight: Double?): Double =
+        if (exerciseId in bodyweightIds && bodyWeight != null) added + bodyWeight else added
+
+    /** 1RM estimé d'une série, exprimé comme le lest (ou la charge) équivalent. */
+    fun oneRmEstimate(set: SetEntry): Double {
+        val bodyWeight = latestWeight()?.weight
+        val ids = bodyweightExerciseIds()
+        val system = epley(systemLoad(set.exerciseId, set.weight, ids, bodyWeight), set.reps)
+        return if (set.exerciseId in ids && bodyWeight != null) Math.round((system - bodyWeight) * 10) / 10.0 else system
+    }
+
     private fun strengthRefs(only: Long? = null): Map<Long, StrengthRef> {
         val filter = only?.let { "AND s.exercise_id = $it" } ?: ""
+        val bodyweightIds = bodyweightExerciseIds()
+        val bodyWeight = latestWeight()?.weight
         val out = mutableMapOf<Long, StrengthRef>()
 
-        // Séries classées de la moins bonne à la meilleure : la dernière écrite gagne.
+        // Meilleure estimation par exercice, sur la charge système ; à égalité, la plus récente.
         db.rawQuery(
             """
             SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
-            WHERE s.weight > 0 AND s.reps <= $EPLEY_MAX_REPS $filter
-            ORDER BY $EPLEY_SQL ASC, s.performed_at ASC
+            WHERE s.reps <= $EPLEY_MAX_REPS $filter
+            ORDER BY s.performed_at ASC
             """.trimIndent(),
             null
         ).use { c ->
             while (c.moveToNext()) {
                 val set = readSet(c)
-                out[set.exerciseId] = StrengthRef(
-                    exerciseId = set.exerciseId,
-                    exerciseName = set.exerciseName,
-                    weight = epley(set.weight, set.reps),
-                    measured = false,
-                    fromSet = set,
-                    at = set.performedAt
-                )
+                val load = systemLoad(set.exerciseId, set.weight, bodyweightIds, bodyWeight)
+                if (load <= 0) continue
+                val estimate = epley(load, set.reps)
+                val current = out[set.exerciseId]
+                if (current == null || estimate >= current.weight) {
+                    out[set.exerciseId] = StrengthRef(
+                        exerciseId = set.exerciseId,
+                        exerciseName = set.exerciseName,
+                        weight = estimate,
+                        measured = false,
+                        fromSet = set,
+                        at = set.performedAt,
+                        bodyWeight = bodyWeight.takeIf { set.exerciseId in bodyweightIds }
+                    )
+                }
             }
         }
 
-        // Puis le dernier point enregistré, qui l'emporte s'il est au moins aussi haut.
+        // Puis le dernier point enregistré (un lest, pour un exercice au poids du
+        // corps), qui l'emporte s'il est au moins aussi haut.
         val recorded = mutableMapOf<Long, StrengthRef>()
         db.rawQuery(
             """
@@ -1213,13 +1247,15 @@ object Repo {
             null
         ).use { c ->
             while (c.moveToNext()) {
-                recorded[c.getLong(0)] = StrengthRef(
-                    exerciseId = c.getLong(0),
+                val id = c.getLong(0)
+                recorded[id] = StrengthRef(
+                    exerciseId = id,
                     exerciseName = c.getString(1),
-                    weight = c.getDouble(2),
+                    weight = systemLoad(id, c.getDouble(2), bodyweightIds, bodyWeight),
                     measured = true,
                     fromSet = null,
-                    at = c.getLong(3)
+                    at = c.getLong(3),
+                    bodyWeight = bodyWeight.takeIf { id in bodyweightIds }
                 )
             }
         }
@@ -1341,6 +1377,8 @@ object Repo {
     /** Le réalisme de chaque objectif de charge en cours, dans l'ordre des objectifs. */
     fun outlooks(): List<Outlook> {
         val muscles = exercisesByUsage().associateBy { it.id }
+        val bodyweightIds = bodyweightExerciseIds()
+        val bodyWeight = latestWeight()?.weight ?: 0.0
         return goals().filter { !it.reached }.mapNotNull { goal ->
             val exercise = muscles[goal.exerciseId]
             val plan = Prilepin.PlanExercise(goal.exerciseId, goal.exerciseName, exercise?.muscle)
@@ -1348,7 +1386,8 @@ object Repo {
                 goal = goal,
                 currentOneRm = strengthRef(goal.exerciseId)?.weight,
                 level = levelFor(goal.exerciseId, goal.exerciseName),
-                lower = Prilepin.isLowerBody(plan)
+                lower = Prilepin.isLowerBody(plan),
+                systemOffset = if (goal.exerciseId in bodyweightIds) bodyWeight else 0.0
             )
         }
     }
@@ -1361,7 +1400,13 @@ object Repo {
         val exercises = exercisesByUsage()
         val byId = exercises.associateBy { it.id }
         val pending = goals().filter { !it.reached }
-        val mains = pending.map { Prilepin.PlanExercise(it.exerciseId, it.exerciseName, byId[it.exerciseId]?.muscle) }
+        val bodyweightIds = bodyweightExerciseIds()
+        val mains = pending.map {
+            Prilepin.PlanExercise(
+                it.exerciseId, it.exerciseName, byId[it.exerciseId]?.muscle,
+                repsGoal = it.targetReps?.takeIf { _ -> it.targetWeight == null && it.exerciseId in bodyweightIds }
+            )
+        }
         val mainIds = mains.map { it.id }.toSet()
         val level = Coach.overallLevel(pending.map { levelFor(it.exerciseId, it.exerciseName).level })
         return Coach.plan(level, mains) { main ->
@@ -1389,7 +1434,9 @@ object Repo {
             day.items.forEach { item ->
                 saveProgramItem(
                     dayId = dayId, itemId = null, exerciseId = item.exercise.id,
-                    sets = item.sets, reps = item.reps, percent = item.percent, weight = null,
+                    sets = item.sets, reps = item.reps, percent = item.percent,
+                    // Une ligne « au poids du corps » se prescrit comme une masse fixe de 0 kg.
+                    weight = if (item.bodyweightOnly) 0.0 else null,
                     restSeconds = item.restSeconds, amrap = item.amrap
                 )
             }

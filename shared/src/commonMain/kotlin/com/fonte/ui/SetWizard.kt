@@ -473,7 +473,8 @@ fun OneRmTestScreen(exerciseId: Long, onBack: () -> Unit, onPick: (Double) -> Un
      * à défaut autour de l'estimation tirée de la meilleure série.
      */
     val suggestions = remember(exerciseId) {
-        val reference = Repo.strengthRef(exerciseId)?.weight
+        // Pour un exercice au poids du corps, le 1RM testé se saisit en lest.
+        val reference = Repo.strengthRef(exerciseId)?.addedLoad
 
         if (reference == null) {
             Repo.weightSuggestions(exerciseId).map { it.value }.filter { it > 0 }.take(6)

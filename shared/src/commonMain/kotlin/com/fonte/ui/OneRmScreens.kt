@@ -137,7 +137,7 @@ private fun EstimatedRow(ref: StrengthRef, onClick: () -> Unit) {
                 )
             }
             Text(
-                "${fmtWeight(ref.weight)} kg",
+                ref.valueLabel,
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -305,7 +305,7 @@ fun OneRmDetailScreen(
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(text = "Ajouter un 1RM testé", onClick = onTest)
             if (bestSet != null) {
-                val estimate = epley(bestSet.weight, bestSet.reps)
+                val estimate = Repo.oneRmEstimate(bestSet)
                 TextButton(
                     onClick = {
                         Repo.addOneRm(exerciseId, estimate, estimated = true)
