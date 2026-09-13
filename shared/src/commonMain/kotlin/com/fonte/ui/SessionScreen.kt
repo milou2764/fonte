@@ -72,7 +72,8 @@ fun SessionScreen(
     onTestOneRm: (Long) -> Unit,
     onPickWeight: (Long, Int) -> Unit,
     /** Série au maximum : on demande les reps faites, la masse suivra. */
-    onPickReps: (Long) -> Unit
+    onPickReps: (Long) -> Unit,
+    onGuide: (Long) -> Unit = {}
 ) {
     var sets by remember { mutableStateOf(Repo.sessionSets(sessionId)) }
     var dismissedOneRm by remember { mutableStateOf(setOf<Long>()) }
@@ -233,6 +234,7 @@ fun SessionScreen(
                 items(exercises, key = { it.exerciseId }) { exercise ->
                     ExerciseCard(
                         exercise = exercise,
+                        onTitle = { onGuide(exercise.exerciseId) },
                         // « +1 » refait la dernière série tenue à cette charge.
                         onRepeat = { charge ->
                             val last = charge.sets.last()
@@ -478,6 +480,7 @@ private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit) {
 @Composable
 private fun ExerciseCard(
     exercise: ExerciseSets,
+    onTitle: () -> Unit,
     onRepeat: (ChargeGroup) -> Unit,
     onRemove: (ChargeGroup) -> Unit
 ) {
@@ -488,10 +491,15 @@ private fun ExerciseCard(
     ) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // Le nom ouvre la fiche : exécution et muscles, sans quitter la séance.
                 Text(
                     exercise.exerciseName,
                     style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onTitle)
+                        .padding(vertical = 2.dp)
                 )
                 Text(
                     "${exercise.setCount} ${if (exercise.setCount > 1) "séries" else "série"}" +

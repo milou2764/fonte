@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.fonte.data.Equipment
 import com.fonte.data.Exercise
+import com.fonte.data.ExerciseGuides
 import com.fonte.data.Muscle
 import com.fonte.data.Repo
 import com.fonte.data.fmtRest
@@ -49,7 +50,7 @@ import com.fonte.data.fmtWeight
  * recherche sert aussi à créer un exercice absent de la base.
  */
 @Composable
-fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
+fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit, onGuide: (Long) -> Unit = {}) {
     var query by remember { mutableStateOf("") }
     var exercises by remember { mutableStateOf(Repo.exercisesByUsage()) }
     var menuFor by remember { mutableStateOf<Exercise?>(null) }
@@ -146,6 +147,10 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
         ExerciseMenuDialog(
             exercise = exercise,
             onDismiss = { menuFor = null },
+            onGuide = {
+                menuFor = null
+                onGuide(exercise.id)
+            },
             onRename = {
                 menuFor = null
                 editing = exercise
@@ -202,6 +207,7 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit) {
 private fun ExerciseMenuDialog(
     exercise: Exercise,
     onDismiss: () -> Unit,
+    onGuide: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -221,6 +227,10 @@ private fun ExerciseMenuDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
+                MenuAction(
+                    if (ExerciseGuides.forName(exercise.name) != null) "Voir la fiche (exécution, muscles)" else "Voir la fiche",
+                    onGuide
+                )
                 MenuAction("Modifier (nom, muscle, matériel)", onRename)
                 if (setCount == 0) {
                     MenuAction(

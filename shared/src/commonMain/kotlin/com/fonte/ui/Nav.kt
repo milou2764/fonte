@@ -14,6 +14,8 @@ sealed interface Screen {
     data object Home : Screen
     data class Session(val sessionId: Long) : Screen
     data class PickExercise(val sessionId: Long) : Screen
+    /** Fiche d'un exercice : illustration, muscles, exécution. */
+    data class ExerciseGuide(val exerciseId: Long) : Screen
     data class PickReps(val sessionId: Long, val exerciseId: Long) : Screen
     data class PickWeight(val sessionId: Long, val exerciseId: Long, val reps: Int) : Screen
     data class PickRest(val sessionId: Long, val exerciseId: Long, val reps: Int, val weight: Double) : Screen

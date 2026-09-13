@@ -85,7 +85,8 @@ private fun AppRoot() {
             onBack = { nav.pop() },
             onPick = { exerciseId ->
                 nav.push(Screen.EditProgramItem(screen.dayId, exerciseId, null))
-            }
+            },
+            onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) }
         )
 
         is Screen.EditProgramItem -> EditProgramItemScreen(
@@ -130,7 +131,8 @@ private fun AppRoot() {
         // même classement par fréquence, seule la suite du parcours change.
         Screen.PickGoalExercise -> PickExerciseScreen(
             onBack = { nav.pop() },
-            onPick = { exerciseId -> nav.push(Screen.EditGoal(exerciseId)) }
+            onPick = { exerciseId -> nav.push(Screen.EditGoal(exerciseId)) },
+            onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) }
         )
 
         is Screen.EditGoal -> EditGoalScreen(
@@ -158,13 +160,17 @@ private fun AppRoot() {
             onPickWeight = { exerciseId, reps ->
                 nav.push(Screen.PickWeight(screen.sessionId, exerciseId, reps))
             },
-            onPickReps = { exerciseId -> nav.push(Screen.PickReps(screen.sessionId, exerciseId)) }
+            onPickReps = { exerciseId -> nav.push(Screen.PickReps(screen.sessionId, exerciseId)) },
+            onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) }
         )
 
         is Screen.PickExercise -> PickExerciseScreen(
             onBack = { nav.pop() },
-            onPick = { exerciseId -> nav.push(Screen.PickReps(screen.sessionId, exerciseId)) }
+            onPick = { exerciseId -> nav.push(Screen.PickReps(screen.sessionId, exerciseId)) },
+            onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) }
         )
+
+        is Screen.ExerciseGuide -> ExerciseGuideScreen(exerciseId = screen.exerciseId, onBack = { nav.pop() })
 
         is Screen.PickReps -> PickRepsScreen(
             exerciseId = screen.exerciseId,
