@@ -2,6 +2,7 @@ package com.fonte.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DurationTest {
     @Test
@@ -36,6 +37,7 @@ class DurationTest {
         val deload = Duration.minutes(listOf(line.inPhase(Phase.DECHARGE)))   // 4 séries au lieu de 5
         assertEquals(24, force)
         assertEquals(21, deload)
+        assertTrue(Duration.minutes(listOf(line.inPhase(Phase.VOLUME))) in 15..30)
     }
 
     @Test

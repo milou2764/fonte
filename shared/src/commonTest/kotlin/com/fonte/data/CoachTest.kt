@@ -133,7 +133,7 @@ class CoachTest {
         val main = lower.items[0]
         assertEquals(3, main.sets); assertEquals(5, main.reps); assertEquals(75.0, main.percent!!, 0.0); assertTrue(main.amrap)
         val assist = lower.items[1]
-        assertEquals(10, assist.reps); assertNull(assist.percent); assertFalse(assist.amrap)
+        assertEquals(8, assist.reps); assertNull(assist.percent); assertFalse(assist.amrap)
         assertTrue(plan.notes.any { it.contains("Débutant") })
     }
 
@@ -169,11 +169,13 @@ class CoachTest {
         assertEquals(10, heavy.sets * heavy.reps)          // bas de la fourchette 10–20 à 85 %
         assertTrue(heavy.amrap)
         val light = plan.days[2].items.first()
-        assertEquals(romanian, light.exercise)              // variante le jour léger
+        assertEquals(romanian, light.exercise)              // variante le jour léger, à charge libre
+        assertNull(light.percent)
+        assertEquals(8, light.reps)
         assertFalse(light.amrap)
         val medium = plan.days[4].items.first()
         assertEquals(deadlift, medium.exercise)
-        assertEquals(18, medium.sets * medium.reps)
+        assertEquals(12, medium.sets * medium.reps)         // 3 × 4
     }
 
     @Test
@@ -182,8 +184,8 @@ class CoachTest {
         val dips = Prilepin.PlanExercise(10, "Dips", Muscle.PECTORAUX)
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, squat)) { if (it == bench) listOf(ohp, dips, squat) else emptyList() }
         val lightUpper = plan.days[3]
-        assertEquals(listOf(bench, ohp, dips), lightUpper.items.map { it.exercise })
-        assertTrue(lightUpper.items.drop(1).all { it.sets == 3 && it.reps == 10 && it.percent == null })
+        assertEquals(listOf(bench, ohp, dips), lightUpper.items.map { it.exercise })   // le squat, objectif, n'est pas un complément
+        assertTrue(lightUpper.items.drop(1).all { it.sets == 3 && it.reps == 8 && it.percent == null })
     }
 
     @Test

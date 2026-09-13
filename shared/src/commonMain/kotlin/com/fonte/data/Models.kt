@@ -479,7 +479,7 @@ enum class LoadKind { LIBRE, POURCENT, MASSE }
  */
 enum class Phase(val label: String, val detail: String) {
     FORCE("force", "charges et séries telles que prescrites"),
-    VOLUME("volume", "charges à 85 % de la prescription, trois répétitions de plus : on construit du muscle"),
+    VOLUME("volume", "intensité baissée de 10 points, séries × reps prises dans la zone Prilepin correspondante : on construit du muscle sans s'écraser"),
     DECHARGE("décharge", "charges à 70 %, un tiers de séries en moins : on récupère avant de retester")
 }
 
@@ -510,24 +510,41 @@ data class ProgramItem(
 ) {
     fun inPhase(phase: Phase): ProgramItem = copy(phase = phase)
 
-    /** Séries à faire dans la phase : deux tiers en décharge, une de moins (min 3) en volume. */
+    /**
+     * En phase volume, une ligne en % du 1RM se represcrit dans la zone Prilepin de
+     * l'intensité baissée : la dose la plus proche du haut de la fourchette, une
+     * série de plus que la ligne d'origine au plus. Ajouter des reps à la ligne de
+     * force, comme on le faisait, doublait le volume à la même charge : 5 × 3 devenait
+     * 5 × 6 à 85 %, ce que personne ne tient. Null hors phase volume ou sans %.
+     */
+    private val volumePrescription: Prescription?
+        get() {
+            if (phase != Phase.VOLUME || percentOneRm == null) return null
+            val percent = effectivePercent ?: return null
+            val zone = Prilepin.zone(percent) ?: return null
+            return Prilepin.suggestions(percent, count = 50)
+                .filter { it.sets <= sets + 1 }
+                .minWithOrNull(compareBy({ Math.abs(it.total - zone.totalMax) }, { it.sets }))
+        }
+
+    /** Séries à faire dans la phase : deux tiers en décharge, la dose de la zone en volume. */
     val effectiveSets: Int
         get() = when (phase) {
             Phase.FORCE -> sets
-            Phase.VOLUME -> if (percentOneRm != null) maxOf(3, sets - 1) else sets
+            Phase.VOLUME -> volumePrescription?.sets ?: sets
             Phase.DECHARGE -> maxOf(1, (sets * 2 + 2) / 3)
         }
 
-    /** Répétitions par série dans la phase : trois de plus en volume sur les lignes en %. */
+    /** Répétitions par série dans la phase : celles de la dose de la zone en volume. */
     val effectiveReps: Int
-        get() = if (phase == Phase.VOLUME && percentOneRm != null) reps + 3 else reps
+        get() = if (phase == Phase.VOLUME) volumePrescription?.reps ?: reps else reps
 
-    /** Pourcentage du 1RM dans la phase : × 0,85 en volume, × 0,7 en décharge, au demi-point. */
+    /** Pourcentage du 1RM dans la phase : −10 points en volume, × 0,7 en décharge, au demi-point. */
     val effectivePercent: Double?
         get() = percentOneRm?.let {
             when (phase) {
                 Phase.FORCE -> it
-                Phase.VOLUME -> Math.round(it * 0.85 * 2) / 2.0
+                Phase.VOLUME -> maxOf(55.0, it - 10.0)
                 Phase.DECHARGE -> Math.round(it * 0.7 * 2) / 2.0
             }
         }
@@ -543,7 +560,7 @@ data class ProgramItem(
     val prescriptionLabel: String
         get() = (if (phase != Phase.FORCE) "${phase.label} · " else "") +
             "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
-            (if (amrap) " · dernière au max" else "")
+            (if (amrap) " · dernière au max (RIR 1–2)" else "")
 
     val loadKind: LoadKind
         get() = when {

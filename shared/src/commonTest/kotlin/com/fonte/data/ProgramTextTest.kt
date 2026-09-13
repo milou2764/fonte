@@ -24,7 +24,7 @@ class ProgramTextTest {
             3 jours · 8 séries par cycle · ~19 min par séance · exporté depuis Fonte
 
             Jour 1 · Bas du corps · lourd · ~24 min
-            - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max
+            - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max (RIR 1–2)
 
             Jour 2 · ~15 min
             - Dips : 3 × 10 · charge libre
@@ -68,7 +68,7 @@ class ProgramTextTest {
             - Dips : aucune série chargée enregistrée
 
             Jour 1 · Lourd · ~31 min
-            - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max
+            - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max (RIR 1–2)
             - Dips : 3 × 10 · charge libre
         """.trimIndent()
         assertTrue(text.startsWith(expectedHead.substringBefore("Jour 1 · Lourd")))

@@ -1220,7 +1220,10 @@ object Repo {
                 if (load <= 0) continue
                 val estimate = epley(load, set.reps)
                 val current = out[set.exerciseId]
-                if (current == null || estimate >= current.weight) {
+                // La référence ne bouge que pour un vrai progrès : au moins 2,5 % au-dessus.
+                // Une série qui égale l'ancienne (ou la dépasse d'un souffle) ne relève pas
+                // toutes les charges du programme sur une bonne journée.
+                if (current == null || estimate >= current.weight * Coach.REFERENCE_RAISE_THRESHOLD) {
                     out[set.exerciseId] = StrengthRef(
                         exerciseId = set.exerciseId,
                         exerciseName = set.exerciseName,

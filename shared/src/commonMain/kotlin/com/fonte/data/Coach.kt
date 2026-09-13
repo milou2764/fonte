@@ -229,11 +229,22 @@ object Coach {
     /** Vrai si le cycle [cycle] suit une décharge : le moment de retester la force. */
     fun isRetestCycle(cycle: Int): Boolean = cycle > 0 && phaseFor(cycle - 1) == Phase.DECHARGE
 
+    /** Compléments : 3 × 8 à charge libre, en gardant 1 à 3 reps de marge (RIR). */
+    const val ASSIST_SETS = 3
+    const val ASSIST_REPS = 8
+
+    /**
+     * La référence ne monte que si l'estimation dépasse l'ancienne d'au moins 2,5 % :
+     * une bonne journée à +1 rep ne doit pas relever toutes les charges du programme.
+     */
+    const val REFERENCE_RAISE_THRESHOLD = 1.025
+
     val PROGRESSION_RULES: List<String> = listOf(
-        "Dernière série « au max » : au maximum de répétitions propres. Si elle dépasse la prescription, la force de référence monte et les charges suivent à la séance suivante.",
+        "Dernière série « au max » : au maximum de répétitions propres en gardant 1 à 2 en réserve (RIR 1–2), jamais à l'échec. Si l'estimation de force qui en sort dépasse la référence d'au moins 2,5 %, la référence monte et les charges suivent ; une bonne journée à +1 rep ne change rien.",
         "Échec deux séances de suite sur un mouvement : sa référence baisse de 10 % (remise à zéro de Wendler et Rippetoe).",
-        "Blocs : 3 cycles de volume (charges × 0,85, trois reps de plus par série), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
-        "Soulevé de terre : dose au bas de la fourchette de Prilepin le jour lourd, et variante roumaine le jour léger."
+        "Compléments (3 × 8 à charge libre) : 1 à 3 reps en réserve ; on monte la charge quand toutes les séries sont propres, pas besoin de chercher l'échec.",
+        "Blocs : 3 cycles de volume (intensité −10 points, dose prise dans la zone Prilepin correspondante), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
+        "Soulevé de terre : bas de la fourchette de Prilepin le jour lourd, 3 × 4 le jour moyen, et roumain à charge libre le jour léger."
     )
 
     const val PRILEPIN_CAVEAT: String =
@@ -293,17 +304,30 @@ object Coach {
         } else null
 
         val mainIds = mains.map { it.id }.toSet()
+        // Compléments : 3 × 8 à charge libre, à 1–3 reps de la limite, jamais un mouvement
+        // qui est déjà un objectif — il a sa propre dose, et le doubler en 3 × 10 le fatigue
+        // sans le faire progresser.
         fun assistance(members: List<Prilepin.PlanExercise>, rest: Int): List<PlanItem> =
             members.flatMap { assistanceFor(it) }.distinctBy { it.id }.filter { it.id !in mainIds }
-                .map { PlanItem(it, sets = 3, reps = 10, percent = null, restSeconds = rest, amrap = false) }
+                .map { PlanItem(it, sets = ASSIST_SETS, reps = ASSIST_REPS, percent = null, restSeconds = rest, amrap = false) }
 
-        // Le soulevé de terre se dose au bas de la fourchette le jour lourd, et cède sa
-        // place à une variante le jour léger : douze séries lourdes par semaine, c'est trop.
-        fun mainItem(exercise: Prilepin.PlanExercise, wave: Prilepin.TemplateDay, amrap: Boolean): PlanItem {
+        // Le soulevé de terre se dose au bas de la fourchette le jour lourd, en 3 × 4 le
+        // jour moyen, et cède sa place à une variante en charge libre le jour léger :
+        // sa référence ne dit rien du roumain, et douze séries lourdes par semaine, c'est trop.
+        fun mainItems(exercise: Prilepin.PlanExercise, wave: Prilepin.TemplateDay, amrap: Boolean): List<PlanItem> {
             val deadlift = isDeadlift(exercise.name)
-            val target = if (deadlift && wave.name == "Léger") substituteFor(exercise) ?: exercise else exercise
-            val prescription = if (deadlift && wave.name == "Lourd") Prilepin.lowSuggestion(wave.percent) ?: wave.prescription else wave.prescription
-            return PlanItem(target, prescription.sets, prescription.reps, wave.percent, wave.restSeconds, amrap = amrap && target.id == exercise.id)
+            if (deadlift && wave.name == "Léger") {
+                val variant = substituteFor(exercise)
+                if (variant != null && variant.id !in mainIds) {
+                    return listOf(PlanItem(variant, sets = 3, reps = 8, percent = null, restSeconds = wave.restSeconds, amrap = false))
+                }
+            }
+            val prescription = when {
+                deadlift && wave.name == "Lourd" -> Prilepin.lowSuggestion(wave.percent) ?: wave.prescription
+                deadlift && wave.name == "Moyen" -> Prescription(3, 4)
+                else -> wave.prescription
+            }
+            return listOf(PlanItem(exercise, prescription.sets, prescription.reps, wave.percent, wave.restSeconds, amrap = amrap))
         }
 
         // Un objectif en répétitions (« 20 tractions ») se travaille aussi sans lest :
@@ -325,7 +349,7 @@ object Coach {
                     val heavy = wave.name == "Lourd"
                     CoachDay(
                         "$label · ${wave.name.lowercase()}",
-                        members.map { mainItem(it, wave, amrap = heavy) } +
+                        members.flatMap { mainItems(it, wave, amrap = heavy) } +
                             (if (heavy) emptyList() else enduranceLines(members) + assistance(members, 90))
                     )
                 }
@@ -334,8 +358,9 @@ object Coach {
 
         val notes = buildList {
             add(
-                "La dernière série marquée « au max » se fait au maximum de répétitions propres : " +
-                    "si elle dépasse la prescription, ta force de référence monte et les charges suivent."
+                "La dernière série marquée « au max » se fait au maximum de répétitions propres en " +
+                    "gardant 1 à 2 en réserve : si l'estimation qui en sort dépasse ta référence d'au " +
+                    "moins 2,5 %, la référence monte et les charges suivent."
             )
             when (level) {
                 StrengthLevel.DEBUTANT -> add("Débutant : la même dose à chaque séance, la charge monte d'elle-même. Quand deux séances de suite n'y arrivent plus, passe au programme intermédiaire.")

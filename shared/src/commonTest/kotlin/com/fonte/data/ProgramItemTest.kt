@@ -122,15 +122,21 @@ class PhaseTest {
         val line = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(restSeconds = 180)
         assertEquals("5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min", line.prescriptionLabel)
 
+        // Volume : 85 → 75 %, zone moyenne (3–6 reps, 12–24), dose près du haut avec au plus 6 séries.
         val volume = line.inPhase(Phase.VOLUME)
+        assertEquals(75.0, volume.effectivePercent!!, 0.0)
         assertEquals(4, volume.effectiveSets)
         assertEquals(6, volume.effectiveReps)
-        assertEquals(72.5, volume.effectivePercent!!, 0.0)
-        assertEquals("volume · 4 × 6 · 72,5 % du 1RM ≈ 72,5 kg · récup 3 min", volume.prescriptionLabel)
+        assertEquals("volume · 4 × 6 · 75 % du 1RM ≈ 75 kg · récup 3 min", volume.prescriptionLabel)
         assertEquals(5, volume.sets)                     // la ligne stockée ne bouge pas
-        // Prilepin juge la phase : 4 × 6 = 24 reps à 72,5 %, le haut de la zone moyenne.
-        assertEquals(PrilepinStatus.OK, Prilepin.assess(volume)!!.status)
+        assertTrue(Prilepin.assess(volume)!!.good)
         assertEquals(24, Prilepin.assess(volume)!!.total)
+        // Une ligne légère 4 × 6 à 65 % passe en zone légère à 55 % : la dose de la zone
+        // (5 × 6 = 30, dans la fourchette 18–30), jamais 4 × 9 à la même charge.
+        val light = item(exerciseId = 1, sets = 4, reps = 6, percent = 65.0, strength = strength(1, 100.0)).inPhase(Phase.VOLUME)
+        assertEquals(55.0, light.effectivePercent!!, 0.0)
+        assertEquals(30, light.effectiveSets * light.effectiveReps)
+        assertTrue(light.effectiveReps <= 6 && light.effectiveSets <= 5)
 
         val deload = line.inPhase(Phase.DECHARGE)
         assertEquals(4, deload.effectiveSets)            // 5 × 2/3 arrondi au-dessus
