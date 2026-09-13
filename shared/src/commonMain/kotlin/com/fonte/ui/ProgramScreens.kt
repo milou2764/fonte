@@ -44,6 +44,8 @@ import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
 import com.fonte.data.fmtWeight
+import com.fonte.platform.copyToClipboard
+import com.fonte.platform.toast
 
 /**
  * Les programmes enregistrés. Un seul est actif à la fois : c'est celui que la
@@ -154,6 +156,11 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
                     MenuAction("Renommer", {
                         menuFor = null
                         renaming = program
+                    })
+                    MenuAction("Copier dans le presse-papier", {
+                        copyToClipboard(program.name, program.toText())
+                        toast("Programme copié")
+                        menuFor = null
                     })
                     MenuAction(
                         "Supprimer le programme",
@@ -278,7 +285,13 @@ fun ProgramDetailScreen(
         TopBar(
             title = current.name,
             subtitle = if (current.active) "Programme actif" else "Programme inactif",
-            onBack = onBack
+            onBack = onBack,
+            actions = {
+                TextButton(onClick = {
+                    copyToClipboard(current.name, current.toText())
+                    toast("Programme copié")
+                }) { Text("Copier") }
+            }
         )
 
         LazyColumn(

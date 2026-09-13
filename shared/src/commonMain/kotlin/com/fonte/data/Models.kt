@@ -580,7 +580,26 @@ data class Program(
     val active: Boolean,
     val createdAt: Long,
     val days: List<ProgramDay> = emptyList()
-)
+) {
+    /**
+     * Le programme en texte, à coller dans une note, un message ou une IA : un titre,
+     * puis chaque jour avec ses lignes telles qu'elles se lisent en séance (charge
+     * résolue depuis la force du moment, récup, dernière série au max).
+     */
+    fun toText(): String = buildString {
+        appendLine(name)
+        appendLine(
+            "${days.size} ${if (days.size > 1) "jours" else "jour"} · " +
+                "${days.sumOf { it.setCount }} séries par cycle · exporté depuis Fonte"
+        )
+        days.forEach { day ->
+            appendLine()
+            appendLine(day.title)
+            if (day.items.isEmpty()) appendLine("- (aucun exercice)")
+            day.items.forEach { item -> appendLine("- ${item.exerciseName} : ${item.prescriptionLabel}") }
+        }
+    }.trimEnd()
+}
 
 /**
  * Force maximale de référence sur un exercice.
