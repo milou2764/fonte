@@ -112,15 +112,16 @@ object Prilepin {
      * charge libre ou sans référence — on ne juge pas ce qu'on ne peut pas mesurer.
      */
     fun percentOf(item: ProgramItem): Double? = when (item.loadKind) {
-        LoadKind.POURCENT -> item.percentOneRm
+        LoadKind.POURCENT -> item.effectivePercent
         LoadKind.MASSE -> item.strength?.takeIf { it.weight > 0 }?.let { ref ->
             Math.round(ref.systemLoad(item.weight!!) / ref.weight * 1000) / 10.0
         }
         LoadKind.LIBRE -> null
     }
 
+    /** Le verdict porte sur ce qui sera fait dans la phase en cours, pas sur la ligne stockée. */
     fun assess(item: ProgramItem): PrilepinVerdict? =
-        percentOf(item)?.let { assess(it, item.sets, item.reps) }
+        percentOf(item)?.let { assess(it, item.effectiveSets, item.effectiveReps) }
 
     /**
      * Prescriptions « séries × reps » dans la zone, les plus proches du total optimal

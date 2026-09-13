@@ -128,6 +128,9 @@ class PhaseTest {
         assertEquals(72.5, volume.effectivePercent!!, 0.0)
         assertEquals("volume · 4 × 6 · 72,5 % du 1RM ≈ 72,5 kg · récup 3 min", volume.prescriptionLabel)
         assertEquals(5, volume.sets)                     // la ligne stockée ne bouge pas
+        // Prilepin juge la phase : 4 × 6 = 24 reps à 72,5 %, le haut de la zone moyenne.
+        assertEquals(PrilepinStatus.OK, Prilepin.assess(volume)!!.status)
+        assertEquals(24, Prilepin.assess(volume)!!.total)
 
         val deload = line.inPhase(Phase.DECHARGE)
         assertEquals(4, deload.effectiveSets)            // 5 × 2/3 arrondi au-dessus
