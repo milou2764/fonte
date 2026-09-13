@@ -71,6 +71,13 @@ class PrilepinTest {
     }
 
     @Test
+    fun `the low suggestion sits at the bottom of the zone`() {
+        assertEquals(10, Prilepin.lowSuggestion(85.0)!!.total)     // 5 × 2
+        assertEquals(12, Prilepin.lowSuggestion(75.0)!!.total)     // 4 × 3 ou 3 × 4 : 12 reps
+        assertNull(Prilepin.lowSuggestion(40.0))
+    }
+
+    @Test
     fun `every suggestion respects its zone`() {
         for (percent in listOf(55.0, 65.0, 72.0, 80.0, 88.0, 90.0, 100.0)) {
             val zone = Prilepin.zone(percent)!!

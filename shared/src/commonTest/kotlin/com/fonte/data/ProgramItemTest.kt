@@ -116,6 +116,41 @@ class ProgramItemTest {
     }
 }
 
+class PhaseTest {
+    @Test
+    fun `volume and deload phases reshape a percentage line without touching the stored one`() {
+        val line = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(restSeconds = 180)
+        assertEquals("5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min", line.prescriptionLabel)
+
+        val volume = line.inPhase(Phase.VOLUME)
+        assertEquals(4, volume.effectiveSets)
+        assertEquals(6, volume.effectiveReps)
+        assertEquals(72.5, volume.effectivePercent!!, 0.0)
+        assertEquals("volume · 4 × 6 · 72,5 % du 1RM ≈ 72,5 kg · récup 3 min", volume.prescriptionLabel)
+        assertEquals(5, volume.sets)                     // la ligne stockée ne bouge pas
+
+        val deload = line.inPhase(Phase.DECHARGE)
+        assertEquals(4, deload.effectiveSets)            // 5 × 2/3 arrondi au-dessus
+        assertEquals(3, deload.effectiveReps)
+        assertEquals(59.5, deload.effectivePercent!!, 0.0)
+        assertEquals(60.0, deload.resolvedWeight!!, 0.0)
+        // Le décompte suit la phase : 4 séries de 3 à 60 kg valident le jour de décharge.
+        assertEquals(4, deload.doneIn((1..4).map { set(it.toLong(), 1, 3, 60.0) }))
+    }
+
+    @Test
+    fun `assistance and bodyweight lines keep their reps in volume, lighter only in deload`() {
+        val libre = item(exerciseId = 2, sets = 3, reps = 10)
+        assertEquals(10, libre.inPhase(Phase.VOLUME).effectiveReps)
+        assertEquals(3, libre.inPhase(Phase.VOLUME).effectiveSets)
+        assertEquals(2, libre.inPhase(Phase.DECHARGE).effectiveSets)
+        val fixed = item(exerciseId = 2, sets = 3, reps = 8, weight = 60.0)
+        assertEquals(42.5, fixed.inPhase(Phase.DECHARGE).resolvedWeight!!, 0.0)
+        val bodyweight = item(exerciseId = 2, sets = 3, reps = 8, weight = 0.0)
+        assertEquals(0.0, bodyweight.inPhase(Phase.DECHARGE).resolvedWeight!!, 0.0)
+    }
+}
+
 class SystemLoadTest {
     @Test
     fun `a bodyweight reference resolves percentages as added load or assistance`() {

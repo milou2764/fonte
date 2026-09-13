@@ -1282,20 +1282,58 @@ object Repo {
     /** Programmes, l'actif en tête. */
     fun programs(): List<Program> =
         db.rawQuery(
-            "SELECT id, name, active, created_at FROM program ORDER BY active DESC, created_at DESC",
+            "SELECT id, name, active, created_at, periodized FROM program ORDER BY active DESC, created_at DESC",
             null
         ).use {
-            it.mapAll { c -> Program(c.getLong(0), c.getString(1), c.getInt(2) == 1, c.getLong(3)) }
+            it.mapAll { c -> Program(c.getLong(0), c.getString(1), c.getInt(2) == 1, c.getLong(3), periodized = c.getInt(4) == 1) }
         }.map { it.copy(days = programDays(it.id)) }
 
     fun program(id: Long): Program? =
         db.rawQuery(
-            "SELECT id, name, active, created_at FROM program WHERE id = ?",
+            "SELECT id, name, active, created_at, periodized FROM program WHERE id = ?",
             arrayOf(id.toString())
         ).use { c ->
             if (!c.moveToFirst()) null
-            else Program(c.getLong(0), c.getString(1), c.getInt(2) == 1, c.getLong(3))
+            else Program(c.getLong(0), c.getString(1), c.getInt(2) == 1, c.getLong(3), periodized = c.getInt(4) == 1)
         }?.let { it.copy(days = programDays(it.id)) }
+
+    fun setPeriodized(id: Long, periodized: Boolean) {
+        db.update("program", Values().apply { put("periodized", if (periodized) 1 else 0) }, "id = ?", arrayOf(id.toString()))
+    }
+
+    /** Instants de début des séances qui ont suivi ce programme, dans l'ordre. */
+    private fun programSessionStarts(programId: Long): List<Long> =
+        db.rawQuery(
+            """
+            SELECT s.started_at FROM session s JOIN program_day d ON d.id = s.program_day_id
+            WHERE d.program_id = ? ORDER BY s.started_at ASC
+            """.trimIndent(),
+            arrayOf(programId.toString())
+        ).use { it.mapAll { c -> c.getLong(0) } }
+
+    /** Cycle en cours (0 = premier) : les séances faites divisées par les jours du programme. */
+    fun cycleIndex(program: Program): Int =
+        if (program.days.isEmpty()) 0 else programSessionStarts(program.id).size / program.days.size
+
+    /** Phase du cycle en cours ; force tant que le programme n'est pas périodisé. */
+    fun phaseFor(program: Program): Phase =
+        if (program.periodized) Coach.phaseFor(cycleIndex(program)) else Phase.FORCE
+
+    /**
+     * Après une décharge, les mouvements en % du 1RM dont le point de force date d'avant
+     * la décharge : c'est le moment de les retester.
+     */
+    fun retestCandidates(program: Program): List<Long> {
+        if (!program.periodized) return emptyList()
+        val cycle = cycleIndex(program)
+        if (!Coach.isRetestCycle(cycle)) return emptyList()
+        val starts = programSessionStarts(program.id)
+        val deloadStart = starts.getOrNull((cycle - 1) * program.days.size) ?: return emptyList()
+        return program.days.flatMap { it.items }
+            .filter { it.loadKind == LoadKind.POURCENT }
+            .map { it.exerciseId }.distinct()
+            .filter { id -> (latestOneRm(id)?.recordedAt ?: 0L) < deloadStart }
+    }
 
     /** Le programme que l'application suit dans les séances. */
     fun activeProgram(): Program? =
@@ -1308,12 +1346,13 @@ object Repo {
      * montrer. Le premier programme créé devient l'actif d'office : sans ça, il
      * faudrait l'activer à la main pour qu'il serve à quelque chose.
      */
-    fun createProgram(name: String): Long {
+    fun createProgram(name: String, periodized: Boolean = false): Long {
         val first = count("SELECT COUNT(*) FROM program", emptyArray()) == 0
         val id = db.insert("program", Values().apply {
             put("name", name.trim())
             put("created_at", nowMillis())
             put("active", if (first) 1 else 0)
+            put("periodized", if (periodized) 1 else 0)
         })
         addProgramDay(id)
         return id
@@ -1324,29 +1363,33 @@ object Repo {
      * exercices choisis prescrits en % du 1RM à la dose optimale de chaque zone. Les
      * charges suivront la force de l'usager ; à lui d'ajuster ensuite ligne par ligne.
      */
-    fun createPrilepinProgram(exerciseIds: List<Long>, name: String = "Force · Prilepin"): Long {
-        val plan = Prilepin.plan(planExercises(exerciseIds))
-        val id = createProgram(name)
-        // createProgram a déjà posé un premier jour vide : on le nomme au lieu d'en ajouter un.
-        val firstDay = programDays(id).first().id
-        plan.days.forEachIndexed { index, day ->
-            val dayId = if (index == 0) firstDay.also { renameProgramDay(it, day.name) }
-            else addProgramDay(id, day.name)
-            day.exercises.forEach { exercise ->
-                saveProgramItem(
-                    dayId = dayId,
-                    itemId = null,
-                    exerciseId = exercise.id,
-                    sets = day.prescription.sets,
-                    reps = day.prescription.reps,
-                    percent = day.percent,
-                    weight = null,
-                    restSeconds = day.restSeconds
-                )
-            }
-        }
-        return id
+    /** Le programme force type sur les exercices choisis, tel qu'il sera créé. */
+    fun prilepinPreview(exerciseIds: List<Long>): CoachPlan =
+        Coach.plan(StrengthLevel.INTERMEDIAIRE, planExercises(exerciseIds), ::substituteFor, ::assistanceFor)
+
+    fun createPrilepinProgram(exerciseIds: List<Long>, name: String = "Force · Prilepin"): Long =
+        saveCoachPlan(prilepinPreview(exerciseIds), name)
+
+    /**
+     * Compléments d'un mouvement : la table des mouvements de force quand elle le
+     * connaît, sinon l'exercice le plus pratiqué du même muscle. Deux au plus.
+     */
+    fun assistanceFor(main: Prilepin.PlanExercise): List<Prilepin.PlanExercise> {
+        val catalogue = exercisesByUsage()
+        val byName = catalogue.associateBy { it.name.lowercase() }
+        val named = Coach.COMPLEMENTS[main.name.trim().lowercase()].orEmpty()
+            .mapNotNull { byName[it.lowercase()] }
+        val sameMuscle = main.muscle?.let { muscle -> catalogue.filter { it.muscle == muscle && it.id != main.id } }.orEmpty()
+        return (named + sameMuscle).distinctBy { it.id }.filter { it.id != main.id }.take(2)
+            .map { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
     }
+
+    /** La variante du jour léger, si elle existe au catalogue (soulevé de terre roumain). */
+    fun substituteFor(main: Prilepin.PlanExercise): Prilepin.PlanExercise? =
+        Coach.LIGHT_DAY_VARIANT[main.name.trim().lowercase()]?.let { name ->
+            exercisesByUsage().firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?.let { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
+        }
 
     /** L'état du parcours « Bien démarrer », relu dans les données. */
     fun onboarding(): OnboardingState = Onboarding.evaluate(
@@ -1409,12 +1452,7 @@ object Repo {
         }
         val mainIds = mains.map { it.id }.toSet()
         val level = Coach.overallLevel(pending.map { levelFor(it.exerciseId, it.exerciseName).level })
-        return Coach.plan(level, mains) { main ->
-            main.muscle?.let { muscle ->
-                exercises.firstOrNull { it.muscle == muscle && it.id !in mainIds }
-                    ?.let { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
-            }
-        }
+        return Coach.plan(level, mains, ::substituteFor, ::assistanceFor)
     }
 
     /** Le programme en texte avec ses objectifs et la force de départ, prêt à coller. */
@@ -1423,11 +1461,16 @@ object Repo {
         goals = goals(),
         outlooks = outlooks(),
         refs = strengthRefs(),
-        bodyWeight = latestWeight()?.weight
+        bodyWeight = latestWeight()?.weight,
+        cycle = cycleIndex(program),
+        phase = phaseFor(program)
     )
 
-    fun createGoalProgram(plan: CoachPlan, name: String = "Objectifs · ${plan.level.label.lowercase()}"): Long {
-        val id = createProgram(name)
+    fun createGoalProgram(plan: CoachPlan, name: String = "Objectifs · ${plan.level.label.lowercase()}"): Long =
+        saveCoachPlan(plan, name)
+
+    private fun saveCoachPlan(plan: CoachPlan, name: String): Long {
+        val id = createProgram(name, periodized = true)
         val firstDay = programDays(id).first().id
         plan.days.forEachIndexed { index, day ->
             val dayId = if (index == 0) firstDay.also { renameProgramDay(it, day.name) } else addProgramDay(id, day.name)

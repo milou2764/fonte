@@ -15,7 +15,9 @@ object ProgramText {
         outlooks: List<Outlook>,
         refs: Map<Long, StrengthRef>,
         bodyWeight: Double?,
-        today: LocalDate = today()
+        today: LocalDate = today(),
+        cycle: Int? = null,
+        phase: Phase? = null
     ): String = buildString {
         appendLine(program.name)
         appendLine(
@@ -55,6 +57,14 @@ object ProgramText {
                         else "${ref.kindLabel} ${fmtWeight(ref.weight)} kg (${ref.originLabel})"
                 )
             }
+
+        appendLine()
+        appendLine("PROGRESSION")
+        if (program.periodized && cycle != null && phase != null) {
+            appendLine("- Programme périodisé · cycle ${cycle + 1} en cours, phase ${phase.label} (${phase.detail}).")
+        }
+        Coach.PROGRESSION_RULES.forEach { appendLine("- $it") }
+        appendLine("- ${Coach.PRILEPIN_CAVEAT}")
 
         appendLine()
         append(program.toText().lines().drop(2).joinToString("\n").trimStart('\n'))

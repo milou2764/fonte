@@ -182,6 +182,16 @@ object Schema {
         }
         if (oldVersion < 14) db.execSQL("ALTER TABLE profile ADD COLUMN macro_split TEXT")
         if (oldVersion < 15) db.execSQL("ALTER TABLE profile ADD COLUMN onboarding_dismissed INTEGER NOT NULL DEFAULT 0")
+        if (oldVersion < 16) {
+            db.execSQL("ALTER TABLE program ADD COLUMN periodized INTEGER NOT NULL DEFAULT 0")
+            addRomanianDeadlift(db)
+        }
+    }
+
+    /** v15 → v16 : le soulevé de terre roumain, variante du jour léger du soulevé de terre. */
+    private fun addRomanianDeadlift(db: Db) {
+        db.execSQL("INSERT OR IGNORE INTO exercise (name, muscle, equipment) VALUES (?, ?, ?)",
+            arrayOf(ROMANIAN_DEADLIFT, Muscle.ISCHIOS.name, Equipment.BARRE.name))
     }
 
     /** v9 → v10 : ce qu'il faut au calcul des besoins caloriques et à l'objectif de masse. */
@@ -337,7 +347,8 @@ object Schema {
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
                 name       TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
-                active     INTEGER NOT NULL DEFAULT 0
+                active     INTEGER NOT NULL DEFAULT 0,
+                periodized INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -417,7 +428,9 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 15
+    private const val VERSION = 16
+
+    private const val ROMANIAN_DEADLIFT = "Soulevé de terre roumain"
 
         private const val CABLE_CURL = "Curl biceps à la poulie"
 
@@ -442,6 +455,7 @@ object Schema {
             "Tirage vertical" to (Muscle.DOS to Equipment.POULIE),
             "Tirage horizontal" to (Muscle.DOS to Equipment.POULIE),
             "Soulevé de terre" to (Muscle.DOS to Equipment.BARRE),
+            ROMANIAN_DEADLIFT to (Muscle.ISCHIOS to Equipment.BARRE),
             "Squat" to (Muscle.QUADRICEPS to Equipment.BARRE),
             "Presse à cuisses" to (Muscle.QUADRICEPS to Equipment.MACHINE),
             "Fentes" to (Muscle.QUADRICEPS to Equipment.HALTERES),

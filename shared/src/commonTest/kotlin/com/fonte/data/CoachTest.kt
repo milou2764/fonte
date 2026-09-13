@@ -100,7 +100,7 @@ class CoachTest {
 
     @Test
     fun `a novice plan alternates two days of 3 x 5 with the last set to the max`() {
-        val plan = Coach.plan(StrengthLevel.DEBUTANT, listOf(squat, bench)) { if (it == squat) legPress else null }
+        val plan = Coach.plan(StrengthLevel.DEBUTANT, listOf(squat, bench)) { if (it == squat) listOf(legPress) else emptyList() }
         assertEquals(2, plan.days.size)
         assertNull(plan.warning)
         val lower = plan.days[0]
@@ -115,7 +115,7 @@ class CoachTest {
 
     @Test
     fun `an intermediate plan follows the Prilepin wave with the max set on heavy days only`() {
-        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench)) { null }
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench)) { emptyList() }
         assertEquals(6, plan.days.size)
         assertEquals("Bas du corps · lourd", plan.days[0].name)
         assertTrue(plan.days[0].items.single().amrap)
@@ -128,9 +128,47 @@ class CoachTest {
 
     @Test
     fun `a single-muscle selection warns and gives one day`() {
-        val plan = Coach.plan(StrengthLevel.DEBUTANT, listOf(bench)) { null }
+        val plan = Coach.plan(StrengthLevel.DEBUTANT, listOf(bench)) { emptyList() }
         assertEquals(1, plan.days.size)
         assertTrue(plan.warning!!.contains("repos"))
-        assertTrue(Coach.plan(StrengthLevel.DEBUTANT, emptyList()) { null }.days.isEmpty())
+        assertTrue(Coach.plan(StrengthLevel.DEBUTANT, emptyList()) { emptyList() }.days.isEmpty())
+    }
+
+    private val deadlift = Prilepin.PlanExercise(7, "Soulevé de terre", Muscle.DOS)
+    private val romanian = Prilepin.PlanExercise(8, "Soulevé de terre roumain", Muscle.ISCHIOS)
+
+    @Test
+    fun `the deadlift is dosed at the bottom of the zone on heavy days and replaced on light days`() {
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(deadlift, bench), { if (it == deadlift) romanian else null }) { emptyList() }
+        val heavy = plan.days[0].items.single()
+        assertEquals(deadlift, heavy.exercise)
+        assertEquals(10, heavy.sets * heavy.reps)          // bas de la fourchette 10–20 à 85 %
+        assertTrue(heavy.amrap)
+        val light = plan.days[2].items.first()
+        assertEquals(romanian, light.exercise)              // variante le jour léger
+        assertFalse(light.amrap)
+        val medium = plan.days[4].items.first()
+        assertEquals(deadlift, medium.exercise)
+        assertEquals(18, medium.sets * medium.reps)
+    }
+
+    @Test
+    fun `assistance takes up to two complements and never a main lift`() {
+        val ohp = Prilepin.PlanExercise(9, "Développé militaire", Muscle.EPAULES)
+        val dips = Prilepin.PlanExercise(10, "Dips", Muscle.PECTORAUX)
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, squat)) { if (it == bench) listOf(ohp, dips, squat) else emptyList() }
+        val lightUpper = plan.days[3]
+        assertEquals(listOf(bench, ohp, dips), lightUpper.items.map { it.exercise })
+        assertTrue(lightUpper.items.drop(1).all { it.sets == 3 && it.reps == 10 && it.percent == null })
+    }
+
+    @Test
+    fun `phases cycle through volume, deload, force, deload and retest follows a deload`() {
+        assertEquals(listOf(Phase.VOLUME, Phase.VOLUME, Phase.VOLUME, Phase.DECHARGE, Phase.FORCE, Phase.FORCE, Phase.FORCE, Phase.DECHARGE, Phase.VOLUME),
+            (0..8).map { Coach.phaseFor(it) })
+        assertFalse(Coach.isRetestCycle(0))
+        assertTrue(Coach.isRetestCycle(4))
+        assertTrue(Coach.isRetestCycle(8))
+        assertFalse(Coach.isRetestCycle(5))
     }
 }

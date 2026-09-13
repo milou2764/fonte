@@ -42,6 +42,7 @@ import com.fonte.data.ChargeGroup
 import com.fonte.data.ExerciseSets
 import com.fonte.data.LoadKind
 import com.fonte.data.ONE_RM_SESSION_THRESHOLD
+import com.fonte.data.Phase
 import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
@@ -79,10 +80,15 @@ fun SessionScreen(
     var pickingDay by remember { mutableStateOf(false) }
 
     val program = remember { Repo.activeProgram() }
+    // Cycle et phase en cours : ils modulent les lignes du jour (volume, force, décharge).
+    val cycle = remember(program) { program?.let { Repo.cycleIndex(it) } ?: 0 }
+    val phase = remember(program) { program?.let { Repo.phaseFor(it) } ?: Phase.FORCE }
     // Le jour retenu pour la séance, sinon celui qui suit le dernier jour fait.
     val day = remember(dayId, program) {
-        dayId?.let { Repo.programDay(it) } ?: program?.let { Repo.suggestedProgramDay(it) }
+        (dayId?.let { Repo.programDay(it) } ?: program?.let { Repo.suggestedProgramDay(it) })?.inPhase(phase)
     }
+    // Après une décharge, les mouvements en % dont la référence date d'avant : à retester.
+    val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
 
     fun reload() {
@@ -167,9 +173,9 @@ fun SessionScreen(
     }
 
     // Exercice de la séance ayant atteint le seuil de séances sans point de 1RM.
-    val oneRmCandidate = remember(exercises, dismissedOneRm) {
-        exercises.map { it.exerciseId }
-            .firstOrNull { it !in dismissedOneRm && Repo.shouldProposeOneRm(it) }
+    val oneRmCandidate = remember(exercises, dismissedOneRm, retest) {
+        retest.firstOrNull { it !in dismissedOneRm }
+            ?: exercises.map { it.exerciseId }.firstOrNull { it !in dismissedOneRm && Repo.shouldProposeOneRm(it) }
     }
 
     Column(
@@ -196,6 +202,7 @@ fun SessionScreen(
                         programName = program.name,
                         day = day,
                         sets = sets,
+                        cycleLabel = if (program.periodized) "Cycle ${cycle + 1} · ${phase.label}" else null,
                         onLog = ::logPrescribed,
                         onChangeDay = { pickingDay = true }
                     )
@@ -309,6 +316,8 @@ fun SessionScreen(
     if (oneRmCandidate != null) {
         OneRmDialog(
             exerciseId = oneRmCandidate,
+            reason = if (oneRmCandidate in retest) "La décharge est finie : c'est le moment de retester ta force maximale."
+            else "$ONE_RM_SESSION_THRESHOLD séances sur cet exercice depuis le dernier point. C'est le moment d'enregistrer ta force maximale.",
             onDismiss = { dismissedOneRm = dismissedOneRm + oneRmCandidate },
             onEstimate = { estimate ->
                 Repo.addOneRm(oneRmCandidate, estimate, estimated = true)
@@ -376,6 +385,7 @@ private fun ProgramPanel(
     programName: String,
     day: ProgramDay,
     sets: List<SetEntry>,
+    cycleLabel: String?,
     onLog: (ProgramItem, Int) -> Unit,
     onChangeDay: () -> Unit
 ) {
@@ -396,6 +406,9 @@ private fun ProgramPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(day.title, style = MaterialTheme.typography.titleMedium)
+                    cycleLabel?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 TextButton(onClick = onChangeDay) { Text("Changer") }
             }
@@ -546,6 +559,7 @@ private fun SmallAction(label: String, onClick: () -> Unit, primary: Boolean = f
 @Composable
 private fun OneRmDialog(
     exerciseId: Long,
+    reason: String,
     onDismiss: () -> Unit,
     onEstimate: (Double) -> Unit,
     onTest: () -> Unit
@@ -560,10 +574,7 @@ private fun OneRmDialog(
         title = { Text("1RM — $name") },
         text = {
             Column {
-                Text(
-                    "$ONE_RM_SESSION_THRESHOLD séances sur cet exercice depuis le dernier point. " +
-                        "C'est le moment d'enregistrer ta force maximale."
-                )
+                Text(reason)
                 if (best != null) {
                     Spacer(Modifier.height(12.dp))
                     Text(

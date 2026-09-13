@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fonte.data.Exercise
+import com.fonte.data.Phase
 import com.fonte.data.Prilepin
 import com.fonte.data.PrilepinVerdict
 import com.fonte.data.Program
@@ -294,11 +296,45 @@ fun ProgramDetailScreen(
             }
         )
 
+        val cycle = remember(current) { Repo.cycleIndex(current) }
+        val phase = remember(current) { Repo.phaseFor(current) }
+
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)
         ) {
-            current.days.forEach { day ->
+            item(key = "periodization") {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                if (current.periodized) "Cycle ${cycle + 1} · phase ${phase.label}" else "Cycle ${cycle + 1}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                if (current.periodized) phase.detail
+                                else "Blocs volume / force et décharges désactivés : les lignes se lisent telles quelles.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = current.periodized,
+                            onCheckedChange = {
+                                Repo.setPeriodized(programId, it)
+                                reload()
+                            }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+
+            current.days.map { it.inPhase(phase) }.forEach { day ->
                 item(key = "day-${day.id}") {
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -559,9 +595,7 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
 
     // Le programme tel qu'il sera créé, recalculé à chaque changement de sélection.
     val plan = remember(exercises, selected) {
-        Prilepin.plan(
-            exercises.filter { it.id in selected }.map { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
-        )
+        Repo.prilepinPreview(exercises.map { it.id }.filter { it in selected })
     }
 
     // Sans recherche : les mouvements de force puis les plus pratiqués, une douzaine.
@@ -585,7 +619,8 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
                 Text(
                     "Une vague lourd, léger puis moyen à la dose optimale du tableau de Prilepin, " +
                         "en alternant deux groupes pour qu'un même muscle ait toujours un jour " +
-                        "de repos entre deux séances :",
+                        "de repos entre deux séances, avec les compléments de chaque mouvement, " +
+                        "la dernière série au max le jour lourd, et des blocs volume / force :",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -598,12 +633,11 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
                     )
                 }
                 plan.days.forEachIndexed { index, day ->
-                    Text(
-                        "Jour ${index + 1} · ${day.name} — ${day.prescription.label} à " +
-                            "${fmtWeight(day.percent)} %, récup ${com.fonte.data.fmtRest(day.restSeconds)} — " +
-                            day.exercises.joinToString(", ") { it.name },
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Text("Jour ${index + 1} · ${day.name}", style = MaterialTheme.typography.titleMedium)
+                    day.items.forEach { item ->
+                        Text("· ${item.label}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Spacer(Modifier.height(4.dp))
                 }
                 plan.warning?.let { warning ->
                     Spacer(Modifier.height(6.dp))

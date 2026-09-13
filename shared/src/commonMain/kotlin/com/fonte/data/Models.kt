@@ -474,6 +474,16 @@ const val HEAVY_INTENSITY = 0.80
 enum class LoadKind { LIBRE, POURCENT, MASSE }
 
 /**
+ * Phase d'un programme périodisé, déduite du nombre de cycles faits : la même ligne
+ * se lit plus légère et plus longue en volume, allégée en décharge, telle quelle en force.
+ */
+enum class Phase(val label: String, val detail: String) {
+    FORCE("force", "charges et séries telles que prescrites"),
+    VOLUME("volume", "charges à 85 % de la prescription, trois répétitions de plus : on construit du muscle"),
+    DECHARGE("décharge", "charges à 70 %, un tiers de séries en moins : on récupère avant de retester")
+}
+
+/**
  * Une ligne de programme : « Développé couché — 5 × 4 à 85 % du 1RM ».
  *
  * [strength] est la force maximale de référence au moment de la lecture ; c'est elle
@@ -494,14 +504,45 @@ data class ProgramItem(
     /** Récupération prescrite entre les séries ; null = celle que l'app suggère. */
     val restSeconds: Int? = null,
     /** Dernière série au maximum de répétitions propres. */
-    val amrap: Boolean = false
+    val amrap: Boolean = false,
+    /** Phase du cycle en cours ; elle module séries, reps et charge sans toucher la ligne stockée. */
+    val phase: Phase = Phase.FORCE
 ) {
+    fun inPhase(phase: Phase): ProgramItem = copy(phase = phase)
+
+    /** Séries à faire dans la phase : deux tiers en décharge, une de moins (min 3) en volume. */
+    val effectiveSets: Int
+        get() = when (phase) {
+            Phase.FORCE -> sets
+            Phase.VOLUME -> if (percentOneRm != null) maxOf(3, sets - 1) else sets
+            Phase.DECHARGE -> maxOf(1, (sets * 2 + 2) / 3)
+        }
+
+    /** Répétitions par série dans la phase : trois de plus en volume sur les lignes en %. */
+    val effectiveReps: Int
+        get() = if (phase == Phase.VOLUME && percentOneRm != null) reps + 3 else reps
+
+    /** Pourcentage du 1RM dans la phase : × 0,85 en volume, × 0,7 en décharge, au demi-point. */
+    val effectivePercent: Double?
+        get() = percentOneRm?.let {
+            when (phase) {
+                Phase.FORCE -> it
+                Phase.VOLUME -> Math.round(it * 0.85 * 2) / 2.0
+                Phase.DECHARGE -> Math.round(it * 0.7 * 2) / 2.0
+            }
+        }
+
+    /** Masse fixe dans la phase : allégée en décharge, sauf le poids du corps qui reste tel quel. */
+    val effectiveWeight: Double?
+        get() = weight?.let { if (phase == Phase.DECHARGE && it > 0) plateRound(it * 0.7) else it }
+
     /** « récup 3 min », ou null quand rien n'est prescrit. */
     val restLabel: String? get() = restSeconds?.takeIf { it > 0 }?.let { "récup ${fmtRest(it)}" }
 
     /** « 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min · dernière au max » */
     val prescriptionLabel: String
-        get() = "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
+        get() = (if (phase != Phase.FORCE) "${phase.label} · " else "") +
+            "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
             (if (amrap) " · dernière au max" else "")
 
     val loadKind: LoadKind
@@ -511,24 +552,24 @@ data class ProgramItem(
             else -> LoadKind.LIBRE
         }
 
-    /** « 5 × 4 » */
-    val volumeLabel: String get() = "$sets × $reps"
+    /** « 5 × 4 », dans la phase en cours. */
+    val volumeLabel: String get() = "$effectiveSets × $effectiveReps"
 
     /** La masse à charger, quand elle est connue (négative = assistance, 0 = poids du corps). */
     val resolvedWeight: Double?
         get() = when (loadKind) {
-            LoadKind.MASSE -> weight
-            LoadKind.POURCENT -> strength?.loadFor(percentOneRm!!)
+            LoadKind.MASSE -> effectiveWeight
+            LoadKind.POURCENT -> strength?.loadFor(effectivePercent!!)
             LoadKind.LIBRE -> null
         }
 
     /** « 85 % du 1RM ≈ 80 kg », « 85 % du 1RM ≈ assistance 12 kg », « 60 kg », « charge libre ». */
     val loadLabel: String
         get() = when (loadKind) {
-            LoadKind.MASSE -> fmtLoad(weight!!)
+            LoadKind.MASSE -> fmtLoad(effectiveWeight!!)
             LoadKind.LIBRE -> "charge libre"
             LoadKind.POURCENT -> {
-                val pct = "${fmtWeight(percentOneRm!!)} % du ${strength?.kindLabel ?: "1RM"}"
+                val pct = "${fmtWeight(effectivePercent!!)} % du ${strength?.kindLabel ?: "1RM"}"
                 resolvedWeight?.let { "$pct ≈ ${fmtLoad(it)}" }
                     ?: "$pct (aucune référence de force)"
             }
@@ -549,13 +590,14 @@ data class ProgramItem(
      * au max) et déplacer la charge.
      */
     fun doneIn(sets: List<SetEntry>): Int {
+        val reps = effectiveReps
         if (reps <= 0) return 0
         val target = resolvedWeight
         val floor = target?.let { if (loadKind == LoadKind.POURCENT) it * 0.9 else it }
         val totalReps = sets
             .filter { it.exerciseId == exerciseId && (floor == null || it.weight >= floor - 0.01) }
             .sumOf { it.reps }
-        return (totalReps / reps).coerceAtMost(this.sets)
+        return (totalReps / reps).coerceAtMost(effectiveSets)
     }
 }
 
@@ -569,7 +611,9 @@ data class ProgramDay(
     /** « Jour 2 » ou « Jour 2 · Tirage ». */
     val title: String get() = "Jour $position" + (name?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
 
-    val setCount: Int get() = items.sumOf { it.sets }
+    val setCount: Int get() = items.sumOf { it.effectiveSets }
+
+    fun inPhase(phase: Phase): ProgramDay = copy(items = items.map { it.inPhase(phase) })
 }
 
 data class Program(
@@ -577,7 +621,9 @@ data class Program(
     val name: String,
     val active: Boolean,
     val createdAt: Long,
-    val days: List<ProgramDay> = emptyList()
+    val days: List<ProgramDay> = emptyList(),
+    /** Blocs volume / force et décharges déduits du nombre de cycles faits. */
+    val periodized: Boolean = false
 ) {
     /**
      * Le programme en texte, à coller dans une note, un message ou une IA : un titre,

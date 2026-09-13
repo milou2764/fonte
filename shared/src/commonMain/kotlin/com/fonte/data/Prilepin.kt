@@ -134,6 +134,15 @@ object Prilepin {
             .take(count)
     }
 
+    /**
+     * La prescription la plus légère de la zone : au plus près du bas de la fourchette.
+     * Pour un mouvement qu'on ne récupère pas vite, comme le soulevé de terre.
+     */
+    fun lowSuggestion(percent: Double): Prescription? {
+        val zone = zone(percent) ?: return null
+        return suggestions(percent, count = 50).minWithOrNull(compareBy({ Math.abs(it.total - zone.totalMin) }, { it.sets }))
+    }
+
     /** Un jour du programme type : son nom, son intensité, sa prescription et sa récup. */
     data class TemplateDay(
         val name: String,

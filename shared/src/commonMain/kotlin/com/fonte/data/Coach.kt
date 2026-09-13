@@ -170,6 +170,51 @@ object Coach {
         )
     }
 
+    /**
+     * Compléments d'un mouvement de force, dans l'ordre de préférence : ce qui manque au
+     * mouvement pour progresser (le squat au soulevé de terre, les triceps et épaules au
+     * développé couché, le dos et les biceps aux tractions). Ce qui existe au catalogue
+     * est retenu, deux au plus.
+     */
+    val COMPLEMENTS: Map<String, List<String>> = mapOf(
+        "soulevé de terre" to listOf("Squat", "Soulevé de terre roumain", "Hip thrust", "Leg curl"),
+        "squat" to listOf("Presse à cuisses", "Fentes", "Leg extension", "Soulevé de terre roumain"),
+        "développé couché" to listOf("Développé militaire", "Dips", "Développé haltères", "Extension triceps poulie"),
+        "développé militaire" to listOf("Élévations latérales", "Développé haltères", "Barre au front"),
+        "tractions" to listOf("Rowing barre", "Tirage vertical", "Curl haltères")
+    )
+
+    /** La variante qui remplace un mouvement son jour léger, quand il ne se récupère pas vite. */
+    val LIGHT_DAY_VARIANT: Map<String, String> = mapOf("soulevé de terre" to "Soulevé de terre roumain")
+
+    fun isDeadlift(name: String): Boolean = name.trim().lowercase() == "soulevé de terre"
+
+    /**
+     * Les phases d'un programme périodisé, cycle après cycle : trois cycles de volume
+     * pour construire du muscle, une décharge, trois cycles de force, une décharge
+     * suivie d'un retest. Puis on recommence.
+     */
+    val PHASES: List<Phase> = listOf(
+        Phase.VOLUME, Phase.VOLUME, Phase.VOLUME, Phase.DECHARGE,
+        Phase.FORCE, Phase.FORCE, Phase.FORCE, Phase.DECHARGE
+    )
+
+    fun phaseFor(cycle: Int): Phase = PHASES[cycle.coerceAtLeast(0) % PHASES.size]
+
+    /** Vrai si le cycle [cycle] suit une décharge : le moment de retester la force. */
+    fun isRetestCycle(cycle: Int): Boolean = cycle > 0 && phaseFor(cycle - 1) == Phase.DECHARGE
+
+    val PROGRESSION_RULES: List<String> = listOf(
+        "Dernière série « au max » : au maximum de répétitions propres. Si elle dépasse la prescription, la force de référence monte et les charges suivent à la séance suivante.",
+        "Échec deux séances de suite sur un mouvement : sa référence baisse de 10 % (remise à zéro de Wendler et Rippetoe).",
+        "Blocs : 3 cycles de volume (charges × 0,85, trois reps de plus par série), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
+        "Soulevé de terre : dose au bas de la fourchette de Prilepin le jour lourd, et variante roumaine le jour léger."
+    )
+
+    const val PRILEPIN_CAVEAT: String =
+        "Le tableau de Prilepin vient de l'haltérophilie soviétique (arraché, épaulé-jeté) ; pour le " +
+            "développé couché ou le soulevé de terre c'est une heuristique raisonnable, pas une donnée validée."
+
     /** Le niveau qui gouverne le programme : le plus bas des mouvements visés, par prudence. */
     fun overallLevel(levels: List<StrengthLevel>): StrengthLevel =
         levels.minByOrNull { it.ordinal } ?: StrengthLevel.DEBUTANT
@@ -186,7 +231,8 @@ object Coach {
     fun plan(
         level: StrengthLevel,
         mains: List<Prilepin.PlanExercise>,
-        assistanceFor: (Prilepin.PlanExercise) -> Prilepin.PlanExercise?
+        substituteFor: (Prilepin.PlanExercise) -> Prilepin.PlanExercise? = { null },
+        assistanceFor: (Prilepin.PlanExercise) -> List<Prilepin.PlanExercise>
     ): CoachPlan {
         if (mains.isEmpty()) return CoachPlan(level, emptyList(), emptyList(), "Aucun objectif de force en cours.")
         val (first, second) = Prilepin.splitGroups(mains)
@@ -195,9 +241,19 @@ object Coach {
             "Tous les mouvements visés travaillent le même groupe : laisse un jour de repos entre deux séances."
         } else null
 
+        val mainIds = mains.map { it.id }.toSet()
         fun assistance(members: List<Prilepin.PlanExercise>, rest: Int): List<PlanItem> =
-            members.mapNotNull { assistanceFor(it) }.distinctBy { it.id }
+            members.flatMap { assistanceFor(it) }.distinctBy { it.id }.filter { it.id !in mainIds }
                 .map { PlanItem(it, sets = 3, reps = 10, percent = null, restSeconds = rest, amrap = false) }
+
+        // Le soulevé de terre se dose au bas de la fourchette le jour lourd, et cède sa
+        // place à une variante le jour léger : douze séries lourdes par semaine, c'est trop.
+        fun mainItem(exercise: Prilepin.PlanExercise, wave: Prilepin.TemplateDay, amrap: Boolean): PlanItem {
+            val deadlift = isDeadlift(exercise.name)
+            val target = if (deadlift && wave.name == "Léger") substituteFor(exercise) ?: exercise else exercise
+            val prescription = if (deadlift && wave.name == "Lourd") Prilepin.lowSuggestion(wave.percent) ?: wave.prescription else wave.prescription
+            return PlanItem(target, prescription.sets, prescription.reps, wave.percent, wave.restSeconds, amrap = amrap && target.id == exercise.id)
+        }
 
         // Un objectif en répétitions (« 20 tractions ») se travaille aussi sans lest :
         // des séries au poids du corps, la dernière au maximum.
@@ -218,9 +274,8 @@ object Coach {
                     val heavy = wave.name == "Lourd"
                     CoachDay(
                         "$label · ${wave.name.lowercase()}",
-                        members.map {
-                            PlanItem(it, wave.prescription.sets, wave.prescription.reps, wave.percent, wave.restSeconds, amrap = heavy)
-                        } + (if (heavy) emptyList() else enduranceLines(members) + assistance(members, 90))
+                        members.map { mainItem(it, wave, amrap = heavy) } +
+                            (if (heavy) emptyList() else enduranceLines(members) + assistance(members, 90))
                     )
                 }
             }

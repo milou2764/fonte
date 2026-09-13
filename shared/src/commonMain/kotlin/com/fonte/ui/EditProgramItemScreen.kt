@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.fonte.data.Coach
 import com.fonte.data.LoadKind
 import com.fonte.data.Prilepin
 import com.fonte.data.Repo
@@ -396,6 +397,12 @@ private fun PrilepinCard(
                         suggestions.firstOrNull { it.label == picked }?.let(onPick)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    Coach.PRILEPIN_CAVEAT,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
