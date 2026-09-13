@@ -13,9 +13,11 @@ class FormattersTest {
     }
 
     @Test
-    fun `fmtWeight uses a French comma for decimals`() {
+    fun `fmtWeight uses a French comma for decimals and hides floating point noise`() {
         assertEquals("62,5", fmtWeight(62.5))
         assertEquals("1,25", fmtWeight(1.25))
+        assertEquals("35,4", fmtWeight(114.5 - 79.1))
+        assertEquals("0,1", fmtWeight(0.1 + 0.2 - 0.2))
     }
 
     @Test

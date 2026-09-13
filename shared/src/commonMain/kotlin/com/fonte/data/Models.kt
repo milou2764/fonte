@@ -672,7 +672,7 @@ data class StrengthRef(
     val systemBased: Boolean get() = bodyWeight != null
 
     /** Le lest équivalent au maximum (négatif = assistance) ; la charge elle-même sinon. */
-    val addedLoad: Double get() = weight - (bodyWeight ?: 0.0)
+    val addedLoad: Double get() = Math.round((weight - (bodyWeight ?: 0.0)) * 10) / 10.0
 
     /** Charge système d'une série à [added] kg de lest sur cet exercice. */
     fun systemLoad(added: Double): Double = added + (bodyWeight ?: 0.0)
@@ -729,9 +729,11 @@ fun epley(weight: Double, reps: Int): Double =
 /** Nombre de séances sur un même exercice avant de proposer un point de 1RM. */
 const val ONE_RM_SESSION_THRESHOLD = 11
 
-/** Affichage à la française : « 60 », « 62,5 » — jamais « 62.5 ». */
-fun fmtWeight(w: Double): String =
-    if (w == w.toLong().toDouble()) w.toLong().toString() else w.toString().replace('.', ',')
+/** Affichage à la française : « 60 », « 62,5 » — jamais « 62.5 » ni « 35,400000001 ». */
+fun fmtWeight(w: Double): String {
+    val r = Math.round(w * 100) / 100.0
+    return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString().replace('.', ',')
+}
 
 /**
  * Entier à la française : « 2 600 ». L'espace insécable produite par la locale est
