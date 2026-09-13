@@ -46,10 +46,12 @@ class ProgramTextTest {
             exerciseId = 1, exerciseName = "Squat", targetReps = null, targetWeight = 110.0, createdAt = 0,
             achievedBy = null, bestSet = null, targetDate = LocalDate(2026, 11, 20)
         )
-        val reached = goal.copy(exerciseId = 3, exerciseName = "Dips", targetWeight = null, targetReps = 12, achievedBy = set(9, 3, 12, 0.0), targetDate = null)
+        val reached = goal.copy(exerciseId = 2, exerciseName = "Dips", targetWeight = null, targetReps = 12, achievedBy = set(9, 2, 12, 0.0), targetDate = null)
+        // Un objectif sur un exercice absent du programme n'a rien à faire dans son en-tête.
+        val elsewhere = goal.copy(exerciseId = 7, exerciseName = "Curl barre", targetWeight = 50.0)
         val outlook = Coach.outlook(goal, 100.0, LevelEstimate(StrengthLevel.INTERMEDIAIRE, "test"), lower = true, today = today)!!
         val text = ProgramText.build(
-            program = program, goals = listOf(goal, reached), outlooks = listOf(outlook),
+            program = program, goals = listOf(goal, reached, elsewhere), outlooks = listOf(outlook),
             refs = mapOf(1L to strength(1, 100.0, measured = false)), bodyWeight = 79.1, today = today
         )
         val expectedHead = """
@@ -70,6 +72,9 @@ class ProgramTextTest {
             - Dips : 3 × 10 · poids du corps
         """.trimIndent()
         assertEquals(expectedHead, text)
-        assertTrue(text.contains("OBJECTIFS"))
+        assertTrue(!text.contains("Curl barre"))
+
+        val noGoals = ProgramText.build(program, listOf(elsewhere), emptyList(), emptyMap(), null, today)
+        assertTrue(noGoals.contains("- Aucun objectif sur les exercices de ce programme"))
     }
 }

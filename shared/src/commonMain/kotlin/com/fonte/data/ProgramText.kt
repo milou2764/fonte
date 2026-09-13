@@ -24,17 +24,21 @@ object ProgramText {
                 "exporté depuis Fonte le ${today.formatFr("dd/MM/yyyy")}"
         )
 
+        // Seuls les objectifs des exercices du programme : ce qu'il vise, pas tout le reste.
+        val inProgram = program.days.flatMap { it.items }.map { it.exerciseId }.toSet()
+        val relevant = goals.filter { it.exerciseId in inProgram }
+
         appendLine()
         appendLine("OBJECTIFS")
-        val pending = goals.filter { !it.reached }
-        if (pending.isEmpty()) appendLine("- Aucun objectif en cours")
+        val pending = relevant.filter { !it.reached }
+        if (relevant.isEmpty()) appendLine("- Aucun objectif sur les exercices de ce programme")
         val byExercise = outlooks.associateBy { it.exerciseId }
         pending.forEach { goal ->
             val date = goal.targetDate?.let { ", pour le ${it.formatFr("dd/MM/yyyy")}" } ?: ""
             val outlook = byExercise[goal.exerciseId]?.let { " — ${it.label}" } ?: ""
             appendLine("- ${goal.exerciseName} : ${goal.targetLabel}$date$outlook")
         }
-        goals.filter { it.reached }.forEach { goal ->
+        relevant.filter { it.reached }.forEach { goal ->
             appendLine("- ${goal.exerciseName} : ${goal.targetLabel} — atteint")
         }
 
