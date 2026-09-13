@@ -56,16 +56,28 @@ class ProgramItemTest {
     }
 
     @Test
-    fun `doneIn counts sets matching exercise, reps and prescribed weight`() {
-        val line = item(exerciseId = 1, reps = 4, weight = 80.0)
+    fun `doneIn counts equivalent sets from the total reps at the prescribed weight`() {
+        val line = item(exerciseId = 1, sets = 5, reps = 4, weight = 80.0)
         val sets = listOf(
-            set(1, 1, 4, 80.0),   // match
-            set(2, 1, 5, 80.0),   // plus de reps que demandé : fait
-            set(3, 1, 3, 80.0),   // pas assez de reps
-            set(4, 1, 4, 77.5),   // masse fixe : trop léger
-            set(5, 2, 4, 80.0)    // wrong exercise
+            set(1, 1, 4, 80.0),   // 4 reps
+            set(2, 1, 5, 80.0),   // 5 reps
+            set(3, 1, 3, 80.0),   // 3 reps
+            set(4, 1, 4, 77.5),   // masse fixe : trop léger, ignorée
+            set(5, 2, 4, 80.0)    // autre exercice, ignorée
         )
-        assertEquals(2, line.doneIn(sets))
+        assertEquals(3, line.doneIn(sets))   // 12 reps / 4 = 3 séries équivalentes
+    }
+
+    @Test
+    fun `splitting the volume differently still completes the line`() {
+        // 5 × 3 prescrites ; 3 × 3 puis 3 × 2 = 15 reps : le volume y est.
+        val line = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0))
+        val done = (1..3).map { set(it.toLong(), 1, 3, 85.0) } + (4..6).map { set(it.toLong(), 1, 2, 85.0) }
+        assertEquals(5, line.doneIn(done))
+        // 5 × 2 = 10 reps seulement : trois séries équivalentes, pas cinq.
+        assertEquals(3, line.doneIn((1..5).map { set(it.toLong(), 1, 2, 85.0) }))
+        // Faire plus ne dépasse jamais la prescription.
+        assertEquals(5, line.doneIn((1..8).map { set(it.toLong(), 1, 3, 85.0) }))
     }
 
     @Test
@@ -74,7 +86,8 @@ class ProgramItemTest {
         // dernière série au max comptent toujours (plancher à 90 %).
         val line = item(exerciseId = 1, reps = 3, percent = 85.0, strength = strength(1, 102.0))
         assertEquals(87.5, line.resolvedWeight!!, 0.0)
-        assertEquals(2, line.doneIn(listOf(set(1, 1, 3, 85.0), set(2, 1, 6, 85.0), set(3, 1, 3, 70.0))))
+        // 3 + 6 = 9 reps à la charge (la série à 70 kg est trop légère) → 3 séries équivalentes.
+        assertEquals(3, line.doneIn(listOf(set(1, 1, 3, 85.0), set(2, 1, 6, 85.0), set(3, 1, 3, 70.0))))
     }
 
     @Test
@@ -88,7 +101,7 @@ class ProgramItemTest {
     fun `doneIn treats a percentage without reference like a free load`() {
         // Sans force de référence la charge reste inconnue : n'importe quelle série de
         // l'exercice aux bonnes répétitions compte, comme pour une charge libre.
-        val line = item(exerciseId = 1, reps = 4, percent = 85.0)
+        val line = item(exerciseId = 1, sets = 5, reps = 4, percent = 85.0)
         assertEquals(1, line.doneIn(listOf(set(1, 1, 4, 50.0))))
     }
 

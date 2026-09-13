@@ -540,19 +540,24 @@ data class ProgramItem(
     val fullLabel: String get() = "$exerciseName — $prescriptionLabel"
 
     /**
-     * Séries de [sets] déjà faites qui correspondent à la prescription : au moins les
-     * répétitions demandées (en faire plus, c'est fait), et la charge prescrite quand
-     * il y en a une — sinon deux lignes du même exercice se partageraient le décompte.
-     * Pour un pourcentage, on tolère 10 % en dessous : la référence de force peut
-     * monter en cours de séance (dernière série au max) et déplacer la charge.
+     * Avancement sur la ligne, en séries équivalentes : le total des répétitions
+     * faites à la charge prescrite, divisé par les répétitions d'une série, plafonné
+     * au nombre de séries. 3 × 3 puis 3 × 2 valent donc bien 5 × 3 : c'est le volume
+     * qui compte, pas la façon de le découper.
+     *
+     * La charge n'entre en jeu que si elle est prescrite — sinon deux lignes du même
+     * exercice se partageraient le décompte. Pour un pourcentage, on tolère 10 % en
+     * dessous : la référence de force peut monter en cours de séance (dernière série
+     * au max) et déplacer la charge.
      */
     fun doneIn(sets: List<SetEntry>): Int {
+        if (reps <= 0) return 0
         val target = resolvedWeight
         val floor = target?.let { if (loadKind == LoadKind.POURCENT) it * 0.9 else it }
-        return sets.count {
-            it.exerciseId == exerciseId && it.reps >= reps &&
-                (floor == null || it.weight >= floor - 0.01)
-        }
+        val totalReps = sets
+            .filter { it.exerciseId == exerciseId && (floor == null || it.weight >= floor - 0.01) }
+            .sumOf { it.reps }
+        return (totalReps / reps).coerceAtMost(this.sets)
     }
 }
 
