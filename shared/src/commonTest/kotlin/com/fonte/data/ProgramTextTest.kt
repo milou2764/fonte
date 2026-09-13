@@ -2,6 +2,8 @@ package com.fonte.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.datetime.LocalDate
 
 class ProgramTextTest {
     @Test
@@ -31,5 +33,43 @@ class ProgramTextTest {
             - (aucun exercice)
         """.trimIndent()
         assertEquals(expected, program.toText())
+    }
+
+    @Test
+    fun `the header recalls goals with their outlook and the current strength`() {
+        val squat = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0))
+            .copy(exerciseName = "Squat", restSeconds = 180, amrap = true)
+        val dips = item(exerciseId = 2, sets = 3, reps = 10).copy(exerciseName = "Dips")
+        val program = Program(1, "Force", true, 0, listOf(ProgramDay(1, 1, 1, "Lourd", listOf(squat, dips))))
+        val today = LocalDate(2026, 9, 13)
+        val goal = ExerciseGoal(
+            exerciseId = 1, exerciseName = "Squat", targetReps = null, targetWeight = 110.0, createdAt = 0,
+            achievedBy = null, bestSet = null, targetDate = LocalDate(2026, 11, 20)
+        )
+        val reached = goal.copy(exerciseId = 3, exerciseName = "Dips", targetWeight = null, targetReps = 12, achievedBy = set(9, 3, 12, 0.0), targetDate = null)
+        val outlook = Coach.outlook(goal, 100.0, LevelEstimate(StrengthLevel.INTERMEDIAIRE, "test"), lower = true, today = today)!!
+        val text = ProgramText.build(
+            program = program, goals = listOf(goal, reached), outlooks = listOf(outlook),
+            refs = mapOf(1L to strength(1, 100.0, measured = false)), bodyWeight = 79.1, today = today
+        )
+        val expectedHead = """
+            Force
+            1 jour · 8 séries par cycle · exporté depuis Fonte le 13/09/2026
+
+            OBJECTIFS
+            - Squat : 110 kg, pour le 20/11/2026 — Réaliste · +10 kg de 1RM en 9 sem, il en faut ~8 à 1,25 kg/sem (intermédiaire)
+            - Dips : 12 répétitions — atteint
+
+            PERFORMANCES ACTUELLES
+            - Poids de corps : 79,1 kg
+            - Squat : 1RM estimé 100 kg (estimé d'après 100 kg × 8)
+            - Dips : aucune série chargée enregistrée
+
+            Jour 1 · Lourd
+            - Squat : 5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min · dernière au max
+            - Dips : 3 × 10 · poids du corps
+        """.trimIndent()
+        assertEquals(expectedHead, text)
+        assertTrue(text.contains("OBJECTIFS"))
     }
 }

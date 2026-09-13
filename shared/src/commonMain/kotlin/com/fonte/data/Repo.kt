@@ -1372,6 +1372,15 @@ object Repo {
         }
     }
 
+    /** Le programme en texte avec ses objectifs et la force de départ, prêt à coller. */
+    fun programText(program: Program): String = ProgramText.build(
+        program = program,
+        goals = goals(),
+        outlooks = outlooks(),
+        refs = strengthRefs(),
+        bodyWeight = latestWeight()?.weight
+    )
+
     fun createGoalProgram(plan: CoachPlan, name: String = "Objectifs · ${plan.level.label.lowercase()}"): Long {
         val id = createProgram(name)
         val firstDay = programDays(id).first().id

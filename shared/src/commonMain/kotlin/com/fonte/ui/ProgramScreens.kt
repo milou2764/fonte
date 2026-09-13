@@ -158,7 +158,7 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
                         renaming = program
                     })
                     MenuAction("Copier dans le presse-papier", {
-                        copyToClipboard(program.name, program.toText())
+                        copyToClipboard(program.name, Repo.programText(program))
                         toast("Programme copié")
                         menuFor = null
                     })
@@ -288,7 +288,7 @@ fun ProgramDetailScreen(
             onBack = onBack,
             actions = {
                 TextButton(onClick = {
-                    copyToClipboard(current.name, current.toText())
+                    copyToClipboard(current.name, Repo.programText(current))
                     toast("Programme copié")
                 }) { Text("Copier") }
             }
