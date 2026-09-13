@@ -242,7 +242,7 @@ object Coach {
     val PROGRESSION_RULES: List<String> = listOf(
         "Dernière série « au max » : au maximum de répétitions propres en gardant 1 à 2 en réserve (RIR 1–2), jamais à l'échec. Si l'estimation de force qui en sort dépasse la référence d'au moins 2,5 %, la référence monte et les charges suivent ; une bonne journée à +1 rep ne change rien.",
         "Échec deux séances de suite sur un mouvement : sa référence baisse de 10 % (remise à zéro de Wendler et Rippetoe).",
-        "Compléments (3 × 8 à charge libre) : 1 à 3 reps en réserve ; on monte la charge quand toutes les séries sont propres, pas besoin de chercher l'échec.",
+        "Compléments (3 × 8 à charge libre, 2 × 8 pendant les cycles de volume) : 1 à 3 reps en réserve ; on monte la charge quand toutes les séries sont propres, pas besoin de chercher l'échec. Ils soutiennent les mouvements visés, ils ne sont pas des objectifs.",
         "Blocs : 3 cycles de volume (intensité −10 points, dose prise dans la zone Prilepin correspondante), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
         "Soulevé de terre : bas de la fourchette de Prilepin le jour lourd, 3 × 4 le jour moyen, et roumain à charge libre le jour léger."
     )
@@ -307,9 +307,13 @@ object Coach {
         // Compléments : 3 × 8 à charge libre, à 1–3 reps de la limite, jamais un mouvement
         // qui est déjà un objectif — il a sa propre dose, et le doubler en 3 × 10 le fatigue
         // sans le faire progresser.
-        fun assistance(members: List<Prilepin.PlanExercise>, rest: Int): List<PlanItem> =
-            members.flatMap { assistanceFor(it) }.distinctBy { it.id }.filter { it.id !in mainIds }
+        fun assistance(members: List<Prilepin.PlanExercise>, rest: Int, already: List<PlanItem>): List<PlanItem> {
+            // Ni un objectif, ni un exercice déjà dans le jour : le roumain qui remplace le
+            // soulevé de terre le jour léger ne doit pas revenir en complément juste dessous.
+            val taken = mainIds + already.map { it.exercise.id }
+            return members.flatMap { assistanceFor(it) }.distinctBy { it.id }.filter { it.id !in taken }
                 .map { PlanItem(it, sets = ASSIST_SETS, reps = ASSIST_REPS, percent = null, restSeconds = rest, amrap = false) }
+        }
 
         // Le soulevé de terre se dose au bas de la fourchette le jour lourd, en 3 × 4 le
         // jour moyen, et cède sa place à une variante en charge libre le jour léger :
@@ -339,19 +343,19 @@ object Coach {
 
         val days = when (level) {
             StrengthLevel.DEBUTANT -> groups.map { (label, members) ->
-                CoachDay(
-                    "$label · 3 × 5",
-                    members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = true) } + enduranceLines(members) + assistance(members, 90)
-                )
+                run {
+                    val mains = members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = true) } + enduranceLines(members)
+                    CoachDay("$label · 3 × 5", mains + assistance(members, 90, mains))
+                }
             }
             else -> Prilepin.FORCE_TEMPLATE.flatMap { wave ->
                 groups.map { (label, members) ->
                     val heavy = wave.name == "Lourd"
-                    CoachDay(
-                        "$label · ${wave.name.lowercase()}",
-                        members.flatMap { mainItems(it, wave, amrap = heavy) } +
-                            (if (heavy) emptyList() else enduranceLines(members) + assistance(members, 90))
-                    )
+                    run {
+                        val mains = members.flatMap { mainItems(it, wave, amrap = heavy) } +
+                            (if (heavy) emptyList() else enduranceLines(members))
+                        CoachDay("$label · ${wave.name.lowercase()}", mains + (if (heavy) emptyList() else assistance(members, 90, mains)))
+                    }
                 }
             }
         }

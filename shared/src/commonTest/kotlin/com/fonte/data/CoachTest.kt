@@ -173,6 +173,12 @@ class CoachTest {
         assertNull(light.percent)
         assertEquals(8, light.reps)
         assertFalse(light.amrap)
+        // Le roumain qui remplace le soulevé de terre ne revient pas en complément du même jour.
+        val withComplements = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(deadlift, bench), { if (it == deadlift) romanian else null }) {
+            if (it == deadlift) listOf(squat, romanian) else emptyList()
+        }
+        assertEquals(listOf(romanian, squat), withComplements.days[2].items.map { it.exercise })
+        assertEquals(1, withComplements.days[2].items.count { it.exercise == romanian })
         val medium = plan.days[4].items.first()
         assertEquals(deadlift, medium.exercise)
         assertEquals(12, medium.sets * medium.reps)         // 3 × 4

@@ -527,11 +527,15 @@ data class ProgramItem(
                 .minWithOrNull(compareBy({ Math.abs(it.total - zone.totalMax) }, { it.sets }))
         }
 
-    /** Séries à faire dans la phase : deux tiers en décharge, la dose de la zone en volume. */
+    /**
+     * Séries à faire dans la phase : deux tiers en décharge ; en volume, la dose de la
+     * zone pour une ligne en %, et une série de moins (min 2) pour un complément à
+     * charge libre — la récupération va aux mouvements visés.
+     */
     val effectiveSets: Int
         get() = when (phase) {
             Phase.FORCE -> sets
-            Phase.VOLUME -> volumePrescription?.sets ?: sets
+            Phase.VOLUME -> volumePrescription?.sets ?: if (loadKind == LoadKind.LIBRE && !amrap) maxOf(2, sets - 1) else sets
             Phase.DECHARGE -> maxOf(1, (sets * 2 + 2) / 3)
         }
 
@@ -690,8 +694,9 @@ data class Program(
      * puis chaque jour avec ses lignes telles qu'elles se lisent en séance (charge
      * résolue depuis la force du moment, récup, dernière série au max).
      */
-    fun toText(): String = buildString {
+    fun toText(phase: Phase = Phase.FORCE): String = buildString {
         appendLine(name)
+        val days = days.map { it.inPhase(phase) }
         val filled = days.filter { it.items.isNotEmpty() }
         val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(

@@ -80,4 +80,18 @@ class ProgramTextTest {
         val noGoals = ProgramText.build(program, listOf(elsewhere), emptyList(), emptyMap(), null, today)
         assertTrue(noGoals.contains("- Aucun objectif sur les exercices de ce programme"))
     }
+
+    @Test
+    fun `the header counts sets and minutes on the phase that is exported`() {
+        val squat = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(exerciseName = "Squat", restSeconds = 180)
+        val dips = item(exerciseId = 2, sets = 3, reps = 8).copy(exerciseName = "Dips")
+        val program = Program(1, "Force", true, 0, listOf(ProgramDay(1, 1, 1, "Lourd", listOf(squat, dips))), periodized = true)
+        val force = ProgramText.build(program, emptyList(), emptyList(), emptyMap(), null, LocalDate(2026, 9, 13), cycle = 4, phase = Phase.FORCE)
+        val volume = ProgramText.build(program, emptyList(), emptyList(), emptyMap(), null, LocalDate(2026, 9, 13), cycle = 0, phase = Phase.VOLUME)
+        assertTrue(force.contains("8 séries par cycle"))
+        assertTrue(force.contains("- Squat : 5 × 3 ·"))
+        assertTrue(volume.contains("6 séries par cycle"))          // 4 × 6 + 2 × 8
+        assertTrue(volume.contains("- Squat : volume · 4 × 6 ·"))
+        assertTrue(volume.contains("- Dips : volume · 2 × 8 ·"))
+    }
 }

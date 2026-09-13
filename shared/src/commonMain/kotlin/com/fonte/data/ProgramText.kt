@@ -20,11 +20,14 @@ object ProgramText {
         phase: Phase? = null
     ): String = buildString {
         appendLine(program.name)
-        val filled = program.days.filter { it.items.isNotEmpty() }
+        // Compté sur les lignes telles qu'elles seront faites dans la phase en cours,
+        // les mêmes que celles listées plus bas.
+        val phasedDays = program.days.map { it.inPhase(phase ?: Phase.FORCE) }
+        val filled = phasedDays.filter { it.items.isNotEmpty() }
         val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(
             "${program.days.size} ${if (program.days.size > 1) "jours" else "jour"} · " +
-                "${program.days.sumOf { it.setCount }} séries par cycle · " +
+                "${phasedDays.sumOf { it.setCount }} séries par cycle · " +
                 (if (average > 0) "${Duration.label(average)} par séance · " else "") +
                 "exporté depuis Fonte le ${today.formatFr("dd/MM/yyyy")}"
         )
@@ -70,6 +73,6 @@ object ProgramText {
         appendLine("- ${Coach.PRILEPIN_CAVEAT}")
 
         appendLine()
-        append(program.toText().lines().drop(2).joinToString("\n").trimStart('\n'))
+        append(program.toText(phase ?: Phase.FORCE).lines().drop(2).joinToString("\n").trimStart('\n'))
     }.trimEnd()
 }

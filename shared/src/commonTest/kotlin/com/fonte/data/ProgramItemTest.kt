@@ -148,11 +148,13 @@ class PhaseTest {
     }
 
     @Test
-    fun `assistance and bodyweight lines keep their reps in volume, lighter only in deload`() {
-        val libre = item(exerciseId = 2, sets = 3, reps = 10)
-        assertEquals(10, libre.inPhase(Phase.VOLUME).effectiveReps)
-        assertEquals(3, libre.inPhase(Phase.VOLUME).effectiveSets)
+    fun `assistance drops a set in volume, bodyweight max lines do not, deload is lighter for all`() {
+        val libre = item(exerciseId = 2, sets = 3, reps = 8)
+        assertEquals(8, libre.inPhase(Phase.VOLUME).effectiveReps)
+        assertEquals(2, libre.inPhase(Phase.VOLUME).effectiveSets)      // 3 × 8 → 2 × 8 en volume
         assertEquals(2, libre.inPhase(Phase.DECHARGE).effectiveSets)
+        val enduranceMax = item(exerciseId = 2, sets = 3, reps = 10, weight = 0.0).copy(amrap = true)
+        assertEquals(3, enduranceMax.inPhase(Phase.VOLUME).effectiveSets)
         val fixed = item(exerciseId = 2, sets = 3, reps = 8, weight = 60.0)
         assertEquals(42.5, fixed.inPhase(Phase.DECHARGE).resolvedWeight!!, 0.0)
         val bodyweight = item(exerciseId = 2, sets = 3, reps = 8, weight = 0.0)
