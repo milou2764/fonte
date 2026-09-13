@@ -206,13 +206,16 @@ object Coach {
         "squat" to listOf("Presse à cuisses", "Fentes", "Leg extension", "Soulevé de terre roumain"),
         "développé couché" to listOf("Développé militaire", "Dips", "Développé haltères", "Extension triceps poulie"),
         "développé militaire" to listOf("Élévations latérales", "Développé haltères", "Barre au front"),
-        "tractions" to listOf("Rowing barre", "Tirage vertical", "Curl haltères")
+        "tractions" to listOf("Rowing barre", "Rowing haltère", "Tirage horizontal", "Curl haltères")
     )
 
     /** La variante qui remplace un mouvement son jour léger, quand il ne se récupère pas vite. */
     val LIGHT_DAY_VARIANT: Map<String, String> = mapOf("soulevé de terre" to "Soulevé de terre roumain")
 
     fun isDeadlift(name: String): Boolean = name.trim().lowercase() == "soulevé de terre"
+
+    /** Un mouvement de tirage : tractions et tirages, dont le complément utile est un rowing. */
+    fun isPull(name: String): Boolean = name.trim().lowercase().let { it.startsWith("traction") || it.startsWith("tirage") }
 
     /**
      * Les phases d'un programme périodisé, cycle après cycle : trois cycles de volume
@@ -310,20 +313,23 @@ object Coach {
         // qui est déjà un objectif — il a sa propre dose, et le doubler en 3 × 10 le fatigue
         // sans le faire progresser.
         /**
-         * Compléments d'un jour. Ni un objectif, ni un exercice déjà dans le jour : le
-         * roumain qui remplace le soulevé de terre ne revient pas en complément dessous.
-         * Le jour léger prend le premier complément de chaque mouvement, le jour moyen le
-         * second, sauf le tirage horizontal qui garde sa place chaque fois qu'il y a un
-         * mouvement de tirage : deux fois les quatre mêmes, c'est de la fatigue sans force.
+         * Compléments d'un jour : un seul par mouvement visé. Ni un objectif, ni un
+         * exercice déjà dans le jour : le roumain qui remplace le soulevé de terre ne
+         * revient pas en complément dessous. Le jour léger prend le premier complément
+         * de chaque mouvement, le jour moyen le second : deux fois les mêmes, c'est de
+         * la fatigue sans force. Pour un mouvement de tirage, le complément est toujours
+         * un tirage horizontal quand il en existe un : c'est ce qui manque aux tractions,
+         * un tirage vertical en plus n'apporte rien.
          */
         fun assistance(members: List<Prilepin.PlanExercise>, rest: Int, already: List<PlanItem>, slot: Int): List<PlanItem> {
             val taken = (mainIds + already.map { it.exercise.id }).toMutableSet()
             val picked = mutableListOf<Prilepin.PlanExercise>()
             members.forEach { main ->
                 val candidates = assistanceFor(main).filter { it.id !in taken }
-                val chosen = candidates.getOrNull(slot) ?: candidates.firstOrNull()
-                val row = candidates.firstOrNull { it.name.startsWith("Rowing", ignoreCase = true) }
-                listOfNotNull(chosen, row).distinctBy { it.id }.forEach { if (taken.add(it.id)) picked += it }
+                val rows = candidates.filter { it.name.startsWith("Rowing", ignoreCase = true) }
+                val chosen = if (isPull(main.name) && rows.isNotEmpty()) rows.getOrNull(slot) ?: rows.first()
+                else candidates.getOrNull(slot) ?: candidates.firstOrNull()
+                if (chosen != null && taken.add(chosen.id)) picked += chosen
             }
             return picked.map { PlanItem(it, sets = ASSIST_SETS, reps = ASSIST_REPS, percent = null, restSeconds = rest, amrap = false) }
         }

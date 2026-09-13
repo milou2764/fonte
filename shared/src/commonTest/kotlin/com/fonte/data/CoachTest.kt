@@ -190,15 +190,17 @@ class CoachTest {
         val dips = Prilepin.PlanExercise(10, "Dips", Muscle.PECTORAUX)
         val row = Prilepin.PlanExercise(11, "Rowing barre", Muscle.DOS)
         val pull = Prilepin.PlanExercise(12, "Tractions", Muscle.DOS)
-        val lat = Prilepin.PlanExercise(13, "Tirage vertical", Muscle.DOS)
+        val dbRow = Prilepin.PlanExercise(13, "Rowing haltère", Muscle.DOS)
+        val lat = Prilepin.PlanExercise(14, "Tirage vertical", Muscle.DOS)
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, pull, squat)) {
-            when (it) { bench -> listOf(ohp, dips, squat); pull -> listOf(row, lat); else -> emptyList() }
+            when (it) { bench -> listOf(ohp, dips, squat); pull -> listOf(row, dbRow, lat); else -> emptyList() }
         }
-        // Jour léger : premier complément de chaque mouvement, le rowing toujours. Jour moyen : le second.
+        // Un complément par mouvement : le premier le jour léger, le second le jour moyen ;
+        // pour les tractions toujours un rowing, jamais un tirage vertical en plus.
         val lightUpper = plan.days[3]
         assertEquals(listOf(bench, pull, ohp, row), lightUpper.items.map { it.exercise })   // le squat, objectif, n'est pas un complément
         val mediumUpper = plan.days[5]
-        assertEquals(listOf(bench, pull, dips, lat, row), mediumUpper.items.map { it.exercise })
+        assertEquals(listOf(bench, pull, dips, dbRow), mediumUpper.items.map { it.exercise })
         assertTrue(lightUpper.items.drop(2).all { it.sets == 3 && it.reps == 8 && it.percent == null })
     }
 
