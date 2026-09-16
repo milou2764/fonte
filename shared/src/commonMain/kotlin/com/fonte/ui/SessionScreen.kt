@@ -107,7 +107,7 @@ fun SessionScreen(
     fun logPrescribed(item: ProgramItem, done: Int) {
         attach(item.dayId)
         // Dernière série au max : le nombre de reps est ce qu'on veut savoir.
-        if (item.amrap && done >= item.sets - 1) {
+        if (item.effectiveAmrap && done >= item.effectiveSets - 1) {
             onPickReps(item.exerciseId)
             return
         }
@@ -391,7 +391,7 @@ private fun ProgramPanel(
     onLog: (ProgramItem, Int) -> Unit,
     onChangeDay: () -> Unit
 ) {
-    val done = day.items.sumOf { minOf(it.doneIn(sets), it.sets) }
+    val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
     val complete = day.setCount > 0 && done >= day.setCount
 
     Surface(
@@ -445,7 +445,7 @@ private fun ProgramPanel(
 
 @Composable
 private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit) {
-    val complete = done >= item.sets
+    val complete = done >= item.effectiveSets
     Row(
         Modifier
             .fillMaxWidth()
@@ -466,7 +466,7 @@ private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit) {
             )
         }
         Text(
-            "$done/${item.sets}",
+            "$done/${item.effectiveSets}",
             style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
             color = if (complete) MaterialTheme.colorScheme.secondary
             else MaterialTheme.colorScheme.onSurfaceVariant,
