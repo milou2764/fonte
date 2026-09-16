@@ -73,6 +73,16 @@ object ExerciseGuides {
             ),
             listOf("Barre qui s'enfonce dans la poitrine pendant la pause", "Pause raccourcie sur les dernières reps", "Rebond après la pause")
         ),
+        "Développé couché prise serrée (close-grip bench)" to ExerciseGuide(
+            Figure.BENCH, listOf(Muscle.TRICEPS), listOf(Muscle.PECTORAUX, Muscle.EPAULES),
+            listOf(
+                "Installation du développé couché : omoplates serrées, pieds au sol, léger cambré.",
+                "Prise à la largeur des épaules, pas plus serrée : les poignets restent dans l'axe des avant-bras.",
+                "Descends la barre vers le bas des pectoraux en gardant les coudes près du buste.",
+                "Pousse en verrouillant franchement les coudes en haut : c'est la fin du mouvement que cette variante renforce."
+            ),
+            listOf("Prise trop serrée (poignets et coudes en souffrent)", "Coudes qui s'écartent en poussant", "Charge trop lourde copiée du couché classique")
+        ),
         "Développé incliné" to ExerciseGuide(
             Figure.INCLINE, listOf(Muscle.PECTORAUX), listOf(Muscle.EPAULES, Muscle.TRICEPS),
             listOf(

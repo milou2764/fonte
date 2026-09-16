@@ -204,7 +204,7 @@ object Coach {
     val COMPLEMENTS: Map<String, List<String>> = mapOf(
         "soulevé de terre" to listOf("Squat", "Soulevé de terre roumain", "Hip thrust", "Leg curl"),
         "squat" to listOf("Presse à cuisses", "Fentes", "Leg extension", "Soulevé de terre roumain"),
-        "développé couché" to listOf("Développé couché avec pause", "Développé militaire", "Dips", "Développé haltères", "Extension triceps poulie"),
+        "développé couché" to listOf("Développé couché avec pause", "Développé couché prise serrée (close-grip bench)", "Développé militaire", "Dips", "Développé haltères", "Extension triceps poulie"),
         "développé militaire" to listOf("Élévations latérales", "Développé haltères", "Barre au front"),
         "tractions" to listOf("Rowing barre", "Rowing haltère", "Tirage horizontal", "Curl haltères")
     )

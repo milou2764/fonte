@@ -187,6 +187,13 @@ object Schema {
             addRomanianDeadlift(db)
         }
         if (oldVersion < 17) addPausedBench(db)
+        if (oldVersion < 18) addCloseGripBench(db)
+    }
+
+    /** v17 → v18 : le développé couché prise serrée, variante triceps du couché. */
+    private fun addCloseGripBench(db: Db) {
+        db.execSQL("INSERT OR IGNORE INTO exercise (name, muscle, equipment) VALUES (?, ?, ?)",
+            arrayOf(CLOSE_GRIP_BENCH, Muscle.TRICEPS.name, Equipment.BARRE.name))
     }
 
     /** v16 → v17 : le développé couché avec pause, variante de force du couché. */
@@ -435,10 +442,11 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 17
+    private const val VERSION = 18
 
     private const val ROMANIAN_DEADLIFT = "Soulevé de terre roumain"
     private const val PAUSED_BENCH = "Développé couché avec pause"
+    private const val CLOSE_GRIP_BENCH = "Développé couché prise serrée (close-grip bench)"
 
         private const val CABLE_CURL = "Curl biceps à la poulie"
 
@@ -452,6 +460,7 @@ object Schema {
         private val SEED_TAGS: List<Pair<String, Pair<Muscle, Equipment>>> = listOf(
             "Développé couché" to (Muscle.PECTORAUX to Equipment.BARRE),
             PAUSED_BENCH to (Muscle.PECTORAUX to Equipment.BARRE),
+            CLOSE_GRIP_BENCH to (Muscle.TRICEPS to Equipment.BARRE),
             "Développé incliné" to (Muscle.PECTORAUX to Equipment.BARRE),
             "Développé militaire" to (Muscle.EPAULES to Equipment.BARRE),
             "Développé haltères" to (Muscle.PECTORAUX to Equipment.HALTERES),
