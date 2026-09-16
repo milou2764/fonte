@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 class ExerciseGuideTest {
     private val seed = listOf(
-        "Développé couché", "Développé incliné", "Développé militaire", "Développé haltères", "Écarté poulie", "Dips", "Pompes",
+        "Développé couché", "Développé couché avec pause", "Développé incliné", "Développé militaire", "Développé haltères", "Écarté poulie", "Dips", "Pompes",
         "Tractions", "Rowing barre", "Rowing haltère", "Tirage vertical", "Tirage horizontal", "Soulevé de terre",
         "Soulevé de terre roumain", "Squat", "Presse à cuisses", "Fentes", "Leg extension", "Leg curl", "Mollets debout",
         "Hip thrust", "Curl barre", "Curl haltères", "Curl marteau (hammer curl)", "Curl biceps à la poulie",

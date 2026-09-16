@@ -186,6 +186,13 @@ object Schema {
             db.execSQL("ALTER TABLE program ADD COLUMN periodized INTEGER NOT NULL DEFAULT 0")
             addRomanianDeadlift(db)
         }
+        if (oldVersion < 17) addPausedBench(db)
+    }
+
+    /** v16 → v17 : le développé couché avec pause, variante de force du couché. */
+    private fun addPausedBench(db: Db) {
+        db.execSQL("INSERT OR IGNORE INTO exercise (name, muscle, equipment) VALUES (?, ?, ?)",
+            arrayOf(PAUSED_BENCH, Muscle.PECTORAUX.name, Equipment.BARRE.name))
     }
 
     /** v15 → v16 : le soulevé de terre roumain, variante du jour léger du soulevé de terre. */
@@ -428,9 +435,10 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 16
+    private const val VERSION = 17
 
     private const val ROMANIAN_DEADLIFT = "Soulevé de terre roumain"
+    private const val PAUSED_BENCH = "Développé couché avec pause"
 
         private const val CABLE_CURL = "Curl biceps à la poulie"
 
@@ -443,6 +451,7 @@ object Schema {
          */
         private val SEED_TAGS: List<Pair<String, Pair<Muscle, Equipment>>> = listOf(
             "Développé couché" to (Muscle.PECTORAUX to Equipment.BARRE),
+            PAUSED_BENCH to (Muscle.PECTORAUX to Equipment.BARRE),
             "Développé incliné" to (Muscle.PECTORAUX to Equipment.BARRE),
             "Développé militaire" to (Muscle.EPAULES to Equipment.BARRE),
             "Développé haltères" to (Muscle.PECTORAUX to Equipment.HALTERES),

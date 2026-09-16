@@ -63,6 +63,16 @@ object ExerciseGuides {
             ),
             listOf("Coudes écartés à 90° (épaules exposées)", "Rebond sur la poitrine", "Fesses qui décollent du banc")
         ),
+        "Développé couché avec pause" to ExerciseGuide(
+            Figure.BENCH, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES),
+            listOf(
+                "Même installation qu'au développé couché : omoplates serrées, pieds au sol, prise un peu plus large que les épaules.",
+                "Descends la barre sous contrôle jusqu'à la poitrine et marque un arrêt net d'une seconde, sans relâcher la tension.",
+                "Pousse depuis l'arrêt complet, sans rebond : c'est ce départ à froid qui fait la force au point bas.",
+                "Garde les fesses au banc et les coudes à 45° du buste, comme sur le couché classique."
+            ),
+            listOf("Barre qui s'enfonce dans la poitrine pendant la pause", "Pause raccourcie sur les dernières reps", "Rebond après la pause")
+        ),
         "Développé incliné" to ExerciseGuide(
             Figure.INCLINE, listOf(Muscle.PECTORAUX), listOf(Muscle.EPAULES, Muscle.TRICEPS),
             listOf(
