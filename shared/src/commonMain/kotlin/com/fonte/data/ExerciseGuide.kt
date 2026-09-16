@@ -52,6 +52,26 @@ object ExerciseGuides {
 
     fun forName(name: String): ExerciseGuide? = GUIDES[name.trim().lowercase()]
 
+    /**
+     * Recherche YouTube ciblée sur le mouvement. Un lien vers une vidéo précise
+     * finirait par casser ou vieillir ; une recherche « nom + technique » renvoie
+     * toujours une démonstration à jour, dans l'app YouTube si elle est là.
+     */
+    fun videoSearchUrl(exerciseName: String): String {
+        val clean = exerciseName.substringBefore(" (").trim()
+        return "https://www.youtube.com/results?search_query=" + encode("$clean technique musculation")
+    }
+
+    private fun encode(text: String): String = buildString {
+        for (byte in text.encodeToByteArray()) {
+            val c = byte.toInt() and 0xFF
+            val ch = c.toChar()
+            if (ch.isLetterOrDigit() && c < 128 || ch == '-' || ch == '_' || ch == '.') append(ch)
+            else if (ch == ' ') append('+')
+            else append('%').append(c.toString(16).uppercase().padStart(2, '0'))
+        }
+    }
+
     private val GUIDES: Map<String, ExerciseGuide> = listOf(
         "Développé couché" to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES),

@@ -57,6 +57,11 @@ actual fun shareText(subject: String, text: String) {
     topViewController()?.presentViewController(controller, animated = true, completion = null)
 }
 
+actual fun openUrl(url: String) {
+    val nsUrl = platform.Foundation.NSURL.URLWithString(url) ?: return
+    UIApplication.sharedApplication.openURL(nsUrl, options = emptyMap<Any?, Any>(), completionHandler = null)
+}
+
 actual fun copyToClipboard(label: String, text: String) {
     UIPasteboard.generalPasteboard.string = text
 }

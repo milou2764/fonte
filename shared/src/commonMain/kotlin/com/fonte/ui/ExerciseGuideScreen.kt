@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.fonte.data.ExerciseGuide
 import com.fonte.data.ExerciseGuides
 import com.fonte.data.Repo
+import com.fonte.platform.openUrl
 
 /**
  * La fiche d'un exercice : silhouette, muscles visés, exécution pas à pas, erreurs
@@ -69,6 +70,14 @@ fun ExerciseGuideScreen(exerciseId: Long, onBack: () -> Unit) {
             } else {
                 GuideBody(guide, bodyColor, gearColor)
             }
+            // La vidéo vaut pour tout exercice, fiche ou pas : une démonstration en
+            // mouvement complète le dessin fixe.
+            PrimaryButton(text = "Voir le mouvement en vidéo", onClick = { openUrl(ExerciseGuides.videoSearchUrl(name)) })
+            Text(
+                "Ouvre YouTube sur une recherche du mouvement : toujours une démonstration à jour.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(Modifier.height(12.dp))
         }
     }

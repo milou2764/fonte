@@ -36,6 +36,11 @@ actual fun shareText(subject: String, text: String) {
     )
 }
 
+actual fun openUrl(url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    AppContext.context.startActivity(intent)
+}
+
 actual fun copyToClipboard(label: String, text: String) {
     val manager = AppContext.context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     manager.setPrimaryClip(ClipData.newPlainText(label, text))

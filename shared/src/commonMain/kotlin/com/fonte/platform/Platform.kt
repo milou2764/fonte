@@ -14,6 +14,9 @@ expect fun databasePath(name: String): String
 /** Feuille de partage du système. */
 expect fun shareText(subject: String, text: String)
 
+/** Ouvre une adresse dans le navigateur ou l'app qui la prend en charge (YouTube…). */
+expect fun openUrl(url: String)
+
 expect fun copyToClipboard(label: String, text: String)
 
 /** Message bref et non bloquant. */

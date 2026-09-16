@@ -205,6 +205,7 @@ fun SessionScreen(
                         sets = sets,
                         cycleLabel = if (program.periodized) "Cycle ${cycle + 1} · ${phase.label}" else null,
                         onLog = ::logPrescribed,
+                        onGuide = onGuide,
                         onChangeDay = { pickingDay = true }
                     )
                 }
@@ -389,6 +390,7 @@ private fun ProgramPanel(
     sets: List<SetEntry>,
     cycleLabel: String?,
     onLog: (ProgramItem, Int) -> Unit,
+    onGuide: (Long) -> Unit,
     onChangeDay: () -> Unit
 ) {
     val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
@@ -428,7 +430,7 @@ private fun ProgramPanel(
                 Spacer(Modifier.height(6.dp))
                 day.items.forEach { item ->
                     val done = item.doneIn(sets)
-                    PrescriptionRow(item = item, done = done, onLog = { onLog(item, done) })
+                    PrescriptionRow(item = item, done = done, onLog = { onLog(item, done) }, onGuide = { onGuide(item.exerciseId) })
                 }
                 Spacer(Modifier.height(4.dp))
                 val label = "$done ${if (done > 1) "séries" else "série"} sur ${day.setCount}"
@@ -444,7 +446,7 @@ private fun ProgramPanel(
 }
 
 @Composable
-private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit) {
+private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit, onGuide: () -> Unit) {
     val complete = done >= item.effectiveSets
     Row(
         Modifier
@@ -452,7 +454,14 @@ private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit) {
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.weight(1f)) {
+        // Le nom ouvre la fiche : exécution, muscles et vidéo, sans quitter la séance.
+        Column(
+            Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onGuide)
+                .padding(vertical = 2.dp)
+        ) {
             Text(
                 item.exerciseName,
                 style = MaterialTheme.typography.bodyLarge,

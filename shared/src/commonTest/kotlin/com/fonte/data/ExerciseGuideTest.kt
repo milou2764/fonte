@@ -34,3 +34,17 @@ class ExerciseGuideTest {
         assertEquals("Quadriceps, Fessiers · secondaires : ischios, dos, abdos", ExerciseGuides.forName("Squat")!!.musclesLabel)
     }
 }
+
+class VideoUrlTest {
+    @Test
+    fun `the video link is a YouTube search on the movement, without the english alias`() {
+        assertEquals(
+            "https://www.youtube.com/results?search_query=Squat+technique+musculation",
+            ExerciseGuides.videoSearchUrl("Squat")
+        )
+        assertEquals(
+            "https://www.youtube.com/results?search_query=D%C3%A9velopp%C3%A9+couch%C3%A9+prise+serr%C3%A9e+technique+musculation",
+            ExerciseGuides.videoSearchUrl("Développé couché prise serrée (close-grip bench)")
+        )
+    }
+}
