@@ -135,6 +135,19 @@ data class ChargeGroup(
             }
         }
 
+    /**
+     * « 83 % du 1RM » : la charge rapportée à la force de référence, corps compris
+     * pour un exercice au poids du corps. Null sans référence, ou quand la charge
+     * système est nulle (assistance égale au corps).
+     */
+    fun intensityLabel(ref: StrengthRef?): String? {
+        if (ref == null || ref.weight <= 0) return null
+        val load = ref.systemLoad(weight)
+        if (load <= 0) return null
+        val pct = Math.round(load / ref.weight * 100)
+        return "$pct % du ${ref.kindLabel}".nb()
+    }
+
     /** La récupération, seulement si elle est la même sur toutes les séries de la charge. */
     val restLabel: String?
         get() {

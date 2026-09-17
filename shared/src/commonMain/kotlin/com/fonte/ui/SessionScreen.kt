@@ -91,6 +91,8 @@ fun SessionScreen(
     // Après une décharge, les mouvements en % dont la référence date d'avant : à retester.
     val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
+    // Force de référence par exercice de la séance, pour lire chaque charge en % du 1RM.
+    val refs = remember(exercises) { exercises.associate { it.exerciseId to Repo.strengthRef(it.exerciseId) } }
 
     fun reload() {
         sets = Repo.sessionSets(sessionId)
@@ -235,6 +237,7 @@ fun SessionScreen(
                 items(exercises, key = { it.exerciseId }) { exercise ->
                     ExerciseCard(
                         exercise = exercise,
+                        ref = refs[exercise.exerciseId],
                         onTitle = { onGuide(exercise.exerciseId) },
                         // « +1 » refait la dernière série tenue à cette charge.
                         onRepeat = { charge ->
@@ -489,6 +492,7 @@ private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit, onG
 @Composable
 private fun ExerciseCard(
     exercise: ExerciseSets,
+    ref: com.fonte.data.StrengthRef?,
     onTitle: () -> Unit,
     onRepeat: (ChargeGroup) -> Unit,
     onRemove: (ChargeGroup) -> Unit
@@ -521,6 +525,7 @@ private fun ExerciseCard(
             exercise.charges.forEach { charge ->
                 ChargeLine(
                     charge = charge,
+                    intensity = charge.intensityLabel(ref),
                     onRepeat = { onRepeat(charge) },
                     onRemove = { onRemove(charge) }
                 )
@@ -531,7 +536,7 @@ private fun ExerciseCard(
 
 /** Une charge de l'exercice, avec les répétitions tenues à cette charge. */
 @Composable
-private fun ChargeLine(charge: ChargeGroup, onRepeat: () -> Unit, onRemove: () -> Unit) {
+private fun ChargeLine(charge: ChargeGroup, intensity: String?, onRepeat: () -> Unit, onRemove: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -540,6 +545,7 @@ private fun ChargeLine(charge: ChargeGroup, onRepeat: () -> Unit, onRemove: () -
     ) {
         Text(
             "${charge.loadLabel} · ${charge.repsLabel}" +
+                (intensity?.let { " · $it" } ?: "") +
                 (charge.restLabel?.let { " · $it" } ?: ""),
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -136,4 +136,17 @@ class SetGroupingTest {
         assertEquals(9, group.totalReps)
         assertEquals(720.0, group.volumeKg, 0.0)
     }
+
+    @Test
+    fun `charge intensity reads the load against the reference, body included for bodyweight lifts`() {
+        val squat = ChargeGroup(1, 85.0, listOf(set(1, 1, 3, 85.0)))
+        assertEquals("83 % du 1RM estimé", squat.intensityLabel(strength(1, 102.0, measured = false))!!.plain())
+        assertEquals("85 % du 1RM", squat.intensityLabel(strength(1, 100.0))!!.plain())
+        assertNull(squat.intensityLabel(null))
+        // Tractions : 25 kg de lest + 86 kg de corps = 111 sur 120 de référence système.
+        val pull = ChargeGroup(2, 25.0, listOf(set(2, 2, 3, 25.0)))
+        val ref = StrengthRef(2, "Tractions", 120.0, measured = false, fromSet = null, at = 0, bodyWeight = 86.0)
+        assertEquals("93 % du 1RM estimé", pull.intensityLabel(ref)!!.plain())
+        assertEquals("72 % du 1RM estimé", ChargeGroup(2, 0.0, listOf(set(3, 2, 8, 0.0))).intensityLabel(ref)!!.plain())
+    }
 }
