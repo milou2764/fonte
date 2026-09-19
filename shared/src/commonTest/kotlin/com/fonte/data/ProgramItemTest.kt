@@ -132,12 +132,14 @@ class PhaseTest {
         assertEquals(5, volume.sets)                     // la ligne stockée ne bouge pas
         assertTrue(Prilepin.assess(volume)!!.good)
         assertEquals(24, Prilepin.assess(volume)!!.total)
-        // Une ligne légère 4 × 6 à 65 % passe en zone légère à 55 % : la dose de la zone
-        // (5 × 6 = 30, dans la fourchette 18–30), jamais 4 × 9 à la même charge.
+        // Une ligne légère 4 × 6 à 65 % ne descend pas sous 65 % en volume : sous ce
+        // seuil ce n'est plus de la force. Elle reste dans sa zone, dose au haut de la fourchette.
         val light = item(exerciseId = 1, sets = 4, reps = 6, percent = 65.0, strength = strength(1, 100.0)).inPhase(Phase.VOLUME)
-        assertEquals(55.0, light.effectivePercent!!, 0.0)
-        assertEquals(30, light.effectiveSets * light.effectiveReps)
+        assertEquals(65.0, light.effectivePercent!!, 0.0)
+        assertTrue(light.effectiveSets * light.effectiveReps in 18..30)
         assertTrue(light.effectiveReps <= 6 && light.effectiveSets <= 5)
+        val medium = item(exerciseId = 1, sets = 3, reps = 6, percent = 75.0, strength = strength(1, 100.0)).inPhase(Phase.VOLUME)
+        assertEquals(65.0, medium.effectivePercent!!, 0.0)
 
         val deload = line.inPhase(Phase.DECHARGE)
         assertEquals(4, deload.effectiveSets)            // 5 × 2/3 arrondi au-dessus
@@ -168,7 +170,7 @@ class AmrapAndDeadliftTest {
     fun `the max set switches off when the phase drops the line under 70 percent`() {
         val line = item(exerciseId = 1, sets = 4, reps = 6, percent = 65.0, strength = strength(1, 100.0)).copy(amrap = true)
         assertFalse(line.effectiveAmrap)                                 // 65 % : déjà sous le seuil
-        assertFalse(line.inPhase(Phase.VOLUME).effectiveAmrap)           // 55 %
+        assertFalse(line.inPhase(Phase.VOLUME).effectiveAmrap)           // 65 % (plancher)
         val heavy = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(amrap = true)
         assertTrue(heavy.effectiveAmrap)
         assertTrue(heavy.inPhase(Phase.VOLUME).effectiveAmrap)           // 75 %

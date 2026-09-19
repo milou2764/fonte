@@ -492,7 +492,7 @@ enum class LoadKind { LIBRE, POURCENT, MASSE }
  */
 enum class Phase(val label: String, val detail: String) {
     FORCE("force", "charges et séries telles que prescrites"),
-    VOLUME("volume", "intensité baissée de 10 points, séries × reps prises dans la zone Prilepin correspondante : on construit du muscle sans s'écraser"),
+    VOLUME("volume", "intensité baissée de 10 points (plancher 65 %), séries × reps prises dans la zone Prilepin correspondante : on construit du muscle sans s'écraser"),
     DECHARGE("décharge", "charges à 70 %, un tiers de séries en moins : on récupère avant de retester")
 }
 
@@ -576,7 +576,9 @@ data class ProgramItem(
         get() = percentOneRm?.let {
             when (phase) {
                 Phase.FORCE -> it
-                Phase.VOLUME -> maxOf(55.0, it - 10.0)
+                // Jamais sous 65 % : en dessous, ce n'est plus de la force, c'est de
+                // l'échauffement. Une ligne légère à 65 % reste donc à 65 % en volume.
+                Phase.VOLUME -> maxOf(VOLUME_MIN_PERCENT, it - 10.0)
                 Phase.DECHARGE -> Math.round(it * 0.7 * 2) / 2.0
             }
         }
@@ -674,6 +676,9 @@ data class ProgramDay(
 
 /** Sous ce pourcentage, pas de série au max : la charge ne dit plus rien de la force. */
 const val AMRAP_MIN_PERCENT = 70.0
+
+/** Plancher d'intensité en phase volume : sous 65 %, une série ne construit plus de force. */
+const val VOLUME_MIN_PERCENT = 65.0
 
 /** Le soulevé de terre ne dépasse pas 4 reps par série, quelle que soit la phase. */
 const val DEADLIFT_MAX_REPS = 4

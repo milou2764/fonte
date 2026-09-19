@@ -246,7 +246,7 @@ object Coach {
         "Dernière série « au max » : au maximum de répétitions propres en gardant 1 à 2 en réserve (RIR 1–2), jamais à l'échec. Si l'estimation de force qui en sort dépasse la référence d'au moins 2,5 %, la référence monte et les charges suivent ; une bonne journée à +1 rep ne change rien.",
         "Échec deux séances de suite sur un mouvement : sa référence baisse de 10 % (remise à zéro de Wendler et Rippetoe).",
         "Compléments (3 × 8 à charge libre, 2 × 8 pendant les cycles de volume) : 1 à 3 reps en réserve ; on monte la charge quand toutes les séries sont propres, pas besoin de chercher l'échec. Ils soutiennent les mouvements visés, ils ne sont pas des objectifs.",
-        "Blocs : 3 cycles de volume (intensité −10 points, dose prise dans la zone Prilepin correspondante), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
+        "Blocs : 3 cycles de volume (intensité −10 points, plancher 65 %, dose prise dans la zone Prilepin correspondante), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
         "Soulevé de terre : jamais plus de 4 reps par série ni de série au max (trop coûteux : sa référence progresse par les retests), bas de la fourchette de Prilepin le jour lourd, 3 × 4 le jour moyen, roumain à charge libre le jour léger.",
         "La série au max s'éteint sous 70 % du 1RM : sur un jour léger elle ne dirait rien de la force.",
         "Exercices au poids du corps (tractions, dips) : la référence et les pourcentages sont calculés corps compris ; le lest ou l'assistance prescrits suivent donc tes pesées."
@@ -376,7 +376,15 @@ object Coach {
                         val mains = members.flatMap { mainItems(it, wave, amrap = heavy) } +
                             (if (heavy) emptyList() else enduranceLines(members))
                         val slot = if (wave.name == "Léger") 0 else 1
-                        CoachDay("$label · ${wave.name.lowercase()}", mains + (if (heavy) emptyList() else assistance(members, 90, mains, slot)))
+                        // Un jour lourd à un seul mouvement (soulevé de terre seul en bas du
+                        // corps) ferait dix reps et retour au vestiaire : on lui donne son
+                        // complément principal en 3 × 6, assez pour valoir le déplacement.
+                        val extras = when {
+                            !heavy -> assistance(members, 90, mains, slot)
+                            members.size == 1 -> assistance(members, 120, mains, 0).map { it.copy(sets = 3, reps = 6) }
+                            else -> emptyList()
+                        }
+                        CoachDay("$label · ${wave.name.lowercase()}", mains + extras)
                     }
                 }
             }

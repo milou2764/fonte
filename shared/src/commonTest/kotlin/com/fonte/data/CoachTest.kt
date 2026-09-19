@@ -164,10 +164,11 @@ class CoachTest {
     @Test
     fun `the deadlift is dosed at the bottom of the zone on heavy days and replaced on light days`() {
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(deadlift, bench), { if (it == deadlift) romanian else null }) { emptyList() }
-        val heavy = plan.days[0].items.single()
+        val heavy = plan.days[0].items.first()
         assertEquals(deadlift, heavy.exercise)
         assertEquals(10, heavy.sets * heavy.reps)          // bas de la fourchette 10–20 à 85 %
         assertFalse(heavy.amrap)                           // jamais de série au max au soulevé de terre
+        assertEquals(1, plan.days[0].items.size)           // sans complément connu, il reste seul
         val light = plan.days[2].items.first()
         assertEquals(romanian, light.exercise)              // variante le jour léger, à charge libre
         assertNull(light.percent)
@@ -182,6 +183,19 @@ class CoachTest {
         val medium = plan.days[4].items.first()
         assertEquals(deadlift, medium.exercise)
         assertEquals(12, medium.sets * medium.reps)         // 3 × 4
+    }
+
+    @Test
+    fun `a heavy day with a single lift gets its main complement in 3 x 6`() {
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(deadlift, bench), { if (it == deadlift) romanian else null }) {
+            if (it == deadlift) listOf(squat, romanian) else emptyList()
+        }
+        val heavyLower = plan.days[0]
+        assertEquals(listOf(deadlift, squat), heavyLower.items.map { it.exercise })
+        val extra = heavyLower.items[1]
+        assertEquals(3, extra.sets); assertEquals(6, extra.reps); assertNull(extra.percent); assertFalse(extra.amrap)
+        // Le jour lourd du haut, à deux mouvements, ne reçoit rien.
+        assertEquals(1, plan.days[1].items.size)
     }
 
     @Test
