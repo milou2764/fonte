@@ -116,7 +116,7 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
             }
 
             Section("DURÉE VISÉE PAR SÉANCE") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DURATIONS.forEach { m ->
                         FilterChip(selected = minutes == m, onClick = { minutes = m }, label = { Text(Duration.label(m).removePrefix("~")) })
                     }
