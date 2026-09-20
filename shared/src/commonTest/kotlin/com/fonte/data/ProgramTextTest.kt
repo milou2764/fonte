@@ -90,8 +90,8 @@ class ProgramTextTest {
         val volume = ProgramText.build(program, emptyList(), emptyList(), emptyMap(), null, LocalDate(2026, 9, 13), cycle = 0, phase = Phase.VOLUME)
         assertTrue(force.contains("8 séries par cycle"))
         assertTrue(force.contains("- Squat : 5 × 3 ·"))
-        assertTrue(volume.contains("6 séries par cycle"))          // 4 × 6 + 2 × 8
-        assertTrue(volume.contains("- Squat : volume · 4 × 6 ·"))
+        assertTrue(volume.contains("8 séries par cycle"))          // 6 × 3 + 2 × 8
+        assertTrue(volume.contains("- Squat : volume · 6 × 3 ·"))
         assertTrue(volume.contains("- Dips : volume · 2 × 8 ·"))
     }
 }

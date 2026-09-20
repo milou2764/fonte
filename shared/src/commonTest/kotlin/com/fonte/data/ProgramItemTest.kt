@@ -123,23 +123,21 @@ class PhaseTest {
         val line = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(restSeconds = 180)
         assertEquals("5 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min", line.prescriptionLabel)
 
-        // Volume : 85 → 75 %, zone moyenne (3–6 reps, 12–24), dose près du haut avec au plus 6 séries.
+        // Volume : même charge, une série de plus (5 × 3 → 6 × 3 = 18, dans 10–20 à 85 %).
         val volume = line.inPhase(Phase.VOLUME)
-        assertEquals(75.0, volume.effectivePercent!!, 0.0)
-        assertEquals(4, volume.effectiveSets)
-        assertEquals(6, volume.effectiveReps)
-        assertEquals("volume · 4 × 6 · 75 % du 1RM ≈ 75 kg · récup 3 min", volume.prescriptionLabel)
+        assertEquals(85.0, volume.effectivePercent!!, 0.0)
+        assertEquals(6, volume.effectiveSets)
+        assertEquals(3, volume.effectiveReps)
+        assertEquals("volume · 6 × 3 · 85 % du 1RM ≈ 85 kg · récup 3 min", volume.prescriptionLabel)
         assertEquals(5, volume.sets)                     // la ligne stockée ne bouge pas
         assertTrue(Prilepin.assess(volume)!!.good)
-        assertEquals(24, Prilepin.assess(volume)!!.total)
-        // Une ligne légère 4 × 6 à 65 % ne descend pas sous 65 % en volume : sous ce
-        // seuil ce n'est plus de la force. Elle reste dans sa zone, dose au haut de la fourchette.
-        val light = item(exerciseId = 1, sets = 4, reps = 6, percent = 65.0, strength = strength(1, 100.0)).inPhase(Phase.VOLUME)
-        assertEquals(65.0, light.effectivePercent!!, 0.0)
-        assertTrue(light.effectiveSets * light.effectiveReps in 18..30)
-        assertTrue(light.effectiveReps <= 6 && light.effectiveSets <= 5)
+        // Un jour moyen 3 × 6 à 75 % reste à 75 % et passe à 4 × 6 = 24, le haut de la zone.
         val medium = item(exerciseId = 1, sets = 3, reps = 6, percent = 75.0, strength = strength(1, 100.0)).inPhase(Phase.VOLUME)
-        assertEquals(65.0, medium.effectivePercent!!, 0.0)
+        assertEquals(75.0, medium.effectivePercent!!, 0.0)
+        assertEquals(4, medium.effectiveSets)
+        // Un jour déjà au plafond de sa zone (4 × 6 = 24 à 75 %) ne gagne rien.
+        val full = item(exerciseId = 1, sets = 4, reps = 6, percent = 75.0, strength = strength(1, 100.0)).inPhase(Phase.VOLUME)
+        assertEquals(4, full.effectiveSets)
 
         val deload = line.inPhase(Phase.DECHARGE)
         assertEquals(4, deload.effectiveSets)            // 5 × 2/3 arrondi au-dessus
@@ -170,10 +168,10 @@ class AmrapAndDeadliftTest {
     fun `the max set switches off when the phase drops the line under 70 percent`() {
         val line = item(exerciseId = 1, sets = 4, reps = 6, percent = 65.0, strength = strength(1, 100.0)).copy(amrap = true)
         assertFalse(line.effectiveAmrap)                                 // 65 % : déjà sous le seuil
-        assertFalse(line.inPhase(Phase.VOLUME).effectiveAmrap)           // 65 % (plancher)
+        assertFalse(line.inPhase(Phase.VOLUME).effectiveAmrap)           // toujours 65 %
         val heavy = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(amrap = true)
         assertTrue(heavy.effectiveAmrap)
-        assertTrue(heavy.inPhase(Phase.VOLUME).effectiveAmrap)           // 75 %
+        assertTrue(heavy.inPhase(Phase.VOLUME).effectiveAmrap)           // 85 %
         assertFalse(heavy.inPhase(Phase.DECHARGE).effectiveAmrap)        // 59,5 %
         assertTrue(heavy.prescriptionLabel.contains("dernière au max"))
         assertFalse(heavy.inPhase(Phase.DECHARGE).prescriptionLabel.contains("dernière au max"))
@@ -183,10 +181,11 @@ class AmrapAndDeadliftTest {
     fun `the deadlift never exceeds four reps per set in any phase`() {
         val dl = item(exerciseId = 3, sets = 5, reps = 2, percent = 85.0, strength = strength(3, 120.0)).copy(exerciseName = "Soulevé de terre")
         assertEquals(2, dl.effectiveReps)
-        assertEquals(4, dl.inPhase(Phase.VOLUME).effectiveReps)          // la zone à 75 % donnerait 6 : plafonné
+        assertEquals(2, dl.inPhase(Phase.VOLUME).effectiveReps)          // même reps, une série de plus
+        assertEquals(6, dl.inPhase(Phase.VOLUME).effectiveSets)
         assertTrue(dl.inPhase(Phase.VOLUME).prescriptionLabel.startsWith("volume · "))
-        val bench = dl.copy(exerciseName = "Développé couché")
-        assertEquals(6, bench.inPhase(Phase.VOLUME).effectiveReps)
+        val medium = dl.copy(sets = 3, reps = 6, percentOneRm = 75.0)
+        assertEquals(4, medium.effectiveReps)                            // 6 plafonné à 4 au soulevé de terre
     }
 
     @Test

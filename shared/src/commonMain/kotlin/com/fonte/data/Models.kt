@@ -492,7 +492,7 @@ enum class LoadKind { LIBRE, POURCENT, MASSE }
  */
 enum class Phase(val label: String, val detail: String) {
     FORCE("force", "charges et séries telles que prescrites"),
-    VOLUME("volume", "intensité baissée de 10 points (plancher 65 %), séries × reps prises dans la zone Prilepin correspondante : on construit du muscle sans s'écraser"),
+    VOLUME("volume", "mêmes charges, une série de plus sur les lignes en % (dans la fourchette Prilepin) : le volume vient des séries, pas d'une barre plus légère"),
     DECHARGE("décharge", "charges à 70 %, un tiers de séries en moins : on récupère avant de retester")
 }
 
@@ -532,20 +532,18 @@ data class ProgramItem(
         get() = amrap && (effectivePercent?.let { it >= AMRAP_MIN_PERCENT } ?: true)
 
     /**
-     * En phase volume, une ligne en % du 1RM se represcrit dans la zone Prilepin de
-     * l'intensité baissée : la dose la plus proche du haut de la fourchette, une
-     * série de plus que la ligne d'origine au plus. Ajouter des reps à la ligne de
-     * force, comme on le faisait, doublait le volume à la même charge : 5 × 3 devenait
-     * 5 × 6 à 85 %, ce que personne ne tient. Null hors phase volume ou sans %.
+     * En phase volume, une ligne en % du 1RM garde sa charge et gagne une série, tant
+     * que le total reste dans la fourchette Prilepin de sa zone. Baisser l'intensité,
+     * comme on le faisait, rapprochait tous les jours du même pourcentage et défaisait
+     * la vague choisie ; le volume vient des séries, la barre ne bouge pas. Null hors
+     * phase volume, sans %, ou quand la fourchette est déjà pleine.
      */
     private val volumePrescription: Prescription?
         get() {
             if (phase != Phase.VOLUME || percentOneRm == null) return null
-            val percent = effectivePercent ?: return null
-            val zone = Prilepin.zone(percent) ?: return null
-            return Prilepin.suggestions(percent, count = 50)
-                .filter { it.sets <= sets + 1 }
-                .minWithOrNull(compareBy({ Math.abs(it.total - zone.totalMax) }, { it.sets }))
+            val zone = Prilepin.zone(percentOneRm) ?: return null
+            val extra = Prescription(sets + 1, reps)
+            return if (extra.total <= zone.totalMax) extra else null
         }
 
     /**
@@ -576,9 +574,8 @@ data class ProgramItem(
         get() = percentOneRm?.let {
             when (phase) {
                 Phase.FORCE -> it
-                // Jamais sous 65 % : en dessous, ce n'est plus de la force, c'est de
-                // l'échauffement. Une ligne légère à 65 % reste donc à 65 % en volume.
-                Phase.VOLUME -> maxOf(VOLUME_MIN_PERCENT, it - 10.0)
+                // La phase volume ne touche pas à la charge : seule la décharge l'allège.
+                Phase.VOLUME -> it
                 Phase.DECHARGE -> Math.round(it * 0.7 * 2) / 2.0
             }
         }
@@ -677,8 +674,6 @@ data class ProgramDay(
 /** Sous ce pourcentage, pas de série au max : la charge ne dit plus rien de la force. */
 const val AMRAP_MIN_PERCENT = 70.0
 
-/** Plancher d'intensité en phase volume : sous 65 %, une série ne construit plus de force. */
-const val VOLUME_MIN_PERCENT = 65.0
 
 /** Le soulevé de terre ne dépasse pas 4 reps par série, quelle que soit la phase. */
 const val DEADLIFT_MAX_REPS = 4

@@ -247,7 +247,7 @@ object Coach {
         "Échec deux séances de suite sur un mouvement : sa référence baisse de 10 % (remise à zéro de Wendler et Rippetoe).",
         "Compléments (3 × 8 à charge libre, 2 × 8 pendant les cycles de volume) : 1 à 3 reps en réserve ; on monte la charge quand toutes les séries sont propres, pas besoin de chercher l'échec. Ils soutiennent les mouvements visés, ils ne sont pas des objectifs.",
         "Jour léger à 70 % au bas de la zone : sous 70 %, un intermédiaire ne gagne plus de force (Schoenfeld 2017). Une famille qui récupère bien peut passer en lourd / moyen / moyen.",
-        "Blocs : 3 cycles de volume (intensité −10 points, plancher 65 %, dose prise dans la zone Prilepin correspondante), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
+        "Blocs : 3 cycles de volume (mêmes charges, une série de plus sur les lignes en % tant que la fourchette Prilepin le permet), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
         "Soulevé de terre : jamais plus de 4 reps par série ni de série au max (trop coûteux : sa référence progresse par les retests), bas de la fourchette de Prilepin le jour lourd, 3 × 4 le jour moyen, roumain à charge libre le jour léger.",
         "La série au max s'éteint sous 70 % du 1RM : sur un jour léger elle ne dirait rien de la force.",
         "Exercices au poids du corps (tractions, dips) : la référence et les pourcentages sont calculés corps compris ; le lest ou l'assistance prescrits suivent donc tes pesées."
