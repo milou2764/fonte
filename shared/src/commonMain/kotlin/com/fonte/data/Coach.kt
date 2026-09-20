@@ -301,6 +301,10 @@ object Coach {
         substituteFor: (Prilepin.PlanExercise) -> Prilepin.PlanExercise? = { null },
         /** L'ordre des jours voulu par l'usager (« pull, push, legs, push ») ; vide = par défaut. */
         layout: List<Prilepin.Split> = emptyList(),
+        /** Durée visée par séance, en minutes ; null = la dose minimale. */
+        targetMinutes: Int? = null,
+        /** D'autres exercices de la même famille, pour remplir une séance longue. */
+        fallbackFor: (Prilepin.PlanExercise) -> List<Prilepin.PlanExercise> = { emptyList() },
         assistanceFor: (Prilepin.PlanExercise) -> List<Prilepin.PlanExercise>
     ): CoachPlan {
         if (mains.isEmpty()) return CoachPlan(level, emptyList(), emptyList(), "Aucun objectif de force en cours.")
@@ -383,6 +387,29 @@ object Coach {
                 PlanItem(it, sets = 3, reps = maxOf(3, it.repsGoal!! / 2), percent = null, restSeconds = 120, amrap = true, bodyweightOnly = true)
             }
 
+        /**
+         * Remplit un jour jusqu'à la durée visée : d'autres compléments des mêmes
+         * mouvements en 3 × 8, puis les mouvements de la famille eux-mêmes en 3 × 8 à
+         * charge libre (variantes), tant qu'il reste des minutes. Jamais un jour lourd
+         * à plus de compléments qu'il n'en faut : la fatigue va aux mouvements visés.
+         */
+        fun fill(day: CoachDay, members: List<Prilepin.PlanExercise>, rest: Int): CoachDay {
+            val target = targetMinutes ?: return day
+            var items = day.items
+            val pool = (members.flatMap { assistanceFor(it) } + members.flatMap { fallbackFor(it) })
+                .distinctBy { it.id }
+                .filter { c -> c.id !in mainIds && items.none { it.exercise.id == c.id } }
+            for (candidate in pool) {
+                val extra = PlanItem(candidate, ASSIST_SETS, ASSIST_REPS, null, rest, amrap = false)
+                val next = CoachDay(day.name, items + extra)
+                // On s'arrête quand ajouter dépasserait la cible de plus qu'on n'y manque.
+                if (next.estimatedMinutes - target > target - CoachDay(day.name, items).estimatedMinutes) break
+                items = next.items
+                if (CoachDay(day.name, items).estimatedMinutes >= target) break
+            }
+            return CoachDay(day.name, items)
+        }
+
         val days = schedule.map { (split, pass) ->
             val members = bySplit.getValue(split)
             if (level == StrengthLevel.DEBUTANT) {
@@ -401,9 +428,14 @@ object Coach {
                     members.size == 1 -> assistance(members, 120, mains, 0).map { it.copy(sets = 3, reps = 6) }
                     else -> emptyList()
                 }
-                CoachDay("${split.label} · ${wave.name.lowercase()}", mains + extras)
+                fill(CoachDay("${split.label} · ${wave.name.lowercase()}", mains + extras), members, 90)
             }
         }
+        val shortDays = targetMinutes?.let { t -> days.filter { it.estimatedMinutes < t - 10 } }.orEmpty()
+
+        val durationWarning = if (shortDays.isNotEmpty())
+            "Pas assez de compléments au catalogue pour remplir ${shortDays.joinToString(", ") { it.name }} jusqu'à $targetMinutes min : ajoute des exercices, ou accepte des séances plus courtes."
+        else null
 
         val notes = buildList {
             add(
@@ -418,7 +450,7 @@ object Coach {
             }
             add("Si un mouvement rate deux séances de suite, baisse sa référence de 10 % (règle de remise à zéro de Wendler et Rippetoe).")
         }
-        return CoachPlan(level, days, notes, warning)
+        return CoachPlan(level, days, notes, warning ?: durationWarning)
     }
 
     val SOURCES: List<String> = listOf(

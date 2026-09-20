@@ -61,7 +61,7 @@ private fun AppRoot() {
             onProfile = { nav.push(Screen.Profile) },
             onWeigh = { nav.push(Screen.Weigh) },
             onGoals = { nav.push(Screen.Goals) },
-            onOpenProgram = { programId -> nav.push(Screen.ProgramDetail(programId)) },
+            onBuild = { nav.push(Screen.ProgramBuilder(fromGoals = true)) },
             onNutrition = { nav.push(Screen.Nutrition) }
         )
 
@@ -69,7 +69,17 @@ private fun AppRoot() {
 
         Screen.Programs -> ProgramsScreen(
             onBack = { nav.pop() },
-            onOpen = { programId -> nav.push(Screen.ProgramDetail(programId)) }
+            onOpen = { programId -> nav.push(Screen.ProgramDetail(programId)) },
+            onBuild = { nav.push(Screen.ProgramBuilder(fromGoals = false)) }
+        )
+
+        is Screen.ProgramBuilder -> ProgramBuilderScreen(
+            fromGoals = screen.fromGoals,
+            onBack = { nav.pop() },
+            onCreated = { programId ->
+                nav.pop()
+                nav.push(Screen.ProgramDetail(programId))
+            }
         )
 
         is Screen.ProgramDetail -> ProgramDetailScreen(
@@ -102,7 +112,7 @@ private fun AppRoot() {
             onAdd = { nav.push(Screen.PickGoalExercise) },
             onEdit = { exerciseId -> nav.push(Screen.EditGoal(exerciseId)) },
             onVameval = { nav.push(Screen.Vameval) },
-            onOpenProgram = { programId -> nav.push(Screen.ProgramDetail(programId)) }
+            onBuild = { nav.push(Screen.ProgramBuilder(fromGoals = true)) }
         )
 
         Screen.Vameval -> VamevalScreen(

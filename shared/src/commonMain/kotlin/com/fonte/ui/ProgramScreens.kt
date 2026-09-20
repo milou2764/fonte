@@ -54,10 +54,9 @@ import com.fonte.platform.toast
  * séance du jour propose de suivre.
  */
 @Composable
-fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
+fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Unit) {
     var programs by remember { mutableStateOf(Repo.programs()) }
     var creating by remember { mutableStateOf(false) }
-    var proposing by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Program?>(null) }
     var renaming by remember { mutableStateOf<Program?>(null) }
 
@@ -107,21 +106,11 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(text = "Nouveau programme", onClick = { creating = true })
-            TextButton(onClick = { proposing = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Proposer un programme force · tableau de Prilepin")
+            TextButton(onClick = onBuild, modifier = Modifier.fillMaxWidth()) {
+                Text("Composer un programme force · tableau de Prilepin")
             }
             Spacer(Modifier.height(6.dp))
         }
-    }
-
-    if (proposing) {
-        PrilepinProgramDialog(
-            onDismiss = { proposing = false },
-            onCreate = { exerciseIds, layout ->
-                proposing = false
-                onOpen(Repo.createPrilepinProgram(exerciseIds, layout))
-            }
-        )
     }
 
     if (creating) {
@@ -578,162 +567,6 @@ private fun prilepinSummary(day: ProgramDay): String {
         if (bad > 0) add("$bad à revoir")
     }
     return " · Prilepin : " + parts.joinToString(", ")
-}
-
-/**
- * Choix des exercices du programme type. Les quatre mouvements de force sont cochés
- * d'office s'ils existent ; la recherche donne accès à tout le catalogue, et ce qui
- * est coché reste visible quelle que soit la recherche.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>, List<Prilepin.Split>) -> Unit) {
-    val exercises = remember { Repo.exercisesByUsage() }
-    val bigLifts = remember { Repo.exerciseIdsByName(Prilepin.BIG_LIFTS).toSet() }
-    // Un objectif en cours est coché d'office : décoché, il finirait en complément 2 × 8
-    // sous un autre mouvement, ce qui n'est pas la place d'un objectif.
-    val goalIds = remember { Repo.pendingGoalExerciseIds() }
-    var selected by remember { mutableStateOf(bigLifts + goalIds) }
-    var query by remember { mutableStateOf("") }
-    // L'ordre des jours, dans les mots de l'usager : ce qui lui fait mal ne doit pas se suivre.
-    var layoutText by remember { mutableStateOf("") }
-    val layout = remember(layoutText) { Prilepin.parseLayout(layoutText) }
-
-    // Le programme tel qu'il sera créé, recalculé à chaque changement de sélection.
-    val plan = remember(exercises, selected, layout) {
-        Repo.prilepinPreview(exercises.map { it.id }.filter { it in selected }, layout)
-    }
-
-    // Sans recherche : les mouvements de force puis les plus pratiqués, une douzaine.
-    // Avec : tout le catalogue filtré. Les cochés sont toujours là, en tête.
-    val choices = remember(exercises, query, selected) {
-        val chosen = exercises.filter { it.id in selected }
-        val rest = if (query.isBlank()) {
-            (exercises.filter { it.id in bigLifts } + exercises.filter { it.id !in bigLifts })
-                .filter { it.id !in selected }.take(12 - chosen.size.coerceAtMost(12))
-        } else {
-            exercises.filter { it.id !in selected && it.name.contains(query.trim(), ignoreCase = true) }
-        }
-        chosen + rest
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Programme force · Prilepin") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "Une vague lourd, léger puis moyen à la dose optimale du tableau de Prilepin, " +
-                        "par famille push / pull / legs dans l'ordre que tu choisis, avec les " +
-                        "compléments de chaque mouvement, la dernière série au max le jour lourd, " +
-                        "et des blocs volume / force :",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "ORDRE DES JOURS",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = layoutText,
-                    onValueChange = { layoutText = it },
-                    placeholder = { Text("Vide : legs, push, pull en alternance") },
-                    supportingText = {
-                        Text(
-                            if (layout.isEmpty()) "Par exemple « pull, push, legs, push » : chaque famille passe en lourd, léger puis moyen."
-                            else "Jours : " + layout.joinToString(" → ") { it.short }
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(6.dp))
-                if (plan.days.isEmpty()) {
-                    Text(
-                        "Choisis au moins un exercice.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                plan.days.forEachIndexed { index, day ->
-                    Text("Jour ${index + 1} · ${day.name} · ${day.durationLabel}", style = MaterialTheme.typography.titleMedium)
-                    day.items.forEach { item ->
-                        Text("· ${item.label}", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
-                plan.warning?.let { warning ->
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        warning,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "EXERCICES · ${selected.size} ${if (selected.size > 1) "choisis" else "choisi"}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (goalIds.isNotEmpty()) {
-                    Text(
-                        "Tes objectifs en cours sont cochés : un objectif se travaille en principal, pas en complément.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Chercher dans tout le catalogue") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(6.dp))
-                if (choices.isEmpty()) {
-                    Text(
-                        "Aucun exercice ne correspond.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    choices.forEach { exercise: Exercise ->
-                        FilterChip(
-                            selected = exercise.id in selected,
-                            onClick = {
-                                selected = if (exercise.id in selected) selected - exercise.id
-                                else selected + exercise.id
-                            },
-                            label = { Text(exercise.name) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Les charges se calculent depuis ta force de référence et la suivront. " +
-                        "Tu pourras ajuster chaque ligne ensuite.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                // Dans l'ordre du catalogue (force d'abord, puis usage), pas dans l'ordre des clics.
-                onClick = { onCreate(exercises.map { it.id }.filter { it in selected }, layout) },
-                enabled = selected.isNotEmpty()
-            ) { Text("Créer le programme") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
-    )
 }
 
 /** Petite boîte de saisie d'un nom, partagée par les programmes et leurs jours. */

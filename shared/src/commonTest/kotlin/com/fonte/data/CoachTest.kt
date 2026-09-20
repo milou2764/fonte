@@ -268,3 +268,35 @@ class CoachTest {
         assertFalse(Coach.isRetestCycle(5))
     }
 }
+
+class TargetDurationTest {
+    private val squat = Prilepin.PlanExercise(1, "Squat", Muscle.QUADRICEPS)
+    private val bench = Prilepin.PlanExercise(2, "Développé couché", Muscle.PECTORAUX)
+    private val extras = (20L..30L).map { Prilepin.PlanExercise(it, "Push $it", Muscle.PECTORAUX) }
+    private val legExtras = (40L..50L).map { Prilepin.PlanExercise(it, "Legs $it", Muscle.QUADRICEPS) }
+
+    @Test
+    fun `days are filled with family exercises up to the target duration`() {
+        val plan = Coach.plan(
+            StrengthLevel.INTERMEDIAIRE, listOf(squat, bench), targetMinutes = 60,
+            fallbackFor = { if (it == squat) legExtras else extras }
+        ) { emptyList() }
+        assertNull(plan.warning)
+        plan.days.forEach { day ->
+            assertTrue(day.estimatedMinutes in 50..70, "${day.name} ${day.estimatedMinutes} min")
+            assertTrue(day.items.size > 1)
+        }
+    }
+
+    @Test
+    fun `without a target the days keep their minimal dose`() {
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench), fallbackFor = { extras }) { emptyList() }
+        assertTrue(plan.days.all { it.items.size == 1 })
+    }
+
+    @Test
+    fun `a short catalogue leaves days short and says so`() {
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench), targetMinutes = 90) { emptyList() }
+        assertTrue(plan.warning!!.contains("90 min"))
+    }
+}

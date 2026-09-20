@@ -45,11 +45,10 @@ fun StartScreen(
     onProfile: () -> Unit,
     onWeigh: () -> Unit,
     onGoals: () -> Unit,
-    onOpenProgram: (Long) -> Unit,
+    onBuild: () -> Unit,
     onNutrition: () -> Unit
 ) {
     var state by remember { mutableStateOf(Repo.onboarding()) }
-    var proposing by remember { mutableStateOf(false) }
     var dismissed by remember { mutableStateOf(Repo.profile().onboardingDismissed) }
 
     fun open(step: OnboardingStep) {
@@ -61,7 +60,7 @@ fun StartScreen(
                 if (profileDone && Repo.latestWeight() == null) onWeigh() else onProfile()
             }
             OnboardingStep.OBJECTIFS -> onGoals()
-            OnboardingStep.PROGRAMME -> if (Repo.goals().isEmpty()) onGoals() else proposing = true
+            OnboardingStep.PROGRAMME -> if (Repo.goals().isEmpty()) onGoals() else onBuild()
             OnboardingStep.BESOINS, OnboardingStep.MASSE -> onNutrition()
         }
     }
@@ -131,19 +130,6 @@ fun StartScreen(
             }
             Spacer(Modifier.height(8.dp))
         }
-    }
-
-    if (proposing) {
-        GoalProgramDialog(
-            onDismiss = { proposing = false },
-            onCreate = { plan ->
-                proposing = false
-                val id = Repo.createGoalProgram(plan)
-                Repo.setActiveProgram(id)
-                state = Repo.onboarding()
-                onOpenProgram(id)
-            }
-        )
     }
 }
 

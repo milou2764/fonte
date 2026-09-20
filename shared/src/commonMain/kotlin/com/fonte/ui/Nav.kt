@@ -39,6 +39,8 @@ sealed interface Screen {
     data class OneRmDetail(val exerciseId: Long) : Screen
     data object Calendar : Screen
     data object Programs : Screen
+    /** Création guidée d'un programme : ordre des jours, durée, mouvements. */
+    data class ProgramBuilder(val fromGoals: Boolean) : Screen
     data class ProgramDetail(val programId: Long) : Screen
     /** Choix de l'exercice à ajouter à un jour de programme. */
     data class PickProgramExercise(val dayId: Long) : Screen

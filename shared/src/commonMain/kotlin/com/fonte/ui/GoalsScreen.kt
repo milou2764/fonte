@@ -66,11 +66,10 @@ fun GoalsScreen(
     onAdd: () -> Unit,
     onEdit: (Long) -> Unit,
     onVameval: () -> Unit,
-    onOpenProgram: (Long) -> Unit
+    onBuild: () -> Unit
 ) {
     val goals = remember { Repo.goals() }
     val outlooks = remember { Repo.outlooks().associateBy { it.exerciseId } }
-    var proposing by remember { mutableStateOf(false) }
     val vameval = remember { Repo.vamevalGoal() }
     // La carte reste accessible après un abandon d'objectif : les tests, eux, restent.
     val hasVameval = remember { vameval != null || Repo.vamevalTests(limit = 1).isNotEmpty() }
@@ -133,24 +132,14 @@ fun GoalsScreen(
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(text = "Ajouter un objectif", onClick = { choosing = true })
             if (goals.any { !it.reached }) {
-                TextButton(onClick = { proposing = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Proposer un programme pour mes objectifs")
+                TextButton(onClick = onBuild, modifier = Modifier.fillMaxWidth()) {
+                    Text("Composer un programme pour mes objectifs")
                 }
                 Spacer(Modifier.height(6.dp))
             } else {
                 Spacer(Modifier.height(12.dp))
             }
         }
-    }
-
-    if (proposing) {
-        GoalProgramDialog(
-            onDismiss = { proposing = false },
-            onCreate = { plan ->
-                proposing = false
-                onOpenProgram(Repo.createGoalProgram(plan))
-            }
-        )
     }
 
     if (choosing) {
@@ -566,84 +555,3 @@ private fun repTargets(longest: Int?): List<Int> {
 }
 
 private const val GoalDateFmt = "dd/MM/yyyy"
-
-/**
- * Le programme proposé pour les objectifs en cours, tel qu'il sera créé : niveau
- * retenu, jours et lignes, consignes de progression. L'usager le retouche ensuite
- * ligne par ligne comme n'importe quel programme.
- */
-@Composable
-fun GoalProgramDialog(onDismiss: () -> Unit, onCreate: (CoachPlan) -> Unit) {
-    // L'ordre des jours, dans les mots de l'usager : ce qui lui fait mal ne doit pas se suivre.
-    var layoutText by remember { mutableStateOf("") }
-    val layout = remember(layoutText) { com.fonte.data.Prilepin.parseLayout(layoutText) }
-    val plan = remember(layout) { Repo.goalPlan(layout) }
-    val outlooks = remember { Repo.outlooks() }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Programme pour tes objectifs") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "Niveau retenu : ${plan.level.label.lowercase()} (${plan.level.detail}), le plus prudent " +
-                        "des mouvements visés.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                outlooks.forEach { o ->
-                    Text(
-                        "· ${o.exerciseName} : ${o.level.level.label.lowercase()}, ${o.level.basis}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "ORDRE DES JOURS",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = layoutText,
-                    onValueChange = { layoutText = it },
-                    placeholder = { Text("Vide : legs, push, pull en alternance") },
-                    supportingText = {
-                        Text(
-                            if (layout.isEmpty()) "Par exemple « pull, push, legs, push » : chaque famille passe en lourd, léger puis moyen."
-                            else "Jours : " + layout.joinToString(" → ") { it.short }
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(10.dp))
-                plan.days.forEachIndexed { index, day ->
-                    Text("Jour ${index + 1} · ${day.name} · ${day.durationLabel}", style = MaterialTheme.typography.titleMedium)
-                    day.items.forEach { item ->
-                        Text("· ${item.label}", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                }
-                plan.warning?.let {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.height(6.dp))
-                }
-                plan.notes.forEach {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onCreate(plan) }, enabled = plan.days.isNotEmpty()) { Text("Créer le programme") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
-    )
-}
