@@ -299,14 +299,35 @@ object Coach {
         level: StrengthLevel,
         mains: List<Prilepin.PlanExercise>,
         substituteFor: (Prilepin.PlanExercise) -> Prilepin.PlanExercise? = { null },
+        /** L'ordre des jours voulu par l'usager (« pull, push, legs, push ») ; vide = par défaut. */
+        layout: List<Prilepin.Split> = emptyList(),
         assistanceFor: (Prilepin.PlanExercise) -> List<Prilepin.PlanExercise>
     ): CoachPlan {
         if (mains.isEmpty()) return CoachPlan(level, emptyList(), emptyList(), "Aucun objectif de force en cours.")
-        val (first, second) = Prilepin.splitGroups(mains)
-        val groups = listOf(first, second).filter { it.second.isNotEmpty() }
-        val warning = if (groups.size < 2) {
-            "Tous les mouvements visés travaillent le même groupe : laisse un jour de repos entre deux séances."
-        } else null
+
+        // Les mouvements par famille, puis les jours dans l'ordre demandé. Une famille
+        // sans mouvement n'a pas de jour ; chaque passage d'une famille prend la vague
+        // suivante (lourd, puis léger, puis moyen). Une famille qui ne passe qu'une ou
+        // deux fois ne fait que les premières vagues.
+        val bySplit = mains.groupBy { Prilepin.splitOf(it) }
+        val requested = (layout.ifEmpty { Prilepin.DEFAULT_LAYOUT }).filter { it in bySplit.keys }
+        val order = if (requested.isEmpty()) Prilepin.DEFAULT_LAYOUT.filter { it in bySplit.keys } else requested
+        val passes = mutableMapOf<Prilepin.Split, Int>()
+        val schedule = order.mapNotNull { split ->
+            val pass = passes.getOrElse(split) { 0 }
+            if (level != StrengthLevel.DEBUTANT && pass >= Prilepin.FORCE_TEMPLATE.size) return@mapNotNull null
+            if (level == StrengthLevel.DEBUTANT && pass >= 1) return@mapNotNull null
+            passes[split] = pass + 1
+            split to pass
+        }
+        val consecutive = schedule.zipWithNext().any { (a, b) -> a.first == b.first }
+        val missing = bySplit.keys.filter { it !in order }
+        val warning = when {
+            consecutive -> "Deux jours de suite sur la même famille : laisse un jour de repos entre eux."
+            missing.isNotEmpty() -> "Aucun jour pour ${missing.joinToString(" et ") { it.short }} : ces mouvements ne seront pas programmés."
+            layout.isNotEmpty() && layout.size > schedule.size -> "Une famille revient plus de trois fois : les passages en trop sont ignorés."
+            else -> null
+        }
 
         val mainIds = mains.map { it.id }.toSet()
         // Compléments : 3 × 8 à charge libre, à 1–3 reps de la limite, jamais un mouvement
@@ -362,31 +383,25 @@ object Coach {
                 PlanItem(it, sets = 3, reps = maxOf(3, it.repsGoal!! / 2), percent = null, restSeconds = 120, amrap = true, bodyweightOnly = true)
             }
 
-        val days = when (level) {
-            StrengthLevel.DEBUTANT -> groups.map { (label, members) ->
-                run {
-                    val mains = members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = !isDeadlift(it.name)) } + enduranceLines(members)
-                    CoachDay("$label · 3 × 5", mains + assistance(members, 90, mains, slot = 0))
+        val days = schedule.map { (split, pass) ->
+            val members = bySplit.getValue(split)
+            if (level == StrengthLevel.DEBUTANT) {
+                val mains = members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = !isDeadlift(it.name)) } + enduranceLines(members)
+                CoachDay("${split.label} · 3 × 5", mains + assistance(members, 90, mains, slot = 0))
+            } else {
+                val wave = Prilepin.FORCE_TEMPLATE[pass]
+                val heavy = wave.name == "Lourd"
+                val mains = members.flatMap { mainItems(it, wave, amrap = heavy) } +
+                    (if (heavy) emptyList() else enduranceLines(members))
+                val slot = if (wave.name == "Léger") 0 else 1
+                // Un jour lourd à un seul mouvement (soulevé de terre seul en legs) ferait
+                // dix reps et retour au vestiaire : il reçoit son complément principal en 3 × 6.
+                val extras = when {
+                    !heavy -> assistance(members, 90, mains, slot)
+                    members.size == 1 -> assistance(members, 120, mains, 0).map { it.copy(sets = 3, reps = 6) }
+                    else -> emptyList()
                 }
-            }
-            else -> Prilepin.FORCE_TEMPLATE.flatMap { wave ->
-                groups.map { (label, members) ->
-                    val heavy = wave.name == "Lourd"
-                    run {
-                        val mains = members.flatMap { mainItems(it, wave, amrap = heavy) } +
-                            (if (heavy) emptyList() else enduranceLines(members))
-                        val slot = if (wave.name == "Léger") 0 else 1
-                        // Un jour lourd à un seul mouvement (soulevé de terre seul en bas du
-                        // corps) ferait dix reps et retour au vestiaire : on lui donne son
-                        // complément principal en 3 × 6, assez pour valoir le déplacement.
-                        val extras = when {
-                            !heavy -> assistance(members, 90, mains, slot)
-                            members.size == 1 -> assistance(members, 120, mains, 0).map { it.copy(sets = 3, reps = 6) }
-                            else -> emptyList()
-                        }
-                        CoachDay("$label · ${wave.name.lowercase()}", mains + extras)
-                    }
-                }
+                CoachDay("${split.label} · ${wave.name.lowercase()}", mains + extras)
             }
         }
 

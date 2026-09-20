@@ -1367,14 +1367,14 @@ object Repo {
      * charges suivront la force de l'usager ; à lui d'ajuster ensuite ligne par ligne.
      */
     /** Le programme force type sur les exercices choisis, tel qu'il sera créé. */
-    fun prilepinPreview(exerciseIds: List<Long>): CoachPlan =
-        Coach.plan(StrengthLevel.INTERMEDIAIRE, planExercises(exerciseIds), ::substituteFor, ::assistanceFor)
+    fun prilepinPreview(exerciseIds: List<Long>, layout: List<Prilepin.Split> = emptyList()): CoachPlan =
+        Coach.plan(StrengthLevel.INTERMEDIAIRE, planExercises(exerciseIds), ::substituteFor, layout, ::assistanceFor)
 
     /** Les objectifs en cours qui ne sont pas dans la sélection : à proposer plutôt qu'à reléguer en complément. */
     fun pendingGoalExerciseIds(): Set<Long> = goals().filter { !it.reached }.map { it.exerciseId }.toSet()
 
-    fun createPrilepinProgram(exerciseIds: List<Long>, name: String = "Force · Prilepin"): Long =
-        saveCoachPlan(prilepinPreview(exerciseIds), name)
+    fun createPrilepinProgram(exerciseIds: List<Long>, layout: List<Prilepin.Split> = emptyList(), name: String = "Force · Prilepin"): Long =
+        saveCoachPlan(prilepinPreview(exerciseIds, layout), name)
 
     /**
      * Compléments d'un mouvement : la table des mouvements de force quand elle le
@@ -1449,7 +1449,7 @@ object Repo {
      * Le programme qui vise les objectifs en cours : les mouvements visés en
      * principal, un exercice d'assistance du même muscle (le plus pratiqué) chacun.
      */
-    fun goalPlan(): CoachPlan {
+    fun goalPlan(layout: List<Prilepin.Split> = emptyList()): CoachPlan {
         val exercises = exercisesByUsage()
         val byId = exercises.associateBy { it.id }
         val pending = goals().filter { !it.reached }
@@ -1462,7 +1462,7 @@ object Repo {
         }
         val mainIds = mains.map { it.id }.toSet()
         val level = Coach.overallLevel(pending.map { levelFor(it.exerciseId, it.exerciseName).level })
-        return Coach.plan(level, mains, ::substituteFor, ::assistanceFor)
+        return Coach.plan(level, mains, ::substituteFor, layout, ::assistanceFor)
     }
 
     /** Le programme en texte avec ses objectifs et la force de départ, prêt à coller. */

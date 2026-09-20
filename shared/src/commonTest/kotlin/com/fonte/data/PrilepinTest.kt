@@ -125,71 +125,11 @@ class PrilepinTest {
         assertEquals("15 reps au total (de 10 à 20)", PrilepinZone.LOURD.totalLabel)
     }
 
-    // ------------------------------------------------------------ planification
-
-    private fun ex(id: Long, name: String, muscle: Muscle?) = Prilepin.PlanExercise(id, name, muscle)
-    private val squat = ex(1, "Squat", Muscle.QUADRICEPS)
-    private val bench = ex(2, "Développé couché", Muscle.PECTORAUX)
-    private val deadlift = ex(3, "Soulevé de terre", Muscle.DOS)
-    private val ohp = ex(4, "Développé militaire", Muscle.EPAULES)
-
     @Test
     fun `the deadlift counts as lower body even though it is tagged back`() {
-        assertTrue(Prilepin.isLowerBody(deadlift))
-        assertTrue(Prilepin.isLowerBody(squat))
-        assertFalse(Prilepin.isLowerBody(bench))
+        assertTrue(Prilepin.isLowerBody(Prilepin.PlanExercise(3, "Soulevé de terre", Muscle.DOS)))
+        assertTrue(Prilepin.isLowerBody(Prilepin.PlanExercise(1, "Squat", Muscle.QUADRICEPS)))
+        assertFalse(Prilepin.isLowerBody(Prilepin.PlanExercise(2, "Développé couché", Muscle.PECTORAUX)))
     }
 
-    @Test
-    fun `the four big lifts split into lower and upper body`() {
-        val (a, b) = Prilepin.splitGroups(listOf(squat, bench, deadlift, ohp))
-        assertEquals("Bas du corps", a.first)
-        assertEquals(listOf(squat, deadlift), a.second)
-        assertEquals("Haut du corps", b.first)
-        assertEquals(listOf(bench, ohp), b.second)
-    }
-
-    @Test
-    fun `a plan never puts the same exercise on two consecutive days`() {
-        val plan = Prilepin.plan(listOf(squat, bench, deadlift, ohp))
-        assertEquals(6, plan.days.size)
-        assertNull(plan.warning)
-        plan.days.zipWithNext().forEach { (today, tomorrow) ->
-            val overlap = today.exercises.map { it.id }.intersect(tomorrow.exercises.map { it.id }.toSet())
-            assertTrue(overlap.isEmpty(), "${today.name} → ${tomorrow.name}")
-        }
-        // Chaque exercice passe par les trois zones, une fois chacune.
-        for (e in listOf(squat, bench, deadlift, ohp)) {
-            val percents = plan.days.filter { e in it.exercises }.map { it.percent }
-            assertEquals(listOf(85.0, 65.0, 75.0), percents)
-        }
-        assertEquals("Bas du corps · lourd", plan.days[0].name)
-        assertEquals("Haut du corps · lourd", plan.days[1].name)
-        assertEquals("Bas du corps · léger", plan.days[2].name)
-    }
-
-    @Test
-    fun `upper body only is still split by muscle`() {
-        val curl = ex(5, "Curl barre", Muscle.BICEPS)
-        val plan = Prilepin.plan(listOf(bench, ohp, curl))
-        assertEquals(6, plan.days.size)
-        assertNull(plan.warning)
-        assertEquals(listOf(bench, curl), plan.days[0].exercises)   // Groupe A : pectoraux + biceps
-        assertEquals(listOf(ohp), plan.days[1].exercises)           // Groupe B : épaules
-        assertEquals("Groupe A · lourd", plan.days[0].name)
-    }
-
-    @Test
-    fun `a single muscle cannot be alternated and says so`() {
-        val incline = ex(6, "Développé incliné", Muscle.PECTORAUX)
-        val plan = Prilepin.plan(listOf(bench, incline))
-        assertEquals(3, plan.days.size)
-        assertTrue(plan.warning!!.contains("pectoraux"))
-        assertEquals(listOf(bench, incline), plan.days[0].exercises)
-    }
-
-    @Test
-    fun `an empty selection gives an empty plan`() {
-        assertEquals(0, Prilepin.plan(emptyList()).days.size)
-    }
 }

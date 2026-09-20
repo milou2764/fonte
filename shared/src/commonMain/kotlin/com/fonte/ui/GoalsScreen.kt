@@ -574,7 +574,10 @@ private const val GoalDateFmt = "dd/MM/yyyy"
  */
 @Composable
 fun GoalProgramDialog(onDismiss: () -> Unit, onCreate: (CoachPlan) -> Unit) {
-    val plan = remember { Repo.goalPlan() }
+    // L'ordre des jours, dans les mots de l'usager : ce qui lui fait mal ne doit pas se suivre.
+    var layoutText by remember { mutableStateOf("") }
+    val layout = remember(layoutText) { com.fonte.data.Prilepin.parseLayout(layoutText) }
+    val plan = remember(layout) { Repo.goalPlan(layout) }
     val outlooks = remember { Repo.outlooks() }
 
     AlertDialog(
@@ -595,6 +598,27 @@ fun GoalProgramDialog(onDismiss: () -> Unit, onCreate: (CoachPlan) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "ORDRE DES JOURS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = layoutText,
+                    onValueChange = { layoutText = it },
+                    placeholder = { Text("Vide : legs, push, pull en alternance") },
+                    supportingText = {
+                        Text(
+                            if (layout.isEmpty()) "Par exemple « pull, push, legs, push » : chaque famille passe en lourd, léger puis moyen."
+                            else "Jours : " + layout.joinToString(" → ") { it.short }
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Spacer(Modifier.height(10.dp))
                 plan.days.forEachIndexed { index, day ->
                     Text("Jour ${index + 1} · ${day.name} · ${day.durationLabel}", style = MaterialTheme.typography.titleMedium)

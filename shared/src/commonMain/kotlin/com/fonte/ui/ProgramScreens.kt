@@ -117,9 +117,9 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
     if (proposing) {
         PrilepinProgramDialog(
             onDismiss = { proposing = false },
-            onCreate = { exerciseIds ->
+            onCreate = { exerciseIds, layout ->
                 proposing = false
-                onOpen(Repo.createPrilepinProgram(exerciseIds))
+                onOpen(Repo.createPrilepinProgram(exerciseIds, layout))
             }
         )
     }
@@ -587,7 +587,7 @@ private fun prilepinSummary(day: ProgramDay): String {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) -> Unit) {
+private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>, List<Prilepin.Split>) -> Unit) {
     val exercises = remember { Repo.exercisesByUsage() }
     val bigLifts = remember { Repo.exerciseIdsByName(Prilepin.BIG_LIFTS).toSet() }
     // Un objectif en cours est coché d'office : décoché, il finirait en complément 2 × 8
@@ -595,10 +595,13 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
     val goalIds = remember { Repo.pendingGoalExerciseIds() }
     var selected by remember { mutableStateOf(bigLifts + goalIds) }
     var query by remember { mutableStateOf("") }
+    // L'ordre des jours, dans les mots de l'usager : ce qui lui fait mal ne doit pas se suivre.
+    var layoutText by remember { mutableStateOf("") }
+    val layout = remember(layoutText) { Prilepin.parseLayout(layoutText) }
 
     // Le programme tel qu'il sera créé, recalculé à chaque changement de sélection.
-    val plan = remember(exercises, selected) {
-        Repo.prilepinPreview(exercises.map { it.id }.filter { it in selected })
+    val plan = remember(exercises, selected, layout) {
+        Repo.prilepinPreview(exercises.map { it.id }.filter { it in selected }, layout)
     }
 
     // Sans recherche : les mouvements de force puis les plus pratiqués, une douzaine.
@@ -621,11 +624,32 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "Une vague lourd, léger puis moyen à la dose optimale du tableau de Prilepin, " +
-                        "en alternant deux groupes pour qu'un même muscle ait toujours un jour " +
-                        "de repos entre deux séances, avec les compléments de chaque mouvement, " +
-                        "la dernière série au max le jour lourd, et des blocs volume / force :",
+                        "par famille push / pull / legs dans l'ordre que tu choisis, avec les " +
+                        "compléments de chaque mouvement, la dernière série au max le jour lourd, " +
+                        "et des blocs volume / force :",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "ORDRE DES JOURS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = layoutText,
+                    onValueChange = { layoutText = it },
+                    placeholder = { Text("Vide : legs, push, pull en alternance") },
+                    supportingText = {
+                        Text(
+                            if (layout.isEmpty()) "Par exemple « pull, push, legs, push » : chaque famille passe en lourd, léger puis moyen."
+                            else "Jours : " + layout.joinToString(" → ") { it.short }
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(6.dp))
                 if (plan.days.isEmpty()) {
@@ -704,7 +728,7 @@ private fun PrilepinProgramDialog(onDismiss: () -> Unit, onCreate: (List<Long>) 
         confirmButton = {
             TextButton(
                 // Dans l'ordre du catalogue (force d'abord, puis usage), pas dans l'ordre des clics.
-                onClick = { onCreate(exercises.map { it.id }.filter { it in selected }) },
+                onClick = { onCreate(exercises.map { it.id }.filter { it in selected }, layout) },
                 enabled = selected.isNotEmpty()
             ) { Text("Créer le programme") }
         },

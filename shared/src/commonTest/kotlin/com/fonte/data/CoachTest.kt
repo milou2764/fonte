@@ -121,68 +121,110 @@ class CoachTest {
     private val squat = Prilepin.PlanExercise(1, "Squat", Muscle.QUADRICEPS)
     private val bench = Prilepin.PlanExercise(2, "Développé couché", Muscle.PECTORAUX)
     private val legPress = Prilepin.PlanExercise(3, "Presse à cuisses", Muscle.QUADRICEPS)
+    private val deadlift = Prilepin.PlanExercise(7, "Soulevé de terre", Muscle.DOS)
+    private val romanian = Prilepin.PlanExercise(8, "Soulevé de terre roumain", Muscle.ISCHIOS)
+    private val pull = Prilepin.PlanExercise(12, "Tractions", Muscle.DOS)
+    private val row = Prilepin.PlanExercise(11, "Rowing barre", Muscle.DOS)
+    private val dbRow = Prilepin.PlanExercise(13, "Rowing haltère", Muscle.DOS)
+    private val ohp = Prilepin.PlanExercise(9, "Développé militaire", Muscle.EPAULES)
+    private val dips = Prilepin.PlanExercise(10, "Dips", Muscle.PECTORAUX)
+    private val P = Prilepin.Split.PUSH; private val L = Prilepin.Split.PULL; private val G = Prilepin.Split.LEGS
 
     @Test
-    fun `a novice plan alternates two days of 3 x 5 with the last set to the max`() {
+    fun `exercises fall into push, pull or legs`() {
+        assertEquals(G, Prilepin.splitOf(squat)); assertEquals(G, Prilepin.splitOf(deadlift)); assertEquals(G, Prilepin.splitOf(romanian))
+        assertEquals(L, Prilepin.splitOf(pull)); assertEquals(L, Prilepin.splitOf(row))
+        assertEquals(P, Prilepin.splitOf(bench)); assertEquals(P, Prilepin.splitOf(ohp)); assertEquals(P, Prilepin.splitOf(dips))
+        assertEquals(listOf(L, P, G, P), Prilepin.parseLayout("pull, push, legs, push"))
+        assertEquals(listOf(G, P), Prilepin.parseLayout("Jambes / pousser ; n'importe quoi"))
+        assertTrue(Prilepin.parseLayout("").isEmpty())
+    }
+
+    @Test
+    fun `a novice plan makes one 3 x 5 day per family with the last set to the max`() {
         val plan = Coach.plan(StrengthLevel.DEBUTANT, listOf(squat, bench)) { if (it == squat) listOf(legPress) else emptyList() }
         assertEquals(2, plan.days.size)
         assertNull(plan.warning)
-        val lower = plan.days[0]
-        assertEquals("Bas du corps · 3 × 5", lower.name)
-        assertEquals(listOf(squat, legPress), lower.items.map { it.exercise })
-        val main = lower.items[0]
+        val legs = plan.days[0]
+        assertEquals("Legs · 3 × 5", legs.name)
+        assertEquals(listOf(squat, legPress), legs.items.map { it.exercise })
+        val main = legs.items[0]
         assertEquals(3, main.sets); assertEquals(5, main.reps); assertEquals(75.0, main.percent!!, 0.0); assertTrue(main.amrap)
-        val assist = lower.items[1]
+        val assist = legs.items[1]
         assertEquals(8, assist.reps); assertNull(assist.percent); assertFalse(assist.amrap)
+        assertEquals("Push · 3 × 5", plan.days[1].name)
         assertTrue(plan.notes.any { it.contains("Débutant") })
     }
 
     @Test
-    fun `an intermediate plan follows the Prilepin wave with the max set on heavy days only`() {
-        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench)) { emptyList() }
-        assertEquals(6, plan.days.size)
-        assertEquals("Bas du corps · lourd", plan.days[0].name)
+    fun `the default layout alternates legs, push, pull through the wave`() {
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench, pull)) { emptyList() }
+        assertEquals(9, plan.days.size)
+        assertEquals(listOf("Legs · lourd", "Push · lourd", "Pull · lourd", "Legs · léger", "Push · léger", "Pull · léger", "Legs · moyen", "Push · moyen", "Pull · moyen"), plan.days.map { it.name })
         assertTrue(plan.days[0].items.single().amrap)
-        assertFalse(plan.days[2].items.single().amrap)          // léger
-        assertEquals(65.0, plan.days[2].items.single().percent!!, 0.0)
+        assertFalse(plan.days[3].items.single().amrap)          // léger
+        assertEquals(65.0, plan.days[3].items.single().percent!!, 0.0)
         plan.days.zipWithNext().forEach { (a, b) ->
             assertTrue(a.items.map { it.exercise.id }.intersect(b.items.map { it.exercise.id }.toSet()).isEmpty())
         }
+        assertNull(plan.warning)
     }
 
     @Test
-    fun `a single-muscle selection warns and gives one day`() {
-        val plan = Coach.plan(StrengthLevel.DEBUTANT, listOf(bench)) { emptyList() }
-        assertEquals(1, plan.days.size)
-        assertTrue(plan.warning!!.contains("repos"))
-        assertTrue(Coach.plan(StrengthLevel.DEBUTANT, emptyList()) { emptyList() }.days.isEmpty())
+    fun `a user layout drives the days and the wave per family`() {
+        // « pull, push, legs, push » : push passe deux fois (lourd puis léger), pull et legs une fois (lourd).
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(deadlift, bench, pull), layout = listOf(L, P, G, P)) { emptyList() }
+        assertEquals(listOf("Pull · lourd", "Push · lourd", "Legs · lourd", "Push · léger"), plan.days.map { it.name })
+        assertEquals(pull, plan.days[0].items.single().exercise)
+        assertEquals(deadlift, plan.days[2].items.single().exercise)
+        assertEquals(65.0, plan.days[3].items.single().percent!!, 0.0)
+        assertNull(plan.warning)
     }
 
-    private val deadlift = Prilepin.PlanExercise(7, "Soulevé de terre", Muscle.DOS)
-    private val romanian = Prilepin.PlanExercise(8, "Soulevé de terre roumain", Muscle.ISCHIOS)
+    @Test
+    fun `layout warnings cover consecutive families, missing families and extra passes`() {
+        val twice = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, pull), layout = listOf(P, P, L)) { emptyList() }
+        assertTrue(twice.warning!!.contains("même famille"))
+        val missing = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, pull, squat), layout = listOf(P, L)) { emptyList() }
+        assertTrue(missing.warning!!.contains("legs"))
+        assertEquals(2, missing.days.size)
+        val extra = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, pull), layout = listOf(P, L, P, L, P, L, P)) { emptyList() }
+        assertEquals(6, extra.days.size)                        // chaque famille passe trois fois au plus
+        assertTrue(extra.warning!!.contains("plus de trois fois"))
+    }
+
+    @Test
+    fun `a single family cannot alternate and says so`() {
+        val incline = Prilepin.PlanExercise(6, "Développé incliné", Muscle.PECTORAUX)
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, incline)) { emptyList() }
+        assertEquals(3, plan.days.size)                         // push lourd, léger, moyen d'affilée
+        assertTrue(plan.warning!!.contains("même famille"))
+        assertTrue(Coach.plan(StrengthLevel.DEBUTANT, emptyList()) { emptyList() }.days.isEmpty())
+    }
 
     @Test
     fun `the deadlift is dosed at the bottom of the zone on heavy days and replaced on light days`() {
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(deadlift, bench), { if (it == deadlift) romanian else null }) { emptyList() }
-        val heavy = plan.days[0].items.first()
+        val legs = plan.days.filter { it.name.startsWith("Legs") }
+        val heavy = legs[0].items.first()
         assertEquals(deadlift, heavy.exercise)
-        assertEquals(10, heavy.sets * heavy.reps)          // bas de la fourchette 10–20 à 85 %
-        assertFalse(heavy.amrap)                           // jamais de série au max au soulevé de terre
-        assertEquals(1, plan.days[0].items.size)           // sans complément connu, il reste seul
-        val light = plan.days[2].items.first()
-        assertEquals(romanian, light.exercise)              // variante le jour léger, à charge libre
+        assertEquals(10, heavy.sets * heavy.reps)               // bas de la fourchette 10–20 à 85 %
+        assertFalse(heavy.amrap)                                // jamais de série au max au soulevé de terre
+        assertEquals(1, legs[0].items.size)                     // sans complément connu, il reste seul
+        val light = legs[1].items.first()
+        assertEquals(romanian, light.exercise)                  // variante le jour léger, à charge libre
         assertNull(light.percent)
         assertEquals(8, light.reps)
         assertFalse(light.amrap)
+        val medium = legs[2].items.first()
+        assertEquals(deadlift, medium.exercise)
+        assertEquals(12, medium.sets * medium.reps)             // 3 × 4
         // Le roumain qui remplace le soulevé de terre ne revient pas en complément du même jour.
         val withComplements = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(deadlift, bench), { if (it == deadlift) romanian else null }) {
             if (it == deadlift) listOf(squat, romanian) else emptyList()
         }
-        assertEquals(listOf(romanian, squat), withComplements.days[2].items.map { it.exercise })
-        assertEquals(1, withComplements.days[2].items.count { it.exercise == romanian })
-        val medium = plan.days[4].items.first()
-        assertEquals(deadlift, medium.exercise)
-        assertEquals(12, medium.sets * medium.reps)         // 3 × 4
+        val lightLegs = withComplements.days.filter { it.name.startsWith("Legs") }[1]
+        assertEquals(listOf(romanian, squat), lightLegs.items.map { it.exercise })
     }
 
     @Test
@@ -190,32 +232,30 @@ class CoachTest {
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(deadlift, bench), { if (it == deadlift) romanian else null }) {
             if (it == deadlift) listOf(squat, romanian) else emptyList()
         }
-        val heavyLower = plan.days[0]
-        assertEquals(listOf(deadlift, squat), heavyLower.items.map { it.exercise })
-        val extra = heavyLower.items[1]
+        val heavyLegs = plan.days.first { it.name == "Legs · lourd" }
+        assertEquals(listOf(deadlift, squat), heavyLegs.items.map { it.exercise })
+        val extra = heavyLegs.items[1]
         assertEquals(3, extra.sets); assertEquals(6, extra.reps); assertNull(extra.percent); assertFalse(extra.amrap)
-        // Le jour lourd du haut, à deux mouvements, ne reçoit rien.
-        assertEquals(1, plan.days[1].items.size)
+        // Un jour lourd à deux mouvements ne reçoit rien.
+        val two = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, ohp)) { listOf(dips) }
+        assertEquals(2, two.days.first { it.name == "Push · lourd" }.items.size)
     }
 
     @Test
-    fun `assistance takes up to two complements and never a main lift`() {
-        val ohp = Prilepin.PlanExercise(9, "Développé militaire", Muscle.EPAULES)
-        val dips = Prilepin.PlanExercise(10, "Dips", Muscle.PECTORAUX)
-        val row = Prilepin.PlanExercise(11, "Rowing barre", Muscle.DOS)
-        val pull = Prilepin.PlanExercise(12, "Tractions", Muscle.DOS)
-        val dbRow = Prilepin.PlanExercise(13, "Rowing haltère", Muscle.DOS)
+    fun `assistance takes one complement per lift and never a main lift`() {
         val lat = Prilepin.PlanExercise(14, "Tirage vertical", Muscle.DOS)
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, pull, squat)) {
             when (it) { bench -> listOf(ohp, dips, squat); pull -> listOf(row, dbRow, lat); else -> emptyList() }
         }
-        // Un complément par mouvement : le premier le jour léger, le second le jour moyen ;
-        // pour les tractions toujours un rowing, jamais un tirage vertical en plus.
-        val lightUpper = plan.days[3]
-        assertEquals(listOf(bench, pull, ohp, row), lightUpper.items.map { it.exercise })   // le squat, objectif, n'est pas un complément
-        val mediumUpper = plan.days[5]
-        assertEquals(listOf(bench, pull, dips, dbRow), mediumUpper.items.map { it.exercise })
-        assertTrue(lightUpper.items.drop(2).all { it.sets == 3 && it.reps == 8 && it.percent == null })
+        val lightPush = plan.days.first { it.name == "Push · léger" }
+        assertEquals(listOf(bench, ohp), lightPush.items.map { it.exercise })          // le squat, objectif, n'est pas un complément
+        val mediumPush = plan.days.first { it.name == "Push · moyen" }
+        assertEquals(listOf(bench, dips), mediumPush.items.map { it.exercise })
+        val lightPull = plan.days.first { it.name == "Pull · léger" }
+        assertEquals(listOf(pull, row), lightPull.items.map { it.exercise })            // toujours un rowing pour un tirage
+        val mediumPull = plan.days.first { it.name == "Pull · moyen" }
+        assertEquals(listOf(pull, dbRow), mediumPull.items.map { it.exercise })
+        assertTrue(lightPush.items.drop(1).all { it.sets == 3 && it.reps == 8 && it.percent == null })
     }
 
     @Test

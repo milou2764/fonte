@@ -176,22 +176,6 @@ object Prilepin {
         val repsGoal: Int? = null
     )
 
-    /** Un jour du programme généré : quels exercices, à quelle dose. */
-    data class PlanDay(
-        val name: String,
-        val percent: Double,
-        val prescription: Prescription,
-        val restSeconds: Int,
-        val exercises: List<PlanExercise>
-    )
-
-    data class Plan(
-        val days: List<PlanDay>,
-        /** Ce que l'usager doit savoir avant de suivre le programme, s'il y a lieu. */
-        val warning: String?
-    ) {
-        val groupLabels: List<String> get() = days.map { it.name.substringBefore(" · ") }.distinct()
-    }
 
     private val LOWER_MUSCLES = setOf(Muscle.QUADRICEPS, Muscle.ISCHIOS, Muscle.FESSIERS, Muscle.MOLLETS)
 
@@ -203,53 +187,44 @@ object Prilepin {
         exercise.muscle in LOWER_MUSCLES || exercise.name.contains("soulevé de terre", ignoreCase = true)
 
     /**
-     * Sépare les exercices en deux groupes qui ne se suivent jamais : bas et haut du
-     * corps quand les deux sont représentés, sinon deux lots par muscle. Le second
-     * groupe reste vide quand tout travaille le même muscle — là, rien ne peut
-     * garantir 48 h de repos sans jour vide.
+     * Les trois familles d'un programme : ce qu'on pousse, ce qu'on tire, ce qui vient
+     * des jambes. C'est l'unité que l'usager arrange en jours (« pull, push, legs, push »)
+     * pour que ce qui lui fait mal ne se suive pas.
      */
-    fun splitGroups(exercises: List<PlanExercise>): Pair<Pair<String, List<PlanExercise>>, Pair<String, List<PlanExercise>>> {
-        val lower = exercises.filter { isLowerBody(it) }
-        val upper = exercises.filter { !isLowerBody(it) }
-        if (lower.isNotEmpty() && upper.isNotEmpty()) {
-            return ("Bas du corps" to lower) to ("Haut du corps" to upper)
-        }
-        // Un seul étage : on alterne les muscles, dans l'ordre où ils apparaissent.
-        val byMuscle = exercises.groupBy { it.muscle }.values.toList()
-        if (byMuscle.size < 2) return ("Groupe A" to exercises) to ("Groupe B" to emptyList())
-        val a = byMuscle.filterIndexed { i, _ -> i % 2 == 0 }.flatten()
-        val b = byMuscle.filterIndexed { i, _ -> i % 2 == 1 }.flatten()
-        return ("Groupe A" to a) to ("Groupe B" to b)
+    enum class Split(val label: String, val short: String) {
+        PUSH("Push", "push"),
+        PULL("Pull", "pull"),
+        LEGS("Legs", "legs")
+    }
+
+    /** L'ordre des jours par défaut : chaque famille un jour lourd, un léger, un moyen, en alternance. */
+    val DEFAULT_LAYOUT: List<Split> = listOf(Split.LEGS, Split.PUSH, Split.PULL, Split.LEGS, Split.PUSH, Split.PULL, Split.LEGS, Split.PUSH, Split.PULL)
+
+    /**
+     * La famille d'un exercice : jambes et soulevé de terre en legs ; dos et biceps en
+     * pull (tractions, rowings, tirages) ; pectoraux, épaules, triceps en push. Les abdos
+     * et le reste vont en push, le jour le moins chargé du dos.
+     */
+    fun splitOf(exercise: PlanExercise): Split = when {
+        isLowerBody(exercise) -> Split.LEGS
+        exercise.muscle == Muscle.DOS || exercise.muscle == Muscle.BICEPS -> Split.PULL
+        exercise.name.lowercase().let { it.startsWith("traction") || it.startsWith("tirage") || it.startsWith("rowing") } -> Split.PULL
+        else -> Split.PUSH
     }
 
     /**
-     * Le programme force : la vague lourd / léger / moyen, appliquée en alternant les
-     * deux groupes — A lourd, B lourd, A léger, B léger, A moyen, B moyen. Un exercice
-     * ne revient ainsi jamais deux jours de suite, ce qui laisse 48 h au muscle si les
-     * jours s'enchaînent.
+     * Ce que l'usager a saisi, « pull, push, legs, push » → la liste de familles ; les
+     * mots inconnus sont ignorés, en français comme en anglais.
      */
-    fun plan(exercises: List<PlanExercise>): Plan {
-        if (exercises.isEmpty()) return Plan(emptyList(), null)
-        val (first, second) = splitGroups(exercises)
-        val groups = listOf(first, second).filter { it.second.isNotEmpty() }
-        val days = FORCE_TEMPLATE.flatMap { wave ->
-            groups.map { (label, members) ->
-                PlanDay(
-                    name = "$label · ${wave.name.lowercase()}",
-                    percent = wave.percent,
-                    prescription = wave.prescription,
-                    restSeconds = wave.restSeconds,
-                    exercises = members
-                )
+    fun parseLayout(text: String): List<Split> = text.lowercase().split(',', ';', ' ', '/', '-', '\n')
+        .mapNotNull {
+            when (it.trim()) {
+                "push", "pousser", "poussé", "pousse" -> Split.PUSH
+                "pull", "tirer", "tirage", "tiré" -> Split.PULL
+                "legs", "leg", "jambes", "jambe", "bas" -> Split.LEGS
+                else -> null
             }
         }
-        val warning = if (groups.size < 2) {
-            val muscle = exercises.first().muscle?.label?.lowercase() ?: "muscle"
-            "Tous les exercices choisis travaillent le même groupe ($muscle) : les jours " +
-                "s'enchaînent sur ce muscle, laisse au moins un jour de repos entre deux séances."
-        } else null
-        return Plan(days, warning)
-    }
 
     private const val OPTIMAL_TOLERANCE = 2
     private const val MAX_SETS = 8
