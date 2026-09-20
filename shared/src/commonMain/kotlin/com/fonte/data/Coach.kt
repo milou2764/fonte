@@ -246,6 +246,7 @@ object Coach {
         "Dernière série « au max » : au maximum de répétitions propres en gardant 1 à 2 en réserve (RIR 1–2), jamais à l'échec. Si l'estimation de force qui en sort dépasse la référence d'au moins 2,5 %, la référence monte et les charges suivent ; une bonne journée à +1 rep ne change rien.",
         "Échec deux séances de suite sur un mouvement : sa référence baisse de 10 % (remise à zéro de Wendler et Rippetoe).",
         "Compléments (3 × 8 à charge libre, 2 × 8 pendant les cycles de volume) : 1 à 3 reps en réserve ; on monte la charge quand toutes les séries sont propres, pas besoin de chercher l'échec. Ils soutiennent les mouvements visés, ils ne sont pas des objectifs.",
+        "Jour léger à 70 % au bas de la zone : sous 70 %, un intermédiaire ne gagne plus de force (Schoenfeld 2017). Une famille qui récupère bien peut passer en lourd / moyen / moyen.",
         "Blocs : 3 cycles de volume (intensité −10 points, plancher 65 %, dose prise dans la zone Prilepin correspondante), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
         "Soulevé de terre : jamais plus de 4 reps par série ni de série au max (trop coûteux : sa référence progresse par les retests), bas de la fourchette de Prilepin le jour lourd, 3 × 4 le jour moyen, roumain à charge libre le jour léger.",
         "La série au max s'éteint sous 70 % du 1RM : sur un jour léger elle ne dirait rien de la force.",
@@ -303,6 +304,8 @@ object Coach {
         layout: List<Prilepin.Split> = emptyList(),
         /** Durée visée par séance, en minutes ; null = la dose minimale. */
         targetMinutes: Int? = null,
+        /** La vague de chaque famille ; absente = classique (lourd / léger / moyen). */
+        waves: Map<Prilepin.Split, Prilepin.Wave> = emptyMap(),
         /** D'autres exercices de la même famille, pour remplir une séance longue. */
         fallbackFor: (Prilepin.PlanExercise) -> List<Prilepin.PlanExercise> = { emptyList() },
         assistanceFor: (Prilepin.PlanExercise) -> List<Prilepin.PlanExercise>
@@ -393,8 +396,9 @@ object Coach {
          * charge libre (variantes), tant qu'il reste des minutes. Jamais un jour lourd
          * à plus de compléments qu'il n'en faut : la fatigue va aux mouvements visés.
          */
-        fun fill(day: CoachDay, members: List<Prilepin.PlanExercise>, rest: Int): CoachDay {
-            val target = targetMinutes ?: return day
+        fun fill(day: CoachDay, members: List<Prilepin.PlanExercise>, rest: Int, light: Boolean = false): CoachDay {
+            // Un jour léger doit rester court : on ne le remplit qu'à la moitié de la cible.
+            val target = targetMinutes?.let { if (light) it / 2 else it } ?: return day
             var items = day.items
             val pool = (members.flatMap { assistanceFor(it) } + members.flatMap { fallbackFor(it) })
                 .distinctBy { it.id }
@@ -416,7 +420,7 @@ object Coach {
                 val mains = members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = !isDeadlift(it.name)) } + enduranceLines(members)
                 CoachDay("${split.label} · 3 × 5", mains + assistance(members, 90, mains, slot = 0))
             } else {
-                val wave = Prilepin.FORCE_TEMPLATE[pass]
+                val wave = Prilepin.waveDays(waves[split] ?: Prilepin.Wave.CLASSIQUE)[pass]
                 val heavy = wave.name == "Lourd"
                 val mains = members.flatMap { mainItems(it, wave, amrap = heavy) } +
                     (if (heavy) emptyList() else enduranceLines(members))
@@ -428,10 +432,10 @@ object Coach {
                     members.size == 1 -> assistance(members, 120, mains, 0).map { it.copy(sets = 3, reps = 6) }
                     else -> emptyList()
                 }
-                fill(CoachDay("${split.label} · ${wave.name.lowercase()}", mains + extras), members, 90)
+                fill(CoachDay("${split.label} · ${wave.name.lowercase()}", mains + extras), members, 90, light = wave.name == "Léger")
             }
         }
-        val shortDays = targetMinutes?.let { t -> days.filter { it.estimatedMinutes < t - 10 } }.orEmpty()
+        val shortDays = targetMinutes?.let { t -> days.filter { !it.name.endsWith("léger") && it.estimatedMinutes < t - 10 } }.orEmpty()
 
         val durationWarning = if (shortDays.isNotEmpty())
             "Pas assez de compléments au catalogue pour remplir ${shortDays.joinToString(", ") { it.name }} jusqu'à $targetMinutes min : ajoute des exercices, ou accepte des séances plus courtes."

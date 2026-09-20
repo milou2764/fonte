@@ -57,12 +57,13 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
 
     var layout by remember { mutableStateOf(listOf<Prilepin.Split>()) }
     var minutes by remember { mutableStateOf(60) }
+    var waves by remember { mutableStateOf(mapOf<Prilepin.Split, Prilepin.Wave>()) }
     var selected by remember { mutableStateOf(if (fromGoals) goalIds else bigLifts + goalIds) }
     var query by remember { mutableStateOf("") }
 
     val selectedIds = remember(exercises, selected) { exercises.map { it.id }.filter { it in selected } }
-    val plan: CoachPlan = remember(fromGoals, layout, minutes, selectedIds) {
-        if (fromGoals) Repo.goalPlan(layout, minutes) else Repo.prilepinPreview(selectedIds, layout, minutes)
+    val plan: CoachPlan = remember(fromGoals, layout, minutes, selectedIds, waves) {
+        if (fromGoals) Repo.goalPlan(layout, minutes, waves) else Repo.prilepinPreview(selectedIds, layout, minutes, waves)
     }
 
     Column(
@@ -111,6 +112,31 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                             )
                         }
                         TextButton(onClick = { layout = emptyList() }) { Text("Effacer") }
+                    }
+                }
+            }
+
+            Section("VAGUE PAR FAMILLE") {
+                Text(
+                    "Lourd, léger, moyen ménage la récupération. Une famille qui récupère bien peut " +
+                        "passer en lourd, moyen, moyen : trois jours qui font progresser la force.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Prilepin.Split.entries.forEach { split ->
+                    val current = waves[split] ?: Prilepin.Wave.CLASSIQUE
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                        Text(split.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.size(width = 64.dp, height = 24.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Prilepin.Wave.entries.forEach { wave ->
+                                FilterChip(
+                                    selected = current == wave,
+                                    onClick = { waves = waves + (split to wave) },
+                                    label = { Text(wave.label) }
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -209,7 +235,7 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 text = "Créer le programme",
                 enabled = plan.days.isNotEmpty(),
                 onClick = {
-                    val id = if (fromGoals) Repo.createGoalProgram(plan) else Repo.createPrilepinProgram(selectedIds, layout, minutes)
+                    val id = if (fromGoals) Repo.createGoalProgram(plan) else Repo.createPrilepinProgram(selectedIds, layout, minutes, waves)
                     onCreated(id)
                 }
             )

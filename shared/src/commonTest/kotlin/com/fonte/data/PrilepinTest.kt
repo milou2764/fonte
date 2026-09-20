@@ -109,12 +109,16 @@ class PrilepinTest {
         assertEquals(3, Prilepin.FORCE_TEMPLATE.size)
         for (day in Prilepin.FORCE_TEMPLATE) {
             val verdict = Prilepin.assess(day.percent, day.prescription.sets, day.prescription.reps)!!
-            assertEquals(PrilepinStatus.OPTIMAL, verdict.status, day.name)
+            // Le jour léger vise le bas de sa zone, pas l'optimum : il doit rester court.
+            if (day.name == "Léger") assertTrue(verdict.good, day.name) else assertEquals(PrilepinStatus.OPTIMAL, verdict.status, day.name)
             assertTrue(day.restSeconds >= 60, day.name)
         }
         // Plus c'est lourd, plus on récupère.
         val rests = Prilepin.FORCE_TEMPLATE.associate { it.name to it.restSeconds }
         assertTrue(rests["Lourd"]!! > rests["Moyen"]!! && rests["Moyen"]!! > rests["Léger"]!!)
+        val light = Prilepin.FORCE_TEMPLATE.first { it.name == "Léger" }
+        assertEquals(70.0, light.percent, 0.0)
+        assertEquals(12, light.prescription.total)       // bas de la zone moyenne
     }
 
     @Test

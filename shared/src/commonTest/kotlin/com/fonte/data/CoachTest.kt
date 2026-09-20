@@ -163,7 +163,8 @@ class CoachTest {
         assertEquals(listOf("Legs · lourd", "Push · lourd", "Pull · lourd", "Legs · léger", "Push · léger", "Pull · léger", "Legs · moyen", "Push · moyen", "Pull · moyen"), plan.days.map { it.name })
         assertTrue(plan.days[0].items.single().amrap)
         assertFalse(plan.days[3].items.single().amrap)          // léger
-        assertEquals(65.0, plan.days[3].items.single().percent!!, 0.0)
+        assertEquals(70.0, plan.days[3].items.single().percent!!, 0.0)
+        assertEquals(12, plan.days[3].items.single().let { it.sets * it.reps })   // bas de la zone moyenne
         plan.days.zipWithNext().forEach { (a, b) ->
             assertTrue(a.items.map { it.exercise.id }.intersect(b.items.map { it.exercise.id }.toSet()).isEmpty())
         }
@@ -177,7 +178,7 @@ class CoachTest {
         assertEquals(listOf("Pull · lourd", "Push · lourd", "Legs · lourd", "Push · léger"), plan.days.map { it.name })
         assertEquals(pull, plan.days[0].items.single().exercise)
         assertEquals(deadlift, plan.days[2].items.single().exercise)
-        assertEquals(65.0, plan.days[3].items.single().percent!!, 0.0)
+        assertEquals(70.0, plan.days[3].items.single().percent!!, 0.0)
         assertNull(plan.warning)
     }
 
@@ -283,7 +284,9 @@ class TargetDurationTest {
         ) { emptyList() }
         assertNull(plan.warning)
         plan.days.forEach { day ->
-            assertTrue(day.estimatedMinutes in 50..70, "${day.name} ${day.estimatedMinutes} min")
+            // Le jour léger reste court, à la moitié de la cible ; les autres s'en approchent.
+            val range = if (day.name.endsWith("léger")) 20..40 else 50..70
+            assertTrue(day.estimatedMinutes in range, "${day.name} ${day.estimatedMinutes} min")
             assertTrue(day.items.size > 1)
         }
     }
@@ -298,5 +301,30 @@ class TargetDurationTest {
     fun `a short catalogue leaves days short and says so`() {
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench), targetMinutes = 90) { emptyList() }
         assertTrue(plan.warning!!.contains("90 min"))
+    }
+
+    private val pull = Prilepin.PlanExercise(12, "Tractions", Muscle.DOS)
+
+    @Test
+    fun `a sustained wave replaces the light day by a second medium day for that family only`() {
+        val plan = Coach.plan(
+            StrengthLevel.INTERMEDIAIRE, listOf(bench, pull),
+            waves = mapOf(Prilepin.Split.PUSH to Prilepin.Wave.SOUTENUE)
+        ) { emptyList() }
+        assertEquals(listOf("Push · lourd", "Pull · lourd", "Push · moyen", "Pull · léger", "Push · moyen", "Pull · moyen"), plan.days.map { it.name })
+        assertEquals(75.0, plan.days[2].items.single().percent!!, 0.0)
+        assertEquals(75.0, plan.days[4].items.single().percent!!, 0.0)
+        assertEquals(70.0, plan.days[3].items.single().percent!!, 0.0)
+    }
+
+    @Test
+    fun `a light day is only filled to half the target and never reported short`() {
+        val extras = (20L..30L).map { Prilepin.PlanExercise(it, "Push $it", Muscle.PECTORAUX) }
+        val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench), targetMinutes = 60, fallbackFor = { extras }) { emptyList() }
+        val light = plan.days.first { it.name.endsWith("léger") }
+        val medium = plan.days.first { it.name.endsWith("moyen") }
+        assertTrue(light.estimatedMinutes <= 40, "léger ${light.estimatedMinutes}")
+        assertTrue(medium.estimatedMinutes >= 50, "moyen ${medium.estimatedMinutes}")
+        assertTrue(plan.warning?.contains("léger") != true)
     }
 }

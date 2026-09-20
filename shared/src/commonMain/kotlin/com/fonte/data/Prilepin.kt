@@ -160,9 +160,26 @@ object Prilepin {
      */
     val FORCE_TEMPLATE: List<TemplateDay> = listOf(
         TemplateDay("Lourd", 85.0, suggestions(85.0).first(), restSeconds = 180),
-        TemplateDay("Léger", 65.0, suggestions(65.0).first(), restSeconds = 90),
+        // Le jour léger à 70 %, au bas de la zone moyenne : sous 70 %, un intermédiaire
+        // ne gagne plus de force (Schoenfeld 2017) ; il reste court, mais il compte.
+        TemplateDay("Léger", 70.0, lowSuggestion(70.0) ?: suggestions(70.0).first(), restSeconds = 90),
         TemplateDay("Moyen", 75.0, suggestions(75.0).first(), restSeconds = 120)
     )
+
+    /**
+     * La vague d'une famille : lourd / léger / moyen par défaut, ou lourd / moyen / moyen
+     * pour une famille qui récupère bien — le jour léger existe pour ménager la
+     * récupération, et s'il n'y a rien à ménager il n'a pas à être léger.
+     */
+    enum class Wave(val label: String, val detail: String) {
+        CLASSIQUE("Lourd · léger · moyen", "un jour léger pour récupérer entre le lourd et le moyen"),
+        SOUTENUE("Lourd · moyen · moyen", "pas de jour léger : pour une famille qui récupère bien")
+    }
+
+    fun waveDays(wave: Wave): List<TemplateDay> = when (wave) {
+        Wave.CLASSIQUE -> FORCE_TEMPLATE
+        Wave.SOUTENUE -> listOf(FORCE_TEMPLATE[0], FORCE_TEMPLATE[2], FORCE_TEMPLATE[2])
+    }
 
     /** Les mouvements de force classiques, proposés d'office dans le programme type. */
     val BIG_LIFTS = listOf("Squat", "Développé couché", "Soulevé de terre", "Développé militaire")
