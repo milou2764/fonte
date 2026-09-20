@@ -126,9 +126,9 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 Spacer(Modifier.height(10.dp))
                 Prilepin.Split.entries.forEach { split ->
                     val current = waves[split] ?: Prilepin.Wave.CLASSIQUE
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                        Text(split.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.size(width = 64.dp, height = 24.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        Text(split.label, style = MaterialTheme.typography.titleMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Prilepin.Wave.entries.forEach { wave ->
                                 FilterChip(
                                     selected = current == wave,
