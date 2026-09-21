@@ -86,12 +86,14 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Section(S.t("ordre_des_jours")) {
+            Section(
+                S.t("ordre_des_jours"),
+                info = S.t("par_defaut_legs_push_pull_en") + S.t("compose_ton_propre_ordre_en_appuyant") + " " +
+                    S.t("chaque_passage_d_une_famille_prend")
+            ) {
                 Text(
-                    if (layout.isEmpty()) S.t("par_defaut_legs_push_pull_en") +
-                        S.t("compose_ton_propre_ordre_en_appuyant")
-                    else S.t("chaque_passage_d_une_famille_prend"),
-                    style = MaterialTheme.typography.bodyMedium,
+                    if (layout.isEmpty()) S.t("par_defaut_court") else S.t("chaque_passage_d_une_famille_prend"),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(10.dp))
@@ -118,14 +120,10 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 }
             }
 
-            Section(S.t("vague_par_famille")) {
-                Text(
-                    S.t("lourd_leger_moyen_menage_la_recuperation") +
-                        S.t("passer_en_lourd_moyen_moyen_trois"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(10.dp))
+            Section(
+                S.t("vague_par_famille"),
+                info = S.t("lourd_leger_moyen_menage_la_recuperation") + S.t("passer_en_lourd_moyen_moyen_trois")
+            ) {
                 Prilepin.Split.entries.forEach { split ->
                     val current = waves[split] ?: Prilepin.Wave.CLASSIQUE
                     Column(Modifier.padding(vertical = 4.dp)) {
@@ -143,30 +141,19 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 }
             }
 
-            Section(S.t("duree_visee_par_seance")) {
+            Section(S.t("duree_visee_par_seance"), info = S.t("les_jours_sont_completes_avec_d")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DURATIONS.forEach { m ->
                         FilterChip(selected = minutes == m, onClick = { minutes = m }, label = { Text(Duration.label(m).removePrefix("~")) })
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    S.t("les_jours_sont_completes_avec_d"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             if (!fromGoals) {
-                Section(S.f("mouvements", selected.size, S.p("choisis", selected.size))) {
-                    if (goalIds.isNotEmpty()) {
-                        Text(
-                            S.t("tes_objectifs_en_cours_sont_coches"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(6.dp))
-                    }
+                Section(
+                    S.f("mouvements", selected.size, S.p("choisis", selected.size)),
+                    info = if (goalIds.isNotEmpty()) S.t("tes_objectifs_en_cours_sont_coches") else null
+                ) {
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
@@ -247,14 +234,22 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun Section(title: String, info: String? = null, content: @Composable () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                if (info != null) InfoTip(title = title.lowercase().replaceFirstChar { it.uppercase() }, text = info)
+            }
             Spacer(Modifier.height(8.dp))
             content()
         }

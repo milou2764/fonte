@@ -3,6 +3,17 @@ package com.fonte.i18n
 /** English texts. Keys missing here fall back to French. */
 object En {
     val strings: Map<String, String> = mapOf(
+        "compris" to "Got it",
+        "methodes_et_sources_2" to "Methods and sources",
+        "pas_encore_de_mesure_enregistre" to "No measurement yet: log your meals and weigh yourself.",
+        "par_defaut_court" to "Default: legs, push, pull alternating, three passes each.",
+        "blocs_actifs" to "Volume, strength and deloads, cycle after cycle",
+        "blocs_desactives" to "Lines are read as written",
+        "blocs_volume_force" to "Volume / strength blocks",
+        "charge_libre_courte" to "No prescribed load: your last set's load will be suggested.",
+        "tableau_de_prilepin_2" to "Prilepin's table",
+        "recherche_youtube" to "YouTube search, always up to date",
+        "besoins_caloriques_court" to "Maintenance, weight goal and macros, computed from your profile.",
         "onglet_aujourd_hui" to "Today",
         "onglet_seance" to "Session",
         "onglet_nutrition" to "Nutrition",

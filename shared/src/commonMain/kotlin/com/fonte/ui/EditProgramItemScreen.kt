@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import com.fonte.data.Coach
 import com.fonte.data.LoadKind
 import com.fonte.data.Prilepin
@@ -161,12 +162,18 @@ fun EditProgramItemScreen(
             Spacer(Modifier.height(14.dp))
 
             when (kind) {
-                LoadKind.LIBRE -> Text(
-                    S.t("aucune_charge_prescrite_poids_du_corps") +
-                        S.t("l_application_proposera_celle_de_ta"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                LoadKind.LIBRE -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        S.t("charge_libre_courte"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    InfoTip(
+                        title = S.t("charge_libre_2"),
+                        text = S.t("aucune_charge_prescrite_poids_du_corps") + S.t("l_application_proposera_celle_de_ta")
+                    )
+                }
 
                 LoadKind.POURCENT -> {
                     OutlinedTextField(
@@ -367,11 +374,15 @@ private fun PrilepinCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(14.dp)) {
-            Text(
-                S.t("tableau_de_prilepin"),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    S.t("tableau_de_prilepin"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                InfoTip(title = S.t("tableau_de_prilepin_2"), text = Coach.PRILEPIN_CAVEAT)
+            }
             Spacer(Modifier.height(6.dp))
             if (zone == null) {
                 Text(
@@ -399,12 +410,6 @@ private fun PrilepinCard(
                         suggestions.firstOrNull { it.label == picked }?.let(onPick)
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    Coach.PRILEPIN_CAVEAT,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }

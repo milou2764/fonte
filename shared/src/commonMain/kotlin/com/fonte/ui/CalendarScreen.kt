@@ -86,7 +86,15 @@ fun CalendarScreen(onBack: () -> Unit) {
         TopBar(
             title = S.t("carnet_de_suivi"),
             subtitle = S.t("jours_d_entrainement_volume_et_intensite"),
-            onBack = onBack
+            onBack = onBack,
+            actions = {
+                InfoTip(
+                    title = S.t("carnet_de_suivi"),
+                    text = S.t("plus_la_case_est_vive_plus") +
+                        S.f("le_point_signale_une_journee_lourde", Math.round(HEAVY_INTENSITY * 100)) +
+                        S.t("du_maximum_ou_plus_en_moyenne")
+                )
+            }
         )
 
         Column(
@@ -137,15 +145,6 @@ fun CalendarScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(14.dp))
             MonthSummary(days.values)
-
-            Spacer(Modifier.height(14.dp))
-            Text(
-                S.t("plus_la_case_est_vive_plus") +
-                    S.f("le_point_signale_une_journee_lourde", Math.round(HEAVY_INTENSITY * 100)) +
-                    S.t("du_maximum_ou_plus_en_moyenne"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
 
             Spacer(Modifier.height(20.dp))
             selected?.let { date ->

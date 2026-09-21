@@ -284,12 +284,7 @@ fun OneRmDetailScreen(
 
             item {
                 Spacer(Modifier.height(22.dp))
-                Text(
-                    S.t("tous_les_points"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(4.dp))
+                SectionHeading(S.t("tous_les_points"), info = S.t("appui_long_sur_un_point_pour"))
             }
 
             itemsIndexed(points, key = { _, point -> point.id }) { index, point ->
@@ -301,15 +296,7 @@ fun OneRmDetailScreen(
                 )
             }
 
-            item {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    S.t("appui_long_sur_un_point_pour"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(16.dp))
-            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {

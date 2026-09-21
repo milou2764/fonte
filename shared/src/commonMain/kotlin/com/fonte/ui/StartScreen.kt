@@ -75,7 +75,13 @@ fun StartScreen(
         TopBar(
             title = S.t("bien_demarrer"),
             subtitle = if (state.complete) S.t("tout_est_en_place") else state.label,
-            onBack = onBack
+            onBack = onBack,
+            actions = {
+                InfoTip(
+                    title = S.t("bien_demarrer"),
+                    text = S.t("cinq_etapes_dans_l_ordre_que") + S.t("des_series_des_maintenant_et_revenir")
+                )
+            }
         )
 
         Column(
@@ -90,12 +96,6 @@ fun StartScreen(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.secondary,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
-            )
-            Text(
-                S.t("cinq_etapes_dans_l_ordre_que") +
-                    S.t("des_series_des_maintenant_et_revenir"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(2.dp))
 

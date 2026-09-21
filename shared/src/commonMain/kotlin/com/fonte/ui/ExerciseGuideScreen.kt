@@ -76,9 +76,10 @@ fun ExerciseGuideScreen(exerciseId: Long, onBack: () -> Unit) {
             // mouvement complète le dessin fixe.
             PrimaryButton(text = S.t("voir_le_mouvement_en_video"), onClick = { openUrl(ExerciseGuides.videoSearchUrl(name)) })
             Text(
-                S.t("ouvre_youtube_sur_une_recherche_du"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                S.t("recherche_youtube"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp)
             )
             Spacer(Modifier.height(12.dp))
         }

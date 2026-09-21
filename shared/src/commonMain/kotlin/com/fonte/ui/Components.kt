@@ -29,6 +29,15 @@ import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Surface
@@ -231,6 +240,57 @@ fun SmallTile(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+/**
+ * Un « ? » discret qui ouvre l'explication dans une boîte : le texte n'occupe
+ * l'écran que quand on le demande, la première fois surtout.
+ */
+@Composable
+fun InfoTip(title: String, text: String, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .clickable { open = true }
+            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "?",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(title) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(text, style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(S.t("compris")) } }
+        )
+    }
+}
+
+/** Titre de section en petites capitales, avec au besoin un « ? » qui ouvre l'explication. */
+@Composable
+fun SectionHeading(text: String, info: String? = null, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (info != null) {
+            Spacer(Modifier.width(8.dp))
+            InfoTip(title = text.lowercase().replaceFirstChar { it.uppercase() }, text = info)
         }
     }
 }

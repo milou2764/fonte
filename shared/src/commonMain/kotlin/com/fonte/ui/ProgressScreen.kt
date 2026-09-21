@@ -129,16 +129,6 @@ fun ProgressScreen(
     }
 }
 
-@Composable
-fun SectionHeading(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(Modifier.height(10.dp))
-}
-
 /** « 2 en cours · 1 atteint » — ce qui reste à faire avant ce qui est fait. */
 fun goalLabel(reached: Int, total: Int): String? {
     if (total == 0) return null

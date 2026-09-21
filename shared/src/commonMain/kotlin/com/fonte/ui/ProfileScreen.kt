@@ -181,15 +181,12 @@ fun ProfileScreen(onBack: (() -> Unit)?, onWeigh: () -> Unit, onNutrition: () ->
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(
+                    SectionHeading(
                         S.t("besoins_caloriques"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        info = S.t("maintenance_calculee_depuis_ton_profil_et") + S.t("masse_et_vitesse_l_app_remplit")
                     )
-                    Spacer(Modifier.height(6.dp))
                     Text(
-                        S.t("maintenance_calculee_depuis_ton_profil_et") +
-                            S.t("masse_et_vitesse_l_app_remplit"),
+                        S.t("besoins_caloriques_court"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -307,12 +308,17 @@ fun ProgramDetailScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                if (current.periodized) phase.detail
-                                else S.t("blocs_volume_force_et_decharges_desactives"),
-                                style = MaterialTheme.typography.bodyMedium,
+                                if (current.periodized) S.t("blocs_actifs") else S.t("blocs_desactives"),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        InfoTip(
+                            title = S.t("blocs_volume_force"),
+                            text = (if (current.periodized) phase.detail + "\n\n" else "") +
+                                S.t("blocs_3_cycles_de_volume_memes") + "\n\n" + S.t("blocs_volume_force_et_decharges_desactives")
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Switch(
                             checked = current.periodized,
                             onCheckedChange = {

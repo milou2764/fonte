@@ -70,7 +70,17 @@ fun VamevalScreen(
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = S.t("vameval"), subtitle = S.t("palier_et_vitesse_maximale_aerobie"), onBack = onBack)
+        TopBar(
+            title = S.t("vameval"),
+            subtitle = S.t("palier_et_vitesse_maximale_aerobie"),
+            onBack = onBack,
+            actions = {
+                InfoTip(
+                    title = S.t("vameval"),
+                    text = S.f("protocole_retenu_depart_a_km_h", fmtWeight(VAMEVAL_FIRST_SPEED)) + S.t("puis_0_5_km_h_de")
+                )
+            }
+        )
 
         LazyColumn(
             Modifier.weight(1f),
@@ -104,37 +114,13 @@ fun VamevalScreen(
             }
 
             if (tests.isNotEmpty()) {
-                item {
-                    Text(
-                        S.t("tous_les_tests"),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(4.dp))
-                }
+                item { SectionHeading(S.t("tous_les_tests"), info = S.t("appui_long_sur_un_test_pour")) }
                 items(tests, key = { it.id }) { test ->
                     TestRow(test = test, onLongClick = { toDelete = test })
                 }
-                item {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        S.t("appui_long_sur_un_test_pour"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
 
-            item {
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    S.f("protocole_retenu_depart_a_km_h", fmtWeight(VAMEVAL_FIRST_SPEED)) +
-                        S.t("puis_0_5_km_h_de"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(16.dp))
-            }
+            item { Spacer(Modifier.height(16.dp)) }
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {

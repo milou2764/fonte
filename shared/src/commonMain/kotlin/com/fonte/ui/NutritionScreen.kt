@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.AlertDialog
 import com.fonte.data.ActivityLevel
 import com.fonte.data.EnergyEstimate
 import com.fonte.data.MacroSplit
@@ -265,31 +266,49 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                             toast(S.f("objectifs_mis_a_jour_kcal", fmtInt(estimate.target)))
                         }
                     )
-                    Text(
-                        S.t("ecrit_les_objectifs_calories_proteines_lipides") +
-                            S.t("tu_peux_les_corriger_a_la"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(
+                            S.t("tu_peux_les_corriger_a_la").trim(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        InfoTip(
+                            title = S.t("appliquer_comme_objectifs"),
+                            text = S.t("ecrit_les_objectifs_calories_proteines_lipides") + S.t("tu_peux_les_corriger_a_la")
+                        )
+                    }
                 }
             }
 
-            Card(S.t("methodes_et_sources")) {
-                Nutrition.SOURCES.forEach { source ->
-                    Text(
-                        "· $source",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    S.t("ces_estimations_se_trompent_couramment_de") +
-                        S.t("medical_en_particulier_pour_un_deficit"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            // Les sources et la mise en garde s'ouvrent à la demande : elles ne changent pas d'une visite à l'autre.
+            var sourcesOpen by remember { mutableStateOf(false) }
+            TextButton(onClick = { sourcesOpen = true }, modifier = Modifier.fillMaxWidth()) { Text(S.t("methodes_et_sources_2")) }
+            if (sourcesOpen) {
+                AlertDialog(
+                    onDismissRequest = { sourcesOpen = false },
+                    title = { Text(S.t("methodes_et_sources_2")) },
+                    text = {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Text(
+                                S.t("ces_estimations_se_trompent_couramment_de") + S.t("medical_en_particulier_pour_un_deficit"),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Nutrition.SOURCES.forEach { source ->
+                                Text(
+                                    "· $source",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 6.dp)
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { sourcesOpen = false }) { Text(S.t("compris")) } }
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -299,7 +318,12 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
 
 @Composable
 private fun MaintenanceCard(e: EnergyEstimate, activityDefaulted: Boolean, mode: MaintenanceMode) {
-    Card(if (mode == MaintenanceMode.OBSERVEE) S.t("maintenance_observee") else S.t("maintenance_formule")) {
+    Card(
+        if (mode == MaintenanceMode.OBSERVEE) S.t("maintenance_observee") else S.t("maintenance_formule"),
+        info = S.t("les_minutes_viennent_de_tes_seances") +
+            (if (e.trainingMinutesPerWeek == Nutrition.DEFAULT_TRAINING_MINUTES_PER_WEEK) S.t("aucune_3_1_h_par_defaut") else "") +
+            S.t("estimation_a_10_les_pesees_diront")
+    ) {
         Text(
             S.f("kcal_jour_2", fmtInt(e.maintenance)),
             style = MaterialTheme.typography.headlineMedium,
@@ -323,26 +347,21 @@ private fun MaintenanceCard(e: EnergyEstimate, activityDefaulted: Boolean, mode:
             S.f("seances_min_sem_a_met", e.trainingMinutesPerWeek, fmtWeight(Nutrition.TRAINING_MET)),
             S.f("kcal_j_2", fmtInt(e.trainingKcalPerDay))
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            S.t("les_minutes_viennent_de_tes_seances") +
-                (if (e.trainingMinutesPerWeek == Nutrition.DEFAULT_TRAINING_MINUTES_PER_WEEK) S.t("aucune_3_1_h_par_defaut") else "") +
-                S.t("estimation_a_10_les_pesees_diront"),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
 /** La maintenance que les données montrent, et le choix formule / observée. */
 @Composable
 private fun ObservationCard(o: Observation?, mode: MaintenanceMode, onMode: (MaintenanceMode) -> Unit) {
-    Card(S.f("maintenance_observee_jours", Nutrition.OBSERVATION_DAYS)) {
+    Card(
+        S.f("maintenance_observee_jours", Nutrition.OBSERVATION_DAYS),
+        info = S.t("enregistre_tes_plats_et_pese_toi") +
+            S.t("l_app_mesurera_ta_vraie_maintenance") +
+            S.t("hall_2011_et_remplacera_la_formule")
+    ) {
         if (o == null) {
             Text(
-                S.t("enregistre_tes_plats_et_pese_toi") +
-                    S.t("l_app_mesurera_ta_vraie_maintenance") +
-                    S.t("hall_2011_et_remplacera_la_formule"),
+                S.t("pas_encore_de_mesure_enregistre"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -376,7 +395,10 @@ private fun ObservationCard(o: Observation?, mode: MaintenanceMode, onMode: (Mai
 /** Le bilan de la quinzaine : vitesse réelle contre vitesse visée, et la correction. */
 @Composable
 private fun CheckinCard(checkin: com.fonte.data.Checkin, onApply: () -> Unit) {
-    Card(if (checkin.days >= 7) S.f("bilan_derniers_jours", checkin.days) else S.t("bilan")) {
+    Card(
+        if (checkin.days >= 7) S.f("bilan_derniers_jours", checkin.days) else S.t("bilan"),
+        info = S.f("au_plus_kcal_par_bilan_pour", Nutrition.MAX_ADJUSTMENT) + S.t("les_macros_sont_recalculees")
+    ) {
         Line(S.t("vise"), S.f("kg_sem", signed1(checkin.expectedKgPerWeek)))
         if (checkin.weighIns > 0) {
             Line(S.f("constate_pesees", checkin.weighIns), if (checkin.weighIns >= 3) S.f("kg_sem", signed1(checkin.actualKgPerWeek)) else "—")
@@ -390,13 +412,6 @@ private fun CheckinCard(checkin: com.fonte.data.Checkin, onApply: () -> Unit) {
         if (checkin.adjust) {
             Spacer(Modifier.height(10.dp))
             PrimaryButton(text = S.f("ajuster_la_cible_a_kcal", fmtInt(checkin.newTarget)), onClick = onApply)
-            Text(
-                S.f("au_plus_kcal_par_bilan_pour", Nutrition.MAX_ADJUSTMENT) +
-                    S.t("les_macros_sont_recalculees"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp)
-            )
         }
     }
 }
@@ -479,16 +494,15 @@ private fun TargetCard(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(
-            "${split.label} · ${split.rationale}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        Text(
-            S.f("source", split.source),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(
+                split.label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            InfoTip(title = split.label, text = split.rationale + "\n\n" + S.f("source", split.source))
+        }
         if (macros.proteinPct > split.proteinPct || macros.fatPct > split.fatPct) {
             Text(
                 S.f("les_planchers_en_g_kg_proteines", fmtWeight(Nutrition.proteinPerKg(e.deficit))) +
@@ -522,14 +536,22 @@ private fun TargetCard(
 }
 
 @Composable
-private fun Card(title: String, content: @Composable () -> Unit) {
+private fun Card(title: String, info: String? = null, content: @Composable () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                if (info != null) InfoTip(title = title.lowercase().replaceFirstChar { it.uppercase() }, text = info)
+            }
             Spacer(Modifier.height(8.dp))
             content()
         }
