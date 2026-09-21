@@ -219,6 +219,34 @@ object Repo {
         db.rawQuery("SELECT DISTINCT day FROM pr_attempt WHERE day BETWEEN ? AND ?", arrayOf(from, to))
             .use { c -> c.mapAll { it.getString(0) }.toSet() }
 
+    /**
+     * Les records à proposer d'un appui : les objectifs en cours d'abord, puis la
+     * dernière tentative et la meilleure série connue des exercices les plus pratiqués.
+     */
+    fun prCandidates(): List<PrCandidate> {
+        val out = mutableListOf<PrCandidate>()
+        val seen = mutableSetOf<Long>()
+        for (goal in goals().filter { !it.reached }) {
+            val reps = goal.targetReps ?: 1
+            val weight = goal.targetWeight ?: 0.0
+            out += PrCandidate(goal.exerciseId, goal.exerciseName, reps, weight, PrCandidate.Source.OBJECTIF)
+            seen += goal.exerciseId
+        }
+        for (exercise in exercisesByUsage().filter { it.sessionCount > 0 }.take(8)) {
+            if (exercise.id in seen) continue
+            val last = lastPrAttempt(exercise.id)
+            if (last != null) {
+                out += PrCandidate(exercise.id, exercise.name, maxOf(last.targetReps, last.resultReps), maxOf(last.targetWeight, last.resultWeight), PrCandidate.Source.TENTATIVE)
+                seen += exercise.id
+                continue
+            }
+            val best = bestSetForOneRm(exercise.id) ?: continue
+            out += PrCandidate(exercise.id, exercise.name, best.reps, best.weight, PrCandidate.Source.SERIE)
+            seen += exercise.id
+        }
+        return out
+    }
+
     /** La dernière tentative sur l'exercice : de quoi pré-remplir la prochaine. */
     fun lastPrAttempt(exerciseId: Long): PrAttempt? =
         db.rawQuery(

@@ -111,7 +111,7 @@ private fun AppRoot() {
                             onPickReps = { exerciseId -> nav.push(Screen.PickReps(id, exerciseId)) },
                             onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) },
                             onPrograms = { nav.push(Screen.Programs) },
-                            onBeatRecord = { nav.push(Screen.PickPrExercise) }
+                            onBeatRecord = { nav.push(Screen.PrPick) }
                         )
                     }
 
@@ -230,6 +230,12 @@ private fun AppRoot() {
                     onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) }
                 )
 
+                Screen.PrPick -> PrPickScreen(
+                    onBack = { nav.pop() },
+                    onPick = { c -> nav.push(Screen.PrAttempt(c.exerciseId, c.reps, c.weight)) },
+                    onOther = { nav.push(Screen.PickPrExercise) }
+                )
+
                 Screen.PickPrExercise -> PickExerciseScreen(
                     onBack = { nav.pop() },
                     onPick = { exerciseId -> nav.push(Screen.PrAttempt(exerciseId)) },
@@ -238,6 +244,8 @@ private fun AppRoot() {
 
                 is Screen.PrAttempt -> PrAttemptScreen(
                     exerciseId = screen.exerciseId,
+                    presetReps = screen.targetReps,
+                    presetWeight = screen.targetWeight,
                     onBack = { nav.pop() },
                     onDone = { nav.popUntil { it is Screen.Root } }
                 )

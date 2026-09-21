@@ -40,6 +40,25 @@ enum class FailureType(val key: String) {
 
 enum class AttemptOutcome { BATTU, EGALE, MANQUE }
 
+/** Un record proposé d'un appui : d'où il vient, et ce qu'il faut dépasser. */
+data class PrCandidate(
+    val exerciseId: Long,
+    val exerciseName: String,
+    val reps: Int,
+    val weight: Double,
+    val source: Source
+) {
+    enum class Source { OBJECTIF, TENTATIVE, SERIE }
+
+    val label: String get() = PrAttempt.setLabel(weight, reps)
+    val sourceLabel: String
+        get() = when (source) {
+            Source.OBJECTIF -> S.t("d_apres_ton_objectif")
+            Source.TENTATIVE -> S.t("d_apres_ta_derniere_tentative")
+            Source.SERIE -> S.t("d_apres_ta_meilleure_serie_2")
+        }
+}
+
 /** Une tentative de record : ce qu'on visait, ce qu'on a fait, ce qui a arrêté. */
 data class PrAttempt(
     val id: Long,

@@ -57,7 +57,15 @@ private enum class Step { TARGET, WARMUP, ATTEMPT, RESULT, FAILURE }
  * série faite compte dans la séance.
  */
 @Composable
-fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
+fun PrAttemptScreen(
+    exerciseId: Long,
+    onBack: () -> Unit,
+    onDone: () -> Unit,
+    /** Record choisi dans la liste d'entrée : l'étape de saisie est passée. */
+    presetReps: Int? = null,
+    presetWeight: Double? = null
+) {
+    val preset = presetReps != null && presetWeight != null
     val exerciseName = remember(exerciseId) { Repo.exerciseName(exerciseId) }
     val best = remember(exerciseId) { Repo.bestSetForOneRm(exerciseId) }
     val last = remember(exerciseId) { Repo.lastPrAttempt(exerciseId) }
@@ -68,12 +76,12 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
     }
     var warmupDone by remember { mutableStateOf(setOf<String>()) }
 
-    var step by remember { mutableStateOf(Step.TARGET) }
-    // Pré-rempli avec la dernière tentative, sinon la meilleure série connue.
-    var targetWeight by remember { mutableStateOf(numText(last?.let { maxOf(it.targetWeight, it.resultWeight) } ?: best?.weight ?: 0.0)) }
-    var targetReps by remember { mutableStateOf((last?.let { maxOf(it.targetReps, it.resultReps) } ?: best?.reps ?: 0).takeIf { it > 0 }?.toString() ?: "") }
-    var resultWeight by remember { mutableStateOf("") }
-    var resultReps by remember { mutableStateOf("") }
+    var step by remember { mutableStateOf(if (preset) Step.WARMUP else Step.TARGET) }
+    // Pré-rempli avec le record choisi, sinon la dernière tentative, sinon la meilleure série connue.
+    var targetWeight by remember { mutableStateOf(numText(presetWeight ?: last?.let { maxOf(it.targetWeight, it.resultWeight) } ?: best?.weight ?: 0.0)) }
+    var targetReps by remember { mutableStateOf((presetReps ?: last?.let { maxOf(it.targetReps, it.resultReps) } ?: best?.reps ?: 0).takeIf { it > 0 }?.toString() ?: "") }
+    var resultWeight by remember { mutableStateOf(if (preset) numText(presetWeight!!) else "") }
+    var resultReps by remember { mutableStateOf(if (preset) presetReps.toString() else "") }
     var failure by remember { mutableStateOf<FailureType?>(null) }
     var note by remember { mutableStateOf("") }
     // Après l'enregistrement : la proposition d'adapter le programme actif, s'il y en a une.
@@ -91,7 +99,7 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
     fun back() {
         when (step) {
             Step.TARGET -> onBack()
-            Step.WARMUP -> step = Step.TARGET
+            Step.WARMUP -> if (preset) onBack() else step = Step.TARGET
             Step.ATTEMPT -> step = Step.WARMUP
             Step.RESULT -> step = Step.ATTEMPT
             Step.FAILURE -> step = Step.RESULT
@@ -103,7 +111,11 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = S.t("battre_un_record"), subtitle = exerciseName, onBack = ::back)
+        TopBar(
+            title = S.t("battre_un_record"),
+            subtitle = exerciseName + if (targetOk) " · " + S.f("a_battre", PrAttempt.setLabel(tWeight!!, tReps!!)) else "",
+            onBack = ::back
+        )
 
         Column(
             Modifier

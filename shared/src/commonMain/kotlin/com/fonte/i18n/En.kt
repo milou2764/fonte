@@ -3,6 +3,12 @@ package com.fonte.i18n
 /** English texts. Keys missing here fall back to French. */
 object En {
     val strings: Map<String, String> = mapOf(
+        "d_apres_ton_objectif" to "From your goal",
+        "d_apres_ta_derniere_tentative" to "From your last attempt",
+        "d_apres_ta_meilleure_serie_2" to "From your best set",
+        "tes_records" to "YOUR RECORDS",
+        "aucun_record_a_proposer" to "No record to suggest yet: set a goal, or pick an exercise with \"Other\".",
+        "tes_objectifs_2" to "YOUR GOALS",
         "remede_sans_jour_de_famille" to "The program has no day for this family: the remedies are added to the shortest days, replacing nothing.",
         "adapter_le_programme" to "Adapt the program",
         "remede_intro" to "To beat {0}, the cause \"{1}\" can be trained. Here is what the program \"{2}\" would gain, for {3} cycles:",

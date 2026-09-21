@@ -3,6 +3,12 @@ package com.fonte.i18n
 /** Textes en français — la langue de référence. Généré depuis le code, puis entretenu à la main. */
 object Fr {
     val strings: Map<String, String> = mapOf(
+        "d_apres_ton_objectif" to "D'après ton objectif",
+        "d_apres_ta_derniere_tentative" to "D'après ta dernière tentative",
+        "d_apres_ta_meilleure_serie_2" to "D'après ta meilleure série",
+        "tes_records" to "TES RECORDS",
+        "aucun_record_a_proposer" to "Aucun record à proposer pour l'instant : fixe un objectif, ou choisis un exercice avec « Autre ».",
+        "tes_objectifs_2" to "TES OBJECTIFS",
         "remede_sans_jour_de_famille" to "Le programme n'a pas de jour pour cette famille : les remèdes s'ajoutent aux jours les plus courts, sans rien remplacer.",
         "adapter_le_programme" to "Adapter le programme",
         "remede_intro" to "Pour battre {0}, la cause « {1} » se travaille. Voici ce que le programme « {2} » gagnerait, pour {3} cycles :",

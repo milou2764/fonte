@@ -52,9 +52,11 @@ sealed interface Screen {
     data object VamevalGoal : Screen
     /** Choix de l'exercice à qui fixer un objectif — même écran que dans une séance. */
     data object PickGoalExercise : Screen
-    /** Choix de l'exercice dont on veut battre le record, puis la tentative elle-même. */
+    /** Les records à battre proposés depuis les objectifs, ou « autre ». */
+    data object PrPick : Screen
+    /** Choix libre de l'exercice dont on veut battre le record, puis la tentative elle-même. */
     data object PickPrExercise : Screen
-    data class PrAttempt(val exerciseId: Long) : Screen
+    data class PrAttempt(val exerciseId: Long, val targetReps: Int? = null, val targetWeight: Double? = null) : Screen
     data class EditGoal(val exerciseId: Long) : Screen
 }
 
