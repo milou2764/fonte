@@ -30,6 +30,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.fonte.data.WarmupPhase
+import com.fonte.data.Warmup
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.material3.Checkbox
 import com.fonte.data.AttemptOutcome
 import com.fonte.data.FailureType
 import com.fonte.data.PrAttempt
@@ -41,7 +45,7 @@ import com.fonte.i18n.S
 import com.fonte.platform.toast
 import kotlinx.datetime.LocalDate
 
-private enum class Step { TARGET, ATTEMPT, RESULT, FAILURE }
+private enum class Step { TARGET, WARMUP, ATTEMPT, RESULT, FAILURE }
 
 /**
  * Battre un record, en quatre temps : le record visé, l'essai, le résultat, puis la
@@ -54,6 +58,11 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
     val best = remember(exerciseId) { Repo.bestSetForOneRm(exerciseId) }
     val last = remember(exerciseId) { Repo.lastPrAttempt(exerciseId) }
     val bodyweight = remember(exerciseId) { Repo.isBodyweight(exerciseId) }
+    val family = remember(exerciseId) {
+        val exercise = Repo.exercisesByUsage().firstOrNull { it.id == exerciseId }
+        Warmup.familyOf(exercise?.key, exercise?.muscle)
+    }
+    var warmupDone by remember { mutableStateOf(setOf<String>()) }
 
     var step by remember { mutableStateOf(Step.TARGET) }
     // Pré-rempli avec la dernière tentative, sinon la meilleure série connue.
@@ -75,7 +84,8 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
     fun back() {
         when (step) {
             Step.TARGET -> onBack()
-            Step.ATTEMPT -> step = Step.TARGET
+            Step.WARMUP -> step = Step.TARGET
+            Step.ATTEMPT -> step = Step.WARMUP
             Step.RESULT -> step = Step.ATTEMPT
             Step.FAILURE -> step = Step.RESULT
         }
@@ -120,6 +130,27 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
                         reps = targetReps, onReps = { targetReps = it },
                         bodyweight = bodyweight
                     )
+                }
+
+                Step.WARMUP -> {
+                    val phases = remember(family, tReps, tWeight) { Warmup.plan(family, bodyweight, tReps ?: 0, tWeight ?: 0.0) }
+                    SectionHeading(
+                        S.t("echauffement"),
+                        info = S.t("a_eviter") + "\n\n" + Warmup.avoid()
+                    )
+                    Text(
+                        S.f("env_min_coche_au_fur", Warmup.totalMinutes(phases)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    phases.forEachIndexed { index, phase ->
+                        WarmupCard(
+                            phase = phase,
+                            done = warmupDone,
+                            keyPrefix = "$index-",
+                            onToggle = { key -> warmupDone = if (key in warmupDone) warmupDone - key else warmupDone + key }
+                        )
+                    }
                 }
 
                 Step.ATTEMPT -> {
@@ -188,9 +219,10 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
                         // Le résultat part du record visé : on n'a qu'à corriger.
                         if (resultWeight.isEmpty()) resultWeight = targetWeight
                         if (resultReps.isEmpty()) resultReps = targetReps
-                        step = Step.ATTEMPT
+                        step = Step.WARMUP
                     }
                 )
+                Step.WARMUP -> PrimaryButton(text = S.t("je_suis_echauffe"), onClick = { step = Step.ATTEMPT })
                 Step.ATTEMPT -> PrimaryButton(text = S.t("j_ai_fini"), onClick = { step = Step.RESULT })
                 Step.RESULT -> PrimaryButton(text = S.t("valider"), enabled = resultOk, onClick = { step = Step.FAILURE })
                 Step.FAILURE -> PrimaryButton(
@@ -203,6 +235,56 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/** Une phase de l'échauffement : titre, durée, et ses étapes à cocher. */
+@Composable
+private fun WarmupCard(phase: WarmupPhase, done: Set<String>, keyPrefix: String, onToggle: (String) -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(start = 6.dp, end = 14.dp, top = 10.dp, bottom = 8.dp)) {
+            Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(phase.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(
+                    "~${phase.minutes} min",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            phase.note?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 10.dp, top = 2.dp, bottom = 4.dp)
+                )
+            }
+            phase.steps.forEachIndexed { i, text ->
+                val key = "$keyPrefix$i"
+                val checked = key in done
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onToggle(key) }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = checked, onCheckedChange = { onToggle(key) })
+                    Text(
+                        text,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        textDecoration = if (checked) TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
     }
 }
