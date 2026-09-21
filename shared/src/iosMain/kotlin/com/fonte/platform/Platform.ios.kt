@@ -118,3 +118,6 @@ actual fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): (
         UNAuthorizationOptionAlert or UNAuthorizationOptionSound
     ) { granted, _ -> onResult(granted) }
 }
+
+actual fun systemLanguage(): String =
+    (platform.Foundation.NSLocale.preferredLanguages.firstOrNull() as? String) ?: "fr"

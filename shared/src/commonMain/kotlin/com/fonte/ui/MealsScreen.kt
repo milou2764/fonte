@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.today
 import com.fonte.data.fmt0
 
@@ -73,7 +75,7 @@ fun MealsScreen(
     fun log(meal: Meal) {
         Repo.logMeal(meal.id, today, meal.refQuantity)
         reload()
-        toast("+${meal.refLabel} de ${meal.name}")
+        toast(S.f("de", meal.refLabel, meal.name))
     }
 
     val calories = entries.sumOf { it.totalCalories }
@@ -89,8 +91,8 @@ fun MealsScreen(
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Plats",
-            subtitle = "Un appui ajoute une portion · ⋮ pour modifier",
+            title = S.t("plats"),
+            subtitle = S.t("un_appui_ajoute_une_portion_pour"),
             onBack = onBack
         )
 
@@ -107,7 +109,7 @@ fun MealsScreen(
             }
 
             if (entries.isNotEmpty()) {
-                item { SectionLabel("MANGÉ AUJOURD'HUI") }
+                item { SectionLabel(S.t("mange_aujourd_hui")) }
                 items(entries, key = { "e${it.id}" }) { entry ->
                     EntryRow(
                         entry = entry,
@@ -121,7 +123,7 @@ fun MealsScreen(
                 }
             }
 
-            item { SectionLabel(if (meals.isEmpty()) "AUCUN PLAT ENREGISTRÉ" else "MES PLATS") }
+            item { SectionLabel(if (meals.isEmpty()) S.t("aucun_plat_enregistre") else S.t("mes_plats")) }
 
             items(meals, key = { "m${it.id}" }) { meal ->
                 MealRow(
@@ -134,7 +136,7 @@ fun MealsScreen(
             if (meals.isEmpty()) {
                 item {
                     Text(
-                        "Crée ton premier plat : une description, ses calories, protéines, lipides et glucides.",
+                        S.t("cree_ton_premier_plat_une_description"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -147,9 +149,9 @@ fun MealsScreen(
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = "Créer un plat", onClick = onCreate)
+            PrimaryButton(text = S.t("creer_un_plat"), onClick = onCreate)
             TextButton(onClick = onSearchFood, modifier = Modifier.fillMaxWidth()) {
-                Text("Scanner ou chercher un aliment · Open Food Facts")
+                Text(S.t("scanner_ou_chercher_un_aliment_open"))
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -218,7 +220,7 @@ private fun DayTotalsCard(
             TotalStat(
                 value = fmt0(protein),
                 goal = profile.proteinGoal?.let { fmt0(it) },
-                unit = "g prot.",
+                unit = S.t("g_prot_2"),
                 color = MaterialTheme.colorScheme.tertiary
             )
             TotalStat(
@@ -248,11 +250,11 @@ fun MacroLine(fat: Double, carbs: Double, missing: Int, fatGoal: Double? = null,
         fmt0(value) +
             (goal?.let { " / ${fmt0(it)}" } ?: "") + " g"
     Text(
-        "Lipides ${grams(fat, fatGoal)} · Glucides ${grams(carbs, carbsGoal)}" +
+        S.f("lipides_glucides", grams(fat, fatGoal), grams(carbs, carbsGoal)) +
             when (missing) {
                 0 -> ""
-                1 -> " · 1 plat sans ces valeurs"
-                else -> " · $missing plats sans ces valeurs"
+                1 -> S.t("1_plat_sans_ces_valeurs")
+                else -> S.f("plats_sans_ces_valeurs", missing)
             },
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -302,7 +304,7 @@ private fun MealRow(meal: Meal, onClick: () -> Unit, onMenu: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(meal.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Pour ${meal.refLabel} : ${meal.nutritionLabel}",
+                    S.f("pour_2", meal.refLabel, meal.nutritionLabel),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -372,17 +374,17 @@ private fun MealMenuDialog(
             // là où les emplacements « boutons » de Material les mettraient côte à côte.
             Column {
                 Text(
-                    "Pour ${meal.refLabel} : ${meal.nutritionLabel}",
+                    S.f("pour_2", meal.refLabel, meal.nutritionLabel),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                MenuAction("Ajouter une quantité précise", onQuantity)
-                MenuAction("Modifier le plat", onEdit)
-                MenuAction("Supprimer le plat", onDelete, color = MaterialTheme.colorScheme.error)
+                MenuAction(S.t("ajouter_une_quantite_precise"), onQuantity)
+                MenuAction(S.t("modifier_le_plat"), onEdit)
+                MenuAction(S.t("supprimer_le_plat"), onDelete, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(S.t("annuler")) } }
     )
 }
 
@@ -399,9 +401,9 @@ fun MealAmountScreen(mealId: Long, onBack: () -> Unit, onPicked: () -> Unit) {
     }
 
     ValuePicker(
-        title = "Quantité",
-        subtitle = "${meal.name} · ${meal.calories} kcal pour ${meal.refLabel}",
-        unit = if (meal.unit == MealUnit.UNITE) "unité(s)" else meal.unit.short,
+        title = S.t("quantite"),
+        subtitle = S.f("kcal_pour", meal.name, meal.calories, meal.refLabel),
+        unit = if (meal.unit == MealUnit.UNITE) S.t("unite_s") else meal.unit.short,
         suggestions = suggestions,
         formatSuggestion = { fmtAmount(it, meal.unit) },
         allowDecimal = true,
@@ -409,7 +411,7 @@ fun MealAmountScreen(mealId: Long, onBack: () -> Unit, onPicked: () -> Unit) {
         onBack = onBack,
         onPick = { amount ->
             Repo.logMeal(meal.id, amount = amount)
-            toast("+${fmtAmount(amount, meal.unit)} de ${meal.name}")
+            toast(S.f("de", fmtAmount(amount, meal.unit), meal.name))
             onPicked()
         }
     )

@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -41,8 +43,8 @@ fun OneRmChartLegend(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        LegendItem(filled = false, label = "estimé depuis une série")
-        LegendItem(filled = true, label = "testé en salle")
+        LegendItem(filled = false, label = S.t("estime_depuis_une_serie"))
+        LegendItem(filled = true, label = S.t("teste_en_salle"))
     }
 }
 

@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.today
 import com.fonte.data.formatFr
 import com.fonte.data.nowMillis
@@ -187,7 +189,7 @@ fun SessionScreen(
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Séance du jour",
+            title = S.t("seance_du_jour"),
             subtitle = today()
                 .formatFr("EEEE d MMMM")
                 .replaceFirstChar { it.uppercase() },
@@ -205,7 +207,7 @@ fun SessionScreen(
                         programName = program.name,
                         day = day,
                         sets = sets,
-                        cycleLabel = if (program.periodized) "Cycle ${cycle + 1} · ${phase.label}" else null,
+                        cycleLabel = if (program.periodized) S.f("cycle", cycle + 1, phase.label) else null,
                         onLog = ::logPrescribed,
                         onGuide = onGuide,
                         onChangeDay = { pickingDay = true }
@@ -217,8 +219,8 @@ fun SessionScreen(
                 item(key = "empty") {
                     Spacer(Modifier.height(24.dp))
                     Text(
-                        if (day != null) "Aucune série enregistrée.\nAppuie sur « +1 » d'une ligne du programme."
-                        else "Aucune série pour l'instant.\nAppuie sur « Ajouter une série ».",
+                        if (day != null) S.t("aucune_serie_enregistree_nappuie_sur_1")
+                        else S.t("aucune_serie_pour_l_instant_nappuie"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -229,7 +231,7 @@ fun SessionScreen(
                 item(key = "done-label") {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "SÉRIES ENREGISTRÉES",
+                        S.t("series_enregistrees_2"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -276,13 +278,13 @@ fun SessionScreen(
             ) {
                 Text(
                     "$setCount ${if (setCount > 1) "séries" else "série"}" +
-                        if (volume > 0) " · ${fmtVolume(volume)} kg" else "",
+                        if (volume > 0) S.f("kg_5", fmtVolume(volume)) else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (lastAt != null) {
                     Text(
-                        "Repos ${fmtElapsed(now - lastAt)}",
+                        S.f("repos", fmtElapsed(now - lastAt)),
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -291,7 +293,7 @@ fun SessionScreen(
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = "Ajouter une série", onClick = onAddSet)
+            PrimaryButton(text = S.t("ajouter_une_serie"), onClick = onAddSet)
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -299,12 +301,12 @@ fun SessionScreen(
     if (pickingDay && program != null) {
         AlertDialog(
             onDismissRequest = { pickingDay = false },
-            title = { Text("Jour du programme") },
+            title = { Text(S.t("jour_du_programme")) },
             text = {
                 Column {
                     program.days.forEach { candidate ->
                         MenuAction(
-                            candidate.title + if (candidate.id == day?.id) "  ·  en cours" else "",
+                            candidate.title + if (candidate.id == day?.id) S.t("en_cours") else "",
                             {
                                 Repo.setSessionProgramDay(sessionId, candidate.id)
                                 dayId = candidate.id
@@ -315,15 +317,15 @@ fun SessionScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { pickingDay = false }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { pickingDay = false }) { Text(S.t("annuler")) } }
         )
     }
 
     if (oneRmCandidate != null) {
         OneRmDialog(
             exerciseId = oneRmCandidate,
-            reason = if (oneRmCandidate in retest) "La décharge est finie : c'est le moment de retester ta force maximale."
-            else "$ONE_RM_SESSION_THRESHOLD séances sur cet exercice depuis le dernier point. C'est le moment d'enregistrer ta force maximale.",
+            reason = if (oneRmCandidate in retest) S.t("la_decharge_est_finie_c_est")
+            else S.f("seances_sur_cet_exercice_depuis_le", ONE_RM_SESSION_THRESHOLD),
             onDismiss = { dismissedOneRm = dismissedOneRm + oneRmCandidate },
             onEstimate = { estimate ->
                 Repo.addOneRm(oneRmCandidate, estimate, estimated = true)
@@ -361,7 +363,7 @@ private fun RestCountdown(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "RÉCUPÉRATION · $label",
+                        S.f("recuperation_2", label),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1
                     )
@@ -370,7 +372,7 @@ private fun RestCountdown(
                         style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
                     )
                 }
-                TextButton(onClick = onSkip) { Text("Passer") }
+                TextButton(onClick = onSkip) { Text(S.t("passer")) }
             }
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(
@@ -408,7 +410,7 @@ private fun ProgramPanel(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "PROGRAMME · $programName",
+                        S.f("programme_2", programName),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -419,13 +421,13 @@ private fun ProgramPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = onChangeDay) { Text("Changer") }
+                TextButton(onClick = onChangeDay) { Text(S.t("changer")) }
             }
 
             if (day.items.isEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Aucun exercice prévu ce jour-là.",
+                    S.t("aucun_exercice_prevu_ce_jour_la"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -436,9 +438,9 @@ private fun ProgramPanel(
                     PrescriptionRow(item = item, done = done, onLog = { onLog(item, done) }, onGuide = { onGuide(item.exerciseId) })
                 }
                 Spacer(Modifier.height(4.dp))
-                val label = "$done ${if (done > 1) "séries" else "série"} sur ${day.setCount}"
+                val label = S.f("sur", done, if (done > 1) "séries" else "série", day.setCount)
                 Text(
-                    if (complete) "Jour terminé — $label" else label,
+                    if (complete) S.f("jour_termine", label) else label,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (complete) MaterialTheme.colorScheme.secondary
                     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -516,7 +518,7 @@ private fun ExerciseCard(
                 )
                 Text(
                     "${exercise.setCount} ${if (exercise.setCount > 1) "séries" else "série"}" +
-                        if (exercise.volumeKg > 0) " · ${fmtVolume(exercise.volumeKg)} kg" else "",
+                        if (exercise.volumeKg > 0) S.f("kg_5", fmtVolume(exercise.volumeKg)) else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(end = 8.dp)
@@ -596,19 +598,19 @@ private fun OneRmDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("1RM — $name") },
+        title = { Text(S.f("1rm", name)) },
         text = {
             Column {
                 Text(reason)
                 if (best != null) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Estimation : ${fmtWeight(estimate!!)} kg",
+                        S.f("estimation_kg", fmtWeight(estimate!!)),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        "d'après ta meilleure série : ${best.label}",
+                        S.f("d_apres_ta_meilleure_serie", best.label),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -616,8 +618,8 @@ private fun OneRmDialog(
                 if (previous != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Précédent : ${fmtWeight(previous.weight)} kg " +
-                            if (previous.estimated) "(estimé)" else "(testé)",
+                        S.f("precedent_kg", fmtWeight(previous.weight)) +
+                            if (previous.estimated) S.t("estime_2") else S.t("teste_2"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -626,13 +628,13 @@ private fun OneRmDialog(
         },
         confirmButton = {
             if (estimate != null) {
-                TextButton(onClick = { onEstimate(estimate) }) { Text("Retenir l'estimation") }
+                TextButton(onClick = { onEstimate(estimate) }) { Text(S.t("retenir_l_estimation")) }
             }
         },
         dismissButton = {
             Row {
-                TextButton(onClick = onDismiss) { Text("Plus tard") }
-                TextButton(onClick = onTest) { Text("J'ai testé") }
+                TextButton(onClick = onDismiss) { Text(S.t("plus_tard")) }
+                TextButton(onClick = onTest) { Text(S.t("j_ai_teste")) }
             }
         }
     )

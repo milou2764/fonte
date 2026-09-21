@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,7 +109,7 @@ fun TopBar(
             IconButton(onClick = onBack) {
                 Icon(
                     painter = painterResource(Res.drawable.ic_back),
-                    contentDescription = "Retour",
+                    contentDescription = S.t("retour"),
                     modifier = Modifier.size(26.dp)
                 )
             }

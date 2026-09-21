@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -72,8 +74,8 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
             .systemBarsPadding()
     ) {
         TopBar(
-            title = if (fromGoals) "Programme pour mes objectifs" else "Programme force",
-            subtitle = if (fromGoals) "Niveau ${plan.level.label.lowercase()} · ${plan.level.detail}" else "Vague lourd, léger, moyen · tableau de Prilepin",
+            title = if (fromGoals) S.t("programme_pour_mes_objectifs") else S.t("programme_force"),
+            subtitle = if (fromGoals) S.f("niveau", plan.level.label.lowercase(), plan.level.detail) else S.t("vague_lourd_leger_moyen_tableau_de"),
             onBack = onBack
         )
 
@@ -84,11 +86,11 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Section("ORDRE DES JOURS") {
+            Section(S.t("ordre_des_jours")) {
                 Text(
-                    if (layout.isEmpty()) "Par défaut : legs, push, pull en alternance, trois passages chacun. " +
-                        "Compose ton propre ordre en appuyant sur les familles."
-                    else "Chaque passage d'une famille prend la vague suivante : lourd, léger, puis moyen.",
+                    if (layout.isEmpty()) S.t("par_defaut_legs_push_pull_en") +
+                        S.t("compose_ton_propre_ordre_en_appuyant")
+                    else S.t("chaque_passage_d_une_famille_prend"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -111,15 +113,15 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                                 onRemove = { layout = layout.filterIndexed { i, _ -> i != index } }
                             )
                         }
-                        TextButton(onClick = { layout = emptyList() }) { Text("Effacer") }
+                        TextButton(onClick = { layout = emptyList() }) { Text(S.t("effacer")) }
                     }
                 }
             }
 
-            Section("VAGUE PAR FAMILLE") {
+            Section(S.t("vague_par_famille")) {
                 Text(
-                    "Lourd, léger, moyen ménage la récupération. Une famille qui récupère bien peut " +
-                        "passer en lourd, moyen, moyen : trois jours qui font progresser la force.",
+                    S.t("lourd_leger_moyen_menage_la_recuperation") +
+                        S.t("passer_en_lourd_moyen_moyen_trois"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -141,7 +143,7 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 }
             }
 
-            Section("DURÉE VISÉE PAR SÉANCE") {
+            Section(S.t("duree_visee_par_seance")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DURATIONS.forEach { m ->
                         FilterChip(selected = minutes == m, onClick = { minutes = m }, label = { Text(Duration.label(m).removePrefix("~")) })
@@ -149,17 +151,17 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Les jours sont complétés avec d'autres exercices de la famille jusqu'à cette durée.",
+                    S.t("les_jours_sont_completes_avec_d"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             if (!fromGoals) {
-                Section("MOUVEMENTS · ${selected.size} ${if (selected.size > 1) "choisis" else "choisi"}") {
+                Section(S.f("mouvements", selected.size, if (selected.size > 1) "choisis" else "choisi")) {
                     if (goalIds.isNotEmpty()) {
                         Text(
-                            "Tes objectifs en cours sont cochés : un objectif se travaille en principal, pas en complément.",
+                            S.t("tes_objectifs_en_cours_sont_coches"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -168,7 +170,7 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Chercher dans tout le catalogue") },
+                        placeholder = { Text(S.t("chercher_dans_tout_le_catalogue")) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -195,10 +197,10 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                     }
                 }
             } else {
-                Section("OBJECTIFS VISÉS") {
+                Section(S.t("objectifs_vises")) {
                     val outlooks = remember { Repo.outlooks() }
                     if (outlooks.isEmpty()) {
-                        Text("Aucun objectif en cours : fixe-en un d'abord.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(S.t("aucun_objectif_en_cours_fixe_en"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     outlooks.forEach { o ->
                         Text(
@@ -210,12 +212,12 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 }
             }
 
-            Section("APERÇU · ${plan.days.size} ${if (plan.days.size > 1) "jours" else "jour"}") {
+            Section(S.f("apercu", plan.days.size, if (plan.days.size > 1) "jours" else "jour")) {
                 if (plan.days.isEmpty()) {
-                    Text("Choisis au moins un mouvement.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(S.t("choisis_au_moins_un_mouvement"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 plan.days.forEachIndexed { index, day ->
-                    Text("Jour ${index + 1} · ${day.name} · ${day.durationLabel}", style = MaterialTheme.typography.titleMedium)
+                    Text(S.f("jour", index + 1, day.name, day.durationLabel), style = MaterialTheme.typography.titleMedium)
                     day.items.forEach { item -> Text("· ${item.label}", style = MaterialTheme.typography.bodyMedium) }
                     Spacer(Modifier.height(6.dp))
                 }
@@ -232,7 +234,7 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(
-                text = "Créer le programme",
+                text = S.t("creer_le_programme"),
                 enabled = plan.days.isNotEmpty(),
                 onClick = {
                     val id = if (fromGoals) Repo.createGoalProgram(plan) else Repo.createPrilepinProgram(selectedIds, layout, minutes, waves)

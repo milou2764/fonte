@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.today
 import com.fonte.data.minusDays
 import com.fonte.data.formatFr
@@ -77,7 +79,7 @@ fun StatsScreen(onBack: () -> Unit) {
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = "Progression", subtitle = "Volume, muscles, poids de corps", onBack = onBack)
+        TopBar(title = S.t("progression"), subtitle = S.t("volume_muscles_poids_de_corps"), onBack = onBack)
 
         Column(
             Modifier
@@ -126,15 +128,15 @@ private fun WeeklyVolumeCard(weeks: List<WeekVolume>) {
     val average = if (active.isEmpty()) 0.0 else active.sumOf { it.volumeKg } / active.size
 
     StatCard(
-        title = "VOLUME PAR SEMAINE · $WEEKS SEMAINES",
+        title = S.f("volume_par_semaine_semaines", WEEKS),
         subtitle = when {
-            current == null || active.isEmpty() -> "Aucune série sur la période"
-            current.volumeKg <= 0 -> "Rien encore cette semaine · ${fmtVolume(average)} kg en moyenne"
-            else -> "${fmtVolume(current.volumeKg)} kg cette semaine · ${fmtVolume(average)} kg en moyenne"
+            current == null || active.isEmpty() -> S.t("aucune_serie_sur_la_periode")
+            current.volumeKg <= 0 -> S.f("rien_encore_cette_semaine_kg_en", fmtVolume(average))
+            else -> S.f("kg_cette_semaine_kg_en_moyenne", fmtVolume(current.volumeKg), fmtVolume(average))
         }
     ) {
         if (active.isEmpty()) {
-            EmptyHint("Le volume (séries × reps × masse) apparaîtra dès la première séance.")
+            EmptyHint(S.t("le_volume_series_reps_masse_apparaitra"))
         } else {
             BarChart(
                 bars = weeks.map { week ->
@@ -154,11 +156,11 @@ private fun WeeklyVolumeCard(weeks: List<WeekVolume>) {
 private fun MuscleSplitCard(muscles: List<MuscleVolume>) {
     val total = muscles.sumOf { it.volumeKg }
     StatCard(
-        title = "RÉPARTITION PAR MUSCLE · $MUSCLE_DAYS JOURS",
-        subtitle = if (total > 0) "${fmtVolume(total)} kg soulevés" else "Aucune série sur la période"
+        title = S.f("repartition_par_muscle_jours", MUSCLE_DAYS),
+        subtitle = if (total > 0) S.f("kg_souleves", fmtVolume(total)) else S.t("aucune_serie_sur_la_periode")
     ) {
         if (total <= 0) {
-            EmptyHint("Classe tes exercices par muscle (⋮ dans la liste) pour lire la répartition.")
+            EmptyHint(S.t("classe_tes_exercices_par_muscle_dans"))
         } else {
             val max = muscles.maxOf { it.volumeKg }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -176,7 +178,7 @@ private fun MuscleBar(part: MuscleVolume, fraction: Float, share: Double) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(part.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(
-                "${Math.round(share * 100)} % · ${fmtVolume(part.volumeKg)} kg",
+                S.f("kg", Math.round(share * 100), fmtVolume(part.volumeKg)),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -206,16 +208,16 @@ private fun BodyWeightCard(weights: List<WeightEntry>) {
     val delta = if (first != null && last != null && first.id != last.id) last.weight - first.weight else null
 
     StatCard(
-        title = "POIDS DE CORPS · $WEIGHT_DAYS JOURS",
+        title = S.f("poids_de_corps_jours", WEIGHT_DAYS),
         subtitle = when {
-            last == null -> "Aucune pesée sur la période"
+            last == null -> S.t("aucune_pesee_sur_la_periode")
             delta == null -> "${fmtWeight(last.weight)} kg"
-            else -> "${fmtWeight(last.weight)} kg · " +
-                (if (delta >= 0) "+" else "") + "${fmtWeight(Math.round(delta * 10) / 10.0)} kg sur la période"
+            else -> S.f("kg_2", fmtWeight(last.weight)) +
+                (if (delta >= 0) "+" else "") + S.f("kg_sur_la_periode", fmtWeight(Math.round(delta * 10) / 10.0))
         }
     ) {
         if (weights.size < 2) {
-            EmptyHint("Deux pesées suffisent pour tracer la courbe.")
+            EmptyHint(S.t("deux_pesees_suffisent_pour_tracer_la"))
         } else {
             LineChart(
                 points = weights.map { ChartPoint(it.day, it.weight) },

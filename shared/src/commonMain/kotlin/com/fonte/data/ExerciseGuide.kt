@@ -1,5 +1,7 @@
 package com.fonte.data
 
+import com.fonte.i18n.S
+
 /**
  * Posture de départ dessinée sur la fiche : une silhouette simple, sans prétention
  * anatomique, qui dit d'un coup d'œil de quel mouvement on parle.
@@ -45,7 +47,7 @@ data class ExerciseGuide(
 ) {
     val musclesLabel: String
         get() = primary.joinToString(", ") { it.label } +
-            (if (secondary.isNotEmpty()) " · secondaires : " + secondary.joinToString(", ") { it.label.lowercase() } else "")
+            (if (secondary.isNotEmpty()) S.t("secondaires_2") + secondary.joinToString(", ") { it.label.lowercase() } else "")
 }
 
 object ExerciseGuides {
@@ -59,7 +61,7 @@ object ExerciseGuides {
      */
     fun videoSearchUrl(exerciseName: String): String {
         val clean = exerciseName.substringBefore(" (").trim()
-        return "https://www.youtube.com/results?search_query=" + encode("$clean technique musculation")
+        return "https://www.youtube.com/results?search_query=" + encode(S.f("technique_musculation", clean))
     }
 
     private fun encode(text: String): String = buildString {
@@ -76,325 +78,325 @@ object ExerciseGuides {
         "Développé couché" to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES),
             listOf(
-                "Allongé, pieds au sol, omoplates serrées et légèrement cambré : les épaules restent plaquées au banc.",
-                "Prise un peu plus large que les épaules, poignets dans l'axe des avant-bras.",
-                "Descends la barre sous contrôle jusqu'au bas des pectoraux, coudes à 45° du buste.",
-                "Pousse en expirant, la barre remonte légèrement vers le visage, sans décoller les fesses."
+                S.t("allonge_pieds_au_sol_omoplates_serrees"),
+                S.t("prise_un_peu_plus_large_que"),
+                S.t("descends_la_barre_sous_controle_jusqu"),
+                S.t("pousse_en_expirant_la_barre_remonte")
             ),
-            listOf("Coudes écartés à 90° (épaules exposées)", "Rebond sur la poitrine", "Fesses qui décollent du banc")
+            listOf(S.t("coudes_ecartes_a_90_epaules_exposees"), S.t("rebond_sur_la_poitrine"), S.t("fesses_qui_decollent_du_banc"))
         ),
         "Développé couché avec pause" to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES),
             listOf(
-                "Même installation qu'au développé couché : omoplates serrées, pieds au sol, prise un peu plus large que les épaules.",
-                "Descends la barre sous contrôle jusqu'à la poitrine et marque un arrêt net d'une seconde, sans relâcher la tension.",
-                "Pousse depuis l'arrêt complet, sans rebond : c'est ce départ à froid qui fait la force au point bas.",
-                "Garde les fesses au banc et les coudes à 45° du buste, comme sur le couché classique."
+                S.t("meme_installation_qu_au_developpe_couche"),
+                S.t("descends_la_barre_sous_controle_jusqu_2"),
+                S.t("pousse_depuis_l_arret_complet_sans"),
+                S.t("garde_les_fesses_au_banc_et")
             ),
-            listOf("Barre qui s'enfonce dans la poitrine pendant la pause", "Pause raccourcie sur les dernières reps", "Rebond après la pause")
+            listOf(S.t("barre_qui_s_enfonce_dans_la"), S.t("pause_raccourcie_sur_les_dernieres_reps"), S.t("rebond_apres_la_pause"))
         ),
         "Développé couché prise serrée (close-grip bench)" to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.TRICEPS), listOf(Muscle.PECTORAUX, Muscle.EPAULES),
             listOf(
-                "Installation du développé couché : omoplates serrées, pieds au sol, léger cambré.",
-                "Prise à la largeur des épaules, pas plus serrée : les poignets restent dans l'axe des avant-bras.",
-                "Descends la barre vers le bas des pectoraux en gardant les coudes près du buste.",
-                "Pousse en verrouillant franchement les coudes en haut : c'est la fin du mouvement que cette variante renforce."
+                S.t("installation_du_developpe_couche_omoplates_serrees"),
+                S.t("prise_a_la_largeur_des_epaules"),
+                S.t("descends_la_barre_vers_le_bas"),
+                S.t("pousse_en_verrouillant_franchement_les_coudes")
             ),
-            listOf("Prise trop serrée (poignets et coudes en souffrent)", "Coudes qui s'écartent en poussant", "Charge trop lourde copiée du couché classique")
+            listOf(S.t("prise_trop_serree_poignets_et_coudes"), S.t("coudes_qui_s_ecartent_en_poussant"), S.t("charge_trop_lourde_copiee_du_couche"))
         ),
         "Développé incliné" to ExerciseGuide(
             Figure.INCLINE, listOf(Muscle.PECTORAUX), listOf(Muscle.EPAULES, Muscle.TRICEPS),
             listOf(
-                "Banc incliné à 30°, pas plus : au-delà ce sont les épaules qui travaillent.",
-                "Omoplates serrées, prise largeur épaules et demie.",
-                "Descends la barre vers le haut des pectoraux, sous les clavicules.",
-                "Pousse en gardant les coudes sous la barre."
+                S.t("banc_incline_a_30_pas_plus"),
+                S.t("omoplates_serrees_prise_largeur_epaules_et"),
+                S.t("descends_la_barre_vers_le_haut"),
+                S.t("pousse_en_gardant_les_coudes_sous")
             ),
-            listOf("Banc trop redressé", "Barre descendue sur le cou")
+            listOf(S.t("banc_trop_redresse"), S.t("barre_descendue_sur_le_cou"))
         ),
         "Développé militaire" to ExerciseGuide(
             Figure.OVERHEAD, listOf(Muscle.EPAULES), listOf(Muscle.TRICEPS, Muscle.ABDOS),
             listOf(
-                "Debout, pieds largeur de hanches, fessiers et abdos serrés pour ne pas cambrer.",
-                "Barre au niveau des clavicules, coudes légèrement devant la barre.",
-                "Pousse vers le haut en reculant un peu la tête, puis repasse la tête sous la barre.",
-                "Verrouille les coudes en haut, la barre à l'aplomb du milieu du pied."
+                S.t("debout_pieds_largeur_de_hanches_fessiers"),
+                S.t("barre_au_niveau_des_clavicules_coudes"),
+                S.t("pousse_vers_le_haut_en_reculant"),
+                S.t("verrouille_les_coudes_en_haut_la")
             ),
-            listOf("Cambrure lombaire pour finir le mouvement", "Barre poussée vers l'avant plutôt qu'à la verticale")
+            listOf(S.t("cambrure_lombaire_pour_finir_le_mouvement"), S.t("barre_poussee_vers_l_avant_plutot"))
         ),
         "Développé haltères" to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES),
             listOf(
-                "Allongé, haltères au-dessus de la poitrine, paumes vers l'avant.",
-                "Descends jusqu'à ce que les coudes passent sous le niveau du banc.",
-                "Remonte en rapprochant légèrement les haltères, sans les entrechoquer."
+                S.t("allonge_halteres_au_dessus_de_la"),
+                S.t("descends_jusqu_a_ce_que_les"),
+                S.t("remonte_en_rapprochant_legerement_les_halteres")
             ),
-            listOf("Amplitude coupée par peur de l'étirement", "Haltères qui partent vers l'extérieur")
+            listOf(S.t("amplitude_coupee_par_peur_de_l"), S.t("halteres_qui_partent_vers_l_exterieur"))
         ),
         "Écarté poulie" to ExerciseGuide(
             Figure.GENERIC, listOf(Muscle.PECTORAUX), emptyList(),
             listOf(
-                "Un pied devant, buste légèrement penché, poignées en main, bras presque tendus.",
-                "Ramène les mains devant toi en arc de cercle, comme pour serrer un tronc.",
-                "Contracte une seconde, puis reviens sans laisser les épaules partir en avant."
+                S.t("un_pied_devant_buste_legerement_penche"),
+                S.t("ramene_les_mains_devant_toi_en"),
+                S.t("contracte_une_seconde_puis_reviens_sans")
             ),
-            listOf("Coudes qui se plient (ça devient un développé)", "Charge trop lourde, buste qui bascule")
+            listOf(S.t("coudes_qui_se_plient_ca_devient"), S.t("charge_trop_lourde_buste_qui_bascule"))
         ),
         "Dips" to ExerciseGuide(
             Figure.DIPS, listOf(Muscle.PECTORAUX, Muscle.TRICEPS), listOf(Muscle.EPAULES),
             listOf(
-                "Suspendu bras tendus, épaules basses, buste légèrement penché en avant.",
-                "Descends jusqu'à ce que le bras soit à l'horizontale, pas plus bas.",
-                "Remonte en poussant, sans balancer les jambes."
+                S.t("suspendu_bras_tendus_epaules_basses_buste"),
+                S.t("descends_jusqu_a_ce_que_le"),
+                S.t("remonte_en_poussant_sans_balancer_les")
             ),
-            listOf("Descente trop profonde (épaules)", "Épaules qui remontent vers les oreilles")
+            listOf(S.t("descente_trop_profonde_epaules"), S.t("epaules_qui_remontent_vers_les_oreilles"))
         ),
         "Pompes" to ExerciseGuide(
             Figure.PUSHUP, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES, Muscle.ABDOS),
             listOf(
-                "Mains un peu plus larges que les épaules, corps aligné de la tête aux talons.",
-                "Descends jusqu'à frôler le sol avec la poitrine, coudes à 45°.",
-                "Pousse en gardant le gainage : le bassin ne doit ni tomber ni monter."
+                S.t("mains_un_peu_plus_larges_que"),
+                S.t("descends_jusqu_a_froler_le_sol"),
+                S.t("pousse_en_gardant_le_gainage_le")
             ),
-            listOf("Bassin qui s'affaisse", "Tête qui pique vers le sol")
+            listOf(S.t("bassin_qui_s_affaisse"), S.t("tete_qui_pique_vers_le_sol"))
         ),
         "Tractions" to ExerciseGuide(
             Figure.PULLUP, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
-                "Suspendu, prise pronation un peu plus large que les épaules, épaules engagées vers le bas.",
-                "Tire les coudes vers les hanches jusqu'à passer le menton au-dessus de la barre.",
-                "Redescends sous contrôle jusqu'à bras tendus, sans te laisser tomber."
+                S.t("suspendu_prise_pronation_un_peu_plus"),
+                S.t("tire_les_coudes_vers_les_hanches"),
+                S.t("redescends_sous_controle_jusqu_a_bras")
             ),
-            listOf("Balancement des jambes", "Amplitude coupée en bas", "Cou tendu pour passer le menton")
+            listOf(S.t("balancement_des_jambes"), S.t("amplitude_coupee_en_bas"), S.t("cou_tendu_pour_passer_le_menton"))
         ),
         "Rowing barre" to ExerciseGuide(
             Figure.ROW, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
-                "Buste penché à 45°, dos plat, genoux légèrement fléchis, barre suspendue bras tendus.",
-                "Tire la barre vers le bas du ventre en serrant les omoplates.",
-                "Redescends en contrôlant, le buste ne bouge pas."
+                S.t("buste_penche_a_45_dos_plat"),
+                S.t("tire_la_barre_vers_le_bas"),
+                S.t("redescends_en_controlant_le_buste_ne")
             ),
-            listOf("Buste qui se redresse à chaque rep (triche)", "Dos rond")
+            listOf(S.t("buste_qui_se_redresse_a_chaque"), S.t("dos_rond"))
         ),
         "Rowing haltère" to ExerciseGuide(
             Figure.ROW, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
-                "Un genou et une main sur le banc, dos plat, haltère dans l'autre main.",
-                "Tire le coude vers la hanche, pas vers l'extérieur.",
-                "Descends jusqu'à l'étirement complet du dos."
+                S.t("un_genou_et_une_main_sur"),
+                S.t("tire_le_coude_vers_la_hanche"),
+                S.t("descends_jusqu_a_l_etirement_complet")
             ),
-            listOf("Rotation du buste pour aider", "Coude qui part sur le côté")
+            listOf(S.t("rotation_du_buste_pour_aider"), S.t("coude_qui_part_sur_le_cote"))
         ),
         "Tirage vertical" to ExerciseGuide(
             Figure.LAT_PULL, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
-                "Assis, cuisses calées, prise large, buste légèrement en arrière.",
-                "Tire la barre vers le haut de la poitrine en abaissant les coudes.",
-                "Remonte lentement jusqu'à l'étirement, épaules qui remontent un peu."
+                S.t("assis_cuisses_calees_prise_large_buste"),
+                S.t("tire_la_barre_vers_le_haut"),
+                S.t("remonte_lentement_jusqu_a_l_etirement")
             ),
-            listOf("Barre tirée derrière la nuque", "Buste qui s'allonge en arrière")
+            listOf(S.t("barre_tiree_derriere_la_nuque"), S.t("buste_qui_s_allonge_en_arriere"))
         ),
         "Tirage horizontal" to ExerciseGuide(
             Figure.SEATED_ROW, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
-                "Assis, genoux légèrement fléchis, dos droit, poignée bras tendus.",
-                "Tire vers le nombril en serrant les omoplates, coudes le long du corps.",
-                "Reviens en laissant les omoplates s'écarter, sans arrondir le dos."
+                S.t("assis_genoux_legerement_flechis_dos_droit"),
+                S.t("tire_vers_le_nombril_en_serrant"),
+                S.t("reviens_en_laissant_les_omoplates_s")
             ),
-            listOf("Buste qui bascule d'avant en arrière", "Épaules qui montent")
+            listOf(S.t("buste_qui_bascule_d_avant_en"), S.t("epaules_qui_montent"))
         ),
         "Soulevé de terre" to ExerciseGuide(
             Figure.DEADLIFT, listOf(Muscle.DOS, Muscle.ISCHIOS, Muscle.FESSIERS), listOf(Muscle.QUADRICEPS, Muscle.ABDOS),
             listOf(
-                "Barre au-dessus du milieu des pieds, pieds largeur de hanches.",
-                "Saisis la barre, tibias au contact, dos plat, poitrine haute, hanches plus hautes que les genoux.",
-                "Pousse le sol avec les jambes ; la barre monte le long des tibias puis des cuisses.",
-                "Termine debout, hanches verrouillées, sans pencher en arrière. Redescends en repoussant les hanches."
+                S.t("barre_au_dessus_du_milieu_des"),
+                S.t("saisis_la_barre_tibias_au_contact"),
+                S.t("pousse_le_sol_avec_les_jambes"),
+                S.t("termine_debout_hanches_verrouillees_sans_pencher")
             ),
-            listOf("Dos rond au décollage", "Barre qui s'éloigne des jambes", "Hanches qui montent avant les épaules")
+            listOf(S.t("dos_rond_au_decollage"), S.t("barre_qui_s_eloigne_des_jambes"), S.t("hanches_qui_montent_avant_les_epaules"))
         ),
         "Soulevé de terre roumain" to ExerciseGuide(
             Figure.DEADLIFT, listOf(Muscle.ISCHIOS, Muscle.FESSIERS), listOf(Muscle.DOS),
             listOf(
-                "Debout, barre en main contre les cuisses, genoux à peine fléchis.",
-                "Recule les hanches en gardant le dos plat ; la barre glisse le long des cuisses.",
-                "Descends jusqu'à sentir l'étirement des ischios, à peu près sous les genoux.",
-                "Remonte en poussant les hanches vers l'avant."
+                S.t("debout_barre_en_main_contre_les"),
+                S.t("recule_les_hanches_en_gardant_le"),
+                S.t("descends_jusqu_a_sentir_l_etirement"),
+                S.t("remonte_en_poussant_les_hanches_vers")
             ),
-            listOf("Genoux qui plient (ça devient un soulevé classique)", "Dos qui s'arrondit en bas")
+            listOf(S.t("genoux_qui_plient_ca_devient_un"), S.t("dos_qui_s_arrondit_en_bas"))
         ),
         "Squat" to ExerciseGuide(
             Figure.SQUAT, listOf(Muscle.QUADRICEPS, Muscle.FESSIERS), listOf(Muscle.ISCHIOS, Muscle.DOS, Muscle.ABDOS),
             listOf(
-                "Barre sur les trapèzes, pieds largeur d'épaules, pointes légèrement ouvertes.",
-                "Inspire, gaine, descends en poussant les genoux vers l'extérieur, dans l'axe des pieds.",
-                "Descends au moins jusqu'à ce que les hanches passent sous les genoux, dos plat.",
-                "Remonte en poussant le sol, poitrine haute, sans que les hanches montent avant les épaules."
+                S.t("barre_sur_les_trapezes_pieds_largeur"),
+                S.t("inspire_gaine_descends_en_poussant_les"),
+                S.t("descends_au_moins_jusqu_a_ce"),
+                S.t("remonte_en_poussant_le_sol_poitrine")
             ),
-            listOf("Genoux qui rentrent", "Talons qui décollent", "Buste qui bascule en avant")
+            listOf(S.t("genoux_qui_rentrent"), S.t("talons_qui_decollent"), S.t("buste_qui_bascule_en_avant"))
         ),
         "Presse à cuisses" to ExerciseGuide(
             Figure.LEG_PRESS, listOf(Muscle.QUADRICEPS, Muscle.FESSIERS), listOf(Muscle.ISCHIOS),
             listOf(
-                "Dos et bassin plaqués au dossier, pieds largeur d'épaules au milieu du plateau.",
-                "Descends jusqu'à 90° de genoux, sans que le bas du dos décolle.",
-                "Pousse sans verrouiller brutalement les genoux en haut."
+                S.t("dos_et_bassin_plaques_au_dossier"),
+                S.t("descends_jusqu_a_90_de_genoux"),
+                S.t("pousse_sans_verrouiller_brutalement_les_genoux")
             ),
-            listOf("Bassin qui se décolle en bas", "Genoux verrouillés à l'arrache")
+            listOf(S.t("bassin_qui_se_decolle_en_bas"), S.t("genoux_verrouilles_a_l_arrache"))
         ),
         "Fentes" to ExerciseGuide(
             Figure.LUNGE, listOf(Muscle.QUADRICEPS, Muscle.FESSIERS), listOf(Muscle.ISCHIOS),
             listOf(
-                "Debout, un grand pas en avant, buste droit.",
-                "Descends jusqu'à ce que le genou arrière frôle le sol, le genou avant au-dessus du pied.",
-                "Repousse le sol avec le pied avant pour revenir."
+                S.t("debout_un_grand_pas_en_avant"),
+                S.t("descends_jusqu_a_ce_que_le_2"),
+                S.t("repousse_le_sol_avec_le_pied")
             ),
-            listOf("Genou avant qui dépasse largement la pointe du pied", "Buste penché en avant")
+            listOf(S.t("genou_avant_qui_depasse_largement_la"), S.t("buste_penche_en_avant"))
         ),
         "Leg extension" to ExerciseGuide(
             Figure.LEG_MACHINE, listOf(Muscle.QUADRICEPS), emptyList(),
             listOf(
-                "Assis, genoux dans l'axe de la machine, coussin sur le bas des tibias.",
-                "Tends les jambes en contractant les cuisses une seconde en haut.",
-                "Redescends lentement, sans laisser tomber la charge."
+                S.t("assis_genoux_dans_l_axe_de"),
+                S.t("tends_les_jambes_en_contractant_les"),
+                S.t("redescends_lentement_sans_laisser_tomber_la")
             ),
-            listOf("Charge lâchée en descente", "Fesses qui décollent du siège")
+            listOf(S.t("charge_lachee_en_descente"), S.t("fesses_qui_decollent_du_siege"))
         ),
         "Leg curl" to ExerciseGuide(
             Figure.LEG_MACHINE, listOf(Muscle.ISCHIOS), listOf(Muscle.MOLLETS),
             listOf(
-                "Allongé ou assis selon la machine, coussin au-dessus des chevilles.",
-                "Ramène les talons vers les fesses en contrôlant.",
-                "Reviens lentement sans laisser les hanches se soulever."
+                S.t("allonge_ou_assis_selon_la_machine"),
+                S.t("ramene_les_talons_vers_les_fesses"),
+                S.t("reviens_lentement_sans_laisser_les_hanches")
             ),
-            listOf("Hanches qui décollent", "Mouvement trop rapide")
+            listOf(S.t("hanches_qui_decollent"), S.t("mouvement_trop_rapide"))
         ),
         "Mollets debout" to ExerciseGuide(
             Figure.CALF, listOf(Muscle.MOLLETS), emptyList(),
             listOf(
-                "Pointes des pieds sur une marche, talons dans le vide, jambes tendues.",
-                "Monte sur la pointe des pieds le plus haut possible, tiens une seconde.",
-                "Descends jusqu'à l'étirement complet du mollet."
+                S.t("pointes_des_pieds_sur_une_marche"),
+                S.t("monte_sur_la_pointe_des_pieds"),
+                S.t("descends_jusqu_a_l_etirement_complet_2")
             ),
-            listOf("Amplitude courte et rebondie", "Genoux qui plient")
+            listOf(S.t("amplitude_courte_et_rebondie"), S.t("genoux_qui_plient"))
         ),
         "Hip thrust" to ExerciseGuide(
             Figure.HIP_THRUST, listOf(Muscle.FESSIERS), listOf(Muscle.ISCHIOS),
             listOf(
-                "Haut du dos contre un banc, barre sur le pli des hanches, pieds à plat largeur de hanches.",
-                "Pousse les hanches vers le haut jusqu'à ce que le buste soit horizontal, menton rentré.",
-                "Serre les fessiers en haut, redescends sous contrôle."
+                S.t("haut_du_dos_contre_un_banc"),
+                S.t("pousse_les_hanches_vers_le_haut"),
+                S.t("serre_les_fessiers_en_haut_redescends")
             ),
-            listOf("Cambrure lombaire en haut", "Pieds trop loin (ischios) ou trop près (quadriceps)")
+            listOf(S.t("cambrure_lombaire_en_haut"), S.t("pieds_trop_loin_ischios_ou_trop"))
         ),
         "Curl barre" to ExerciseGuide(
             Figure.CURL, listOf(Muscle.BICEPS), emptyList(),
             listOf(
-                "Debout, barre en supination, coudes collés au buste.",
-                "Fléchis les coudes sans les avancer, jusqu'en haut.",
-                "Redescends lentement jusqu'à bras tendus."
+                S.t("debout_barre_en_supination_coudes_colles"),
+                S.t("flechis_les_coudes_sans_les_avancer"),
+                S.t("redescends_lentement_jusqu_a_bras_tendus")
             ),
-            listOf("Balancement du buste", "Coudes qui partent en avant")
+            listOf(S.t("balancement_du_buste"), S.t("coudes_qui_partent_en_avant"))
         ),
         "Curl haltères" to ExerciseGuide(
             Figure.CURL, listOf(Muscle.BICEPS), emptyList(),
             listOf(
-                "Debout ou assis, haltères le long du corps, paumes vers l'avant.",
-                "Fléchis un bras ou les deux, coudes fixes.",
-                "Contrôle la descente, bras tendu en bas."
+                S.t("debout_ou_assis_halteres_le_long"),
+                S.t("flechis_un_bras_ou_les_deux"),
+                S.t("controle_la_descente_bras_tendu_en")
             ),
-            listOf("Coudes qui bougent", "Élan des épaules")
+            listOf(S.t("coudes_qui_bougent"), S.t("elan_des_epaules"))
         ),
         "Curl marteau (hammer curl)" to ExerciseGuide(
             Figure.CURL, listOf(Muscle.BICEPS), emptyList(),
             listOf(
-                "Haltères tenus paumes face à face, comme un marteau.",
-                "Fléchis les coudes en gardant cette prise neutre.",
-                "Descends lentement."
+                S.t("halteres_tenus_paumes_face_a_face"),
+                S.t("flechis_les_coudes_en_gardant_cette"),
+                S.t("descends_lentement")
             ),
-            listOf("Rotation du poignet en haut", "Élan du buste")
+            listOf(S.t("rotation_du_poignet_en_haut"), S.t("elan_du_buste"))
         ),
         "Curl biceps à la poulie" to ExerciseGuide(
             Figure.CURL, listOf(Muscle.BICEPS), emptyList(),
             listOf(
-                "Face à la poulie basse, barre en supination, coudes au corps.",
-                "Fléchis sans avancer les coudes, la tension reste constante.",
-                "Reviens lentement, bras presque tendus."
+                S.t("face_a_la_poulie_basse_barre"),
+                S.t("flechis_sans_avancer_les_coudes_la"),
+                S.t("reviens_lentement_bras_presque_tendus")
             ),
-            listOf("Pas de repos en bas : pas de tension = pas de travail", "Buste qui recule")
+            listOf(S.t("pas_de_repos_en_bas_pas"), S.t("buste_qui_recule"))
         ),
         "Extension triceps poulie" to ExerciseGuide(
             Figure.CABLE_DOWN, listOf(Muscle.TRICEPS), emptyList(),
             listOf(
-                "Face à la poulie haute, coudes collés au buste, avant-bras à l'horizontale.",
-                "Pousse vers le bas jusqu'à l'extension complète, sans bouger les coudes.",
-                "Remonte lentement jusqu'à ce que les avant-bras dépassent l'horizontale."
+                S.t("face_a_la_poulie_haute_coudes"),
+                S.t("pousse_vers_le_bas_jusqu_a"),
+                S.t("remonte_lentement_jusqu_a_ce_que")
             ),
-            listOf("Coudes qui s'écartent", "Buste qui se penche pour pousser")
+            listOf(S.t("coudes_qui_s_ecartent"), S.t("buste_qui_se_penche_pour_pousser"))
         ),
         "Barre au front" to ExerciseGuide(
             Figure.SKULL, listOf(Muscle.TRICEPS), emptyList(),
             listOf(
-                "Allongé, barre tenue au-dessus des yeux, bras tendus légèrement inclinés vers l'arrière.",
-                "Fléchis les coudes pour amener la barre vers le front, coudes fixes.",
-                "Tends les bras sans remonter les coudes."
+                S.t("allonge_barre_tenue_au_dessus_des"),
+                S.t("flechis_les_coudes_pour_amener_la"),
+                S.t("tends_les_bras_sans_remonter_les")
             ),
-            listOf("Coudes qui s'écartent", "Épaules qui participent")
+            listOf(S.t("coudes_qui_s_ecartent"), S.t("epaules_qui_participent"))
         ),
         "Élévations latérales" to ExerciseGuide(
             Figure.LATERAL, listOf(Muscle.EPAULES), emptyList(),
             listOf(
-                "Debout, haltères le long du corps, coudes à peine fléchis.",
-                "Monte les bras sur les côtés jusqu'à l'horizontale, petits doigts un peu plus hauts.",
-                "Redescends lentement sans laisser tomber."
+                S.t("debout_halteres_le_long_du_corps"),
+                S.t("monte_les_bras_sur_les_cotes"),
+                S.t("redescends_lentement_sans_laisser_tomber")
             ),
-            listOf("Élan des jambes ou du buste", "Épaules qui montent vers les oreilles")
+            listOf(S.t("elan_des_jambes_ou_du_buste"), S.t("epaules_qui_montent_vers_les_oreilles"))
         ),
         "Oiseau" to ExerciseGuide(
             Figure.ROW, listOf(Muscle.EPAULES), listOf(Muscle.DOS),
             listOf(
-                "Buste penché à l'horizontale, dos plat, haltères sous les épaules.",
-                "Écarte les bras sur les côtés en serrant les omoplates.",
-                "Contrôle la descente."
+                S.t("buste_penche_a_l_horizontale_dos"),
+                S.t("ecarte_les_bras_sur_les_cotes"),
+                S.t("controle_la_descente")
             ),
-            listOf("Buste qui se redresse", "Charge trop lourde, mouvement en élan")
+            listOf(S.t("buste_qui_se_redresse"), S.t("charge_trop_lourde_mouvement_en_elan"))
         ),
         "Shrug" to ExerciseGuide(
             Figure.CURL, listOf(Muscle.DOS), emptyList(),
             listOf(
-                "Debout, barre ou haltères bras tendus le long du corps.",
-                "Hausse les épaules vers les oreilles, tiens une seconde.",
-                "Redescends lentement."
+                S.t("debout_barre_ou_halteres_bras_tendus"),
+                S.t("hausse_les_epaules_vers_les_oreilles"),
+                S.t("redescends_lentement")
             ),
-            listOf("Rotation des épaules (inutile et risquée)", "Coudes qui se plient")
+            listOf(S.t("rotation_des_epaules_inutile_et_risquee"), S.t("coudes_qui_se_plient"))
         ),
         "Gainage" to ExerciseGuide(
             Figure.PLANK, listOf(Muscle.ABDOS), listOf(Muscle.FESSIERS, Muscle.EPAULES),
             listOf(
-                "Sur les avant-bras et les pointes de pieds, coudes sous les épaules.",
-                "Corps aligné de la tête aux talons, fessiers et abdos serrés.",
-                "Tiens la position en respirant normalement."
+                S.t("sur_les_avant_bras_et_les"),
+                S.t("corps_aligne_de_la_tete_aux"),
+                S.t("tiens_la_position_en_respirant_normalement")
             ),
-            listOf("Bassin qui tombe ou qui monte", "Tête qui pend")
+            listOf(S.t("bassin_qui_tombe_ou_qui_monte"), S.t("tete_qui_pend"))
         ),
         "Crunch" to ExerciseGuide(
             Figure.CRUNCH, listOf(Muscle.ABDOS), emptyList(),
             listOf(
-                "Allongé, genoux fléchis, mains aux tempes.",
-                "Enroule le buste pour décoller les omoplates, le bas du dos reste au sol.",
-                "Redescends lentement."
+                S.t("allonge_genoux_flechis_mains_aux_tempes"),
+                S.t("enroule_le_buste_pour_decoller_les"),
+                S.t("redescends_lentement")
             ),
-            listOf("Tirer sur la nuque", "Mouvement trop ample (c'est le psoas qui travaille)")
+            listOf(S.t("tirer_sur_la_nuque"), S.t("mouvement_trop_ample_c_est_le"))
         ),
         "Relevé de jambes" to ExerciseGuide(
             Figure.LEG_RAISE, listOf(Muscle.ABDOS), emptyList(),
             listOf(
-                "Allongé, mains sous les fesses ou suspendu à une barre.",
-                "Monte les jambes tendues ou fléchies jusqu'à la verticale en enroulant le bassin.",
-                "Redescends sans reposer les pieds."
+                S.t("allonge_mains_sous_les_fesses_ou"),
+                S.t("monte_les_jambes_tendues_ou_flechies"),
+                S.t("redescends_sans_reposer_les_pieds")
             ),
-            listOf("Cambrure lombaire en descente", "Élan pour monter")
+            listOf(S.t("cambrure_lombaire_en_descente"), S.t("elan_pour_monter"))
         )
     ).associate { it.first.lowercase() to it.second }
 }

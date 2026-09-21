@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.Math
 
 import androidx.compose.foundation.Canvas
@@ -100,7 +102,7 @@ fun MacroLegendRow(color: Color, name: String, grams: Double, pct: Int, perKg: D
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            name + (perKg?.let { " · ${fmtWeight(Math.round(it * 10) / 10.0)} g/kg" } ?: ""),
+            name + (perKg?.let { S.f("g_kg", fmtWeight(Math.round(it * 10) / 10.0)) } ?: ""),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
@@ -130,7 +132,7 @@ fun MacroSplitMini(macros: Macros, label: String, selected: Boolean, recommended
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (recommended) {
-            Text("conseillée", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            Text(S.t("conseillee"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
         }
     }
 }

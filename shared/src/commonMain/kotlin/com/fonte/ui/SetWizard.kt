@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.Math
 
 import androidx.compose.foundation.clickable
@@ -76,15 +78,15 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit, onGuide: (Lon
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Exercice",
-            subtitle = "Les plus pratiqués en premier · ⋮ pour renommer",
+            title = S.t("exercice"),
+            subtitle = S.t("les_plus_pratiques_en_premier_pour"),
             onBack = onBack
         )
 
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Rechercher ou créer") },
+            placeholder = { Text(S.t("rechercher_ou_creer")) },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier
@@ -103,7 +105,7 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit, onGuide: (Lon
                 FilterChip(
                     selected = muscleFilter == null,
                     onClick = { muscleFilter = null },
-                    label = { Text("Tous") }
+                    label = { Text(S.t("tous")) }
                 )
                 muscles.forEach { muscle ->
                     FilterChip(
@@ -124,8 +126,8 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit, onGuide: (Lon
             if (query.isNotBlank() && !exactMatch) {
                 item {
                     ExerciseRow(
-                        title = "Créer « ${query.trim()} »",
-                        detail = "Nouvel exercice · muscle et matériel à préciser",
+                        title = S.f("creer", query.trim()),
+                        detail = S.t("nouvel_exercice_muscle_et_materiel_a"),
                         accent = true,
                         onClick = { creating = query.trim() }
                     )
@@ -165,8 +167,8 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit, onGuide: (Lon
 
     editing?.let { exercise ->
         ExerciseFormDialog(
-            title = "Modifier l'exercice",
-            confirm = "Enregistrer",
+            title = S.t("modifier_l_exercice"),
+            confirm = S.t("enregistrer"),
             initialName = exercise.name,
             initialMuscle = exercise.muscle,
             initialEquipment = exercise.equipment,
@@ -182,8 +184,8 @@ fun PickExerciseScreen(onBack: () -> Unit, onPick: (Long) -> Unit, onGuide: (Lon
 
     creating?.let { name ->
         ExerciseFormDialog(
-            title = "Nouvel exercice",
-            confirm = "Créer",
+            title = S.t("nouvel_exercice"),
+            confirm = S.t("creer_2"),
             initialName = name,
             initialMuscle = null,
             initialEquipment = null,
@@ -220,28 +222,28 @@ private fun ExerciseMenuDialog(
             Column {
                 Text(
                     when (setCount) {
-                        0 -> "Jamais pratiqué"
-                        1 -> "1 série enregistrée"
-                        else -> "$setCount séries enregistrées"
+                        0 -> S.t("jamais_pratique")
+                        1 -> S.t("1_serie_enregistree")
+                        else -> S.f("series_enregistrees", setCount)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
                 MenuAction(
-                    if (ExerciseGuides.forName(exercise.name) != null) "Voir la fiche (exécution, muscles)" else "Voir la fiche",
+                    if (ExerciseGuides.forName(exercise.name) != null) S.t("voir_la_fiche_execution_muscles") else S.t("voir_la_fiche"),
                     onGuide
                 )
-                MenuAction("Modifier (nom, muscle, matériel)", onRename)
+                MenuAction(S.t("modifier_nom_muscle_materiel"), onRename)
                 if (setCount == 0) {
                     MenuAction(
-                        "Supprimer l'exercice",
+                        S.t("supprimer_l_exercice"),
                         onDelete,
                         color = MaterialTheme.colorScheme.error
                     )
                 } else {
                     Text(
-                        "Suppression impossible : des séries y sont rattachées. " +
-                            "Le renommer les conserve.",
+                        S.t("suppression_impossible_des_series_y_sont") +
+                            S.t("le_renommer_les_conserve"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
@@ -250,7 +252,7 @@ private fun ExerciseMenuDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(S.t("annuler")) } }
     )
 }
 
@@ -288,17 +290,17 @@ private fun ExerciseFormDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nom de l'exercice") },
+                    label = { Text(S.t("nom_de_l_exercice")) },
                     isError = taken,
                     supportingText = {
-                        if (taken) Text("Un autre exercice porte déjà ce nom.")
+                        if (taken) Text(S.t("un_autre_exercice_porte_deja_ce"))
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "MUSCLE PRINCIPAL",
+                    S.t("muscle_principal"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -315,7 +317,7 @@ private fun ExerciseFormDialog(
                     }
                 }
                 Text(
-                    "MATÉRIEL",
+                    S.t("materiel"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -338,7 +340,7 @@ private fun ExerciseFormDialog(
                 Text(confirm)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(S.t("annuler")) } }
     )
 }
 
@@ -347,15 +349,15 @@ private fun ExerciseFormDialog(
  * joue, sans détour par l'écran « Objectifs ». Chaîne vide s'il n'y en a pas.
  */
 private fun goalHint(exerciseId: Long): String =
-    Repo.goal(exerciseId)?.let { if (it.reached) "" else " · objectif ${it.targetLabel}" } ?: ""
+    Repo.goal(exerciseId)?.let { if (it.reached) "" else S.f("objectif_2", it.targetLabel) } ?: ""
 
 private fun exerciseDetail(exercise: Exercise): String {
     val sessions = when (exercise.sessionCount) {
-        0 -> "Jamais pratiqué"
-        1 -> "1 séance"
-        else -> "${exercise.sessionCount} séances"
+        0 -> S.t("jamais_pratique")
+        1 -> S.t("1_seance")
+        else -> S.f("seances_2", exercise.sessionCount)
     }
-    val usage = exercise.lastSetLabel?.let { "$sessions · dernier : $it" } ?: sessions
+    val usage = exercise.lastSetLabel?.let { S.f("dernier", sessions, it) } ?: sessions
     return exercise.muscle?.let { "${it.label} · $usage" } ?: usage
 }
 
@@ -404,7 +406,7 @@ fun PickRepsScreen(exerciseId: Long, onBack: () -> Unit, onPick: (Int) -> Unit) 
     val goal = remember(exerciseId) { goalHint(exerciseId) }
 
     ValuePicker(
-        title = "Répétitions",
+        title = S.t("repetitions"),
         subtitle = exerciseName + goal,
         unit = "reps",
         suggestions = used.ifEmpty { DefaultReps },
@@ -430,11 +432,11 @@ fun PickWeightScreen(exerciseId: Long, reps: Int, onBack: () -> Unit, onPick: (D
     val goal = remember(exerciseId) { goalHint(exerciseId) }
 
     ValuePicker(
-        title = "Masse",
-        subtitle = "$exerciseName · $reps reps$goal",
+        title = S.t("masse"),
+        subtitle = S.f("reps", exerciseName, reps, goal),
         unit = "kg",
         suggestions = suggestions,
-        formatSuggestion = { if (it == 0.0) "Poids du corps" else "${fmtWeight(it)} kg" },
+        formatSuggestion = { if (it == 0.0) S.t("poids_du_corps") else "${fmtWeight(it)} kg" },
         allowDecimal = true,
         highlightFirst = used.isNotEmpty(),
         onBack = onBack,
@@ -456,11 +458,11 @@ fun PickRestScreen(
 ) {
     val exerciseName = remember(exerciseId) { Repo.exerciseName(exerciseId) }
     val used = remember(exerciseId) { Repo.restSuggestions(exerciseId).map { it.value } }
-    val weightLabel = if (weight == 0.0) "poids du corps" else "${fmtWeight(weight)} kg"
+    val weightLabel = if (weight == 0.0) S.t("poids_du_corps_2") else "${fmtWeight(weight)} kg"
 
     ValuePicker(
-        title = "Récupération",
-        subtitle = "$exerciseName · $reps reps · $weightLabel",
+        title = S.t("recuperation"),
+        subtitle = S.f("reps_2", exerciseName, reps, weightLabel),
         unit = "secondes",
         suggestions = used.ifEmpty { DefaultRests },
         formatSuggestion = { fmtRest(it.toInt()) },
@@ -497,8 +499,8 @@ fun OneRmTestScreen(exerciseId: Long, onBack: () -> Unit, onPick: (Double) -> Un
     }
 
     ValuePicker(
-        title = "1RM testé",
-        subtitle = "$exerciseName · masse soulevée une fois",
+        title = S.t("1rm_teste"),
+        subtitle = S.f("masse_soulevee_une_fois", exerciseName),
         unit = "kg",
         suggestions = suggestions,
         formatSuggestion = { "${fmtWeight(it)} kg" },

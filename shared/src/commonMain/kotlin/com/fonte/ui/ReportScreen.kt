@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.today
 import com.fonte.data.minusDays
 import com.fonte.data.withDayOfMonth
@@ -64,7 +66,7 @@ fun ReportScreen(onBack: () -> Unit) {
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = "Suivi", subtitle = "Résumé à donner à une IA", onBack = onBack)
+        TopBar(title = S.t("suivi"), subtitle = S.t("resume_a_donner_a_une_ia"), onBack = onBack)
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             FlowRow(
@@ -72,16 +74,16 @@ fun ReportScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                PeriodChip("7 jours", from == today.minusDays(6) && to == today) {
+                PeriodChip(S.t("7_jours"), from == today.minusDays(6) && to == today) {
                     from = today.minusDays(6); to = today
                 }
-                PeriodChip("30 jours", from == today.minusDays(29) && to == today) {
+                PeriodChip(S.t("30_jours"), from == today.minusDays(29) && to == today) {
                     from = today.minusDays(29); to = today
                 }
-                PeriodChip("3 mois", from == today.minusDays(89) && to == today) {
+                PeriodChip(S.t("3_mois"), from == today.minusDays(89) && to == today) {
                     from = today.minusDays(89); to = today
                 }
-                PeriodChip("Ce mois", from == today.withDayOfMonth(1) && to == today) {
+                PeriodChip(S.t("ce_mois"), from == today.withDayOfMonth(1) && to == today) {
                     from = today.withDayOfMonth(1); to = today
                 }
             }
@@ -90,13 +92,13 @@ fun ReportScreen(onBack: () -> Unit) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DateField(
-                    label = "Début",
+                    label = S.t("debut"),
                     date = from,
                     modifier = Modifier.weight(1f),
                     onDate = { from = it }
                 )
                 DateField(
-                    label = "Fin",
+                    label = S.t("fin"),
                     date = to,
                     modifier = Modifier.weight(1f),
                     onDate = { to = it }
@@ -106,7 +108,7 @@ fun ReportScreen(onBack: () -> Unit) {
             if (from.isAfter(to)) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "La date de début est après la date de fin.",
+                    S.t("la_date_de_debut_est_apres"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -138,19 +140,19 @@ fun ReportScreen(onBack: () -> Unit) {
         Column(Modifier.padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(14.dp))
             PrimaryButton(
-                text = "Partager le résumé",
+                text = S.t("partager_le_resume"),
                 enabled = !from.isAfter(to),
-                onClick = { shareText("Suivi Fonte", report) }
+                onClick = { shareText(S.t("suivi_fonte"), report) }
             )
             TextButton(
                 onClick = {
-                    copyToClipboard("Suivi Fonte", report)
-                    toast("Résumé copié")
+                    copyToClipboard(S.t("suivi_fonte"), report)
+                    toast(S.t("resume_copie"))
                 },
                 enabled = !from.isAfter(to),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Copier dans le presse-papier")
+                Text(S.t("copier_dans_le_presse_papier"))
             }
             Spacer(Modifier.height(8.dp))
         }

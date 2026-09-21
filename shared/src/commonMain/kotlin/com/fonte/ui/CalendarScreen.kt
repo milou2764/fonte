@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.today
 import com.fonte.data.plusMonths
 import com.fonte.data.YearMonth
@@ -82,8 +84,8 @@ fun CalendarScreen(onBack: () -> Unit) {
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Carnet de suivi",
-            subtitle = "Jours d'entraînement, volume et intensité",
+            title = S.t("carnet_de_suivi"),
+            subtitle = S.t("jours_d_entrainement_volume_et_intensite"),
             onBack = onBack
         )
 
@@ -138,9 +140,9 @@ fun CalendarScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(14.dp))
             Text(
-                "Plus la case est vive, plus le volume du jour est élevé. " +
-                    "Le point signale une journée lourde, à ${Math.round(HEAVY_INTENSITY * 100)} % " +
-                    "du maximum ou plus en moyenne.",
+                S.t("plus_la_case_est_vive_plus") +
+                    S.f("le_point_signale_une_journee_lourde", Math.round(HEAVY_INTENSITY * 100)) +
+                    S.t("du_maximum_ou_plus_en_moyenne"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -273,17 +275,17 @@ private fun MonthSummary(days: Collection<TrainingDay>) {
         ) {
             SummaryStat(
                 value = days.size.toString(),
-                label = if (days.size > 1) "séances" else "séance",
+                label = if (days.size > 1) S.t("seances") else S.t("seance"),
                 color = MaterialTheme.colorScheme.primary
             )
             SummaryStat(
                 value = fmtInt(Math.round(days.sumOf { it.volumeKg })),
-                label = "kg de volume",
+                label = S.t("kg_de_volume"),
                 color = MaterialTheme.colorScheme.tertiary
             )
             SummaryStat(
                 value = fmtIntensity(intensities.average().takeIf { intensities.isNotEmpty() }),
-                label = "intensité",
+                label = S.t("intensite"),
                 color = MaterialTheme.colorScheme.secondary
             )
         }
@@ -312,7 +314,7 @@ private fun DayDetail(date: LocalDate, training: TrainingDay?, exercises: List<D
 
     if (training == null || exercises.isEmpty()) {
         Text(
-            "Pas d'entraînement ce jour-là.",
+            S.t("pas_d_entrainement_ce_jour_la"),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -321,8 +323,8 @@ private fun DayDetail(date: LocalDate, training: TrainingDay?, exercises: List<D
 
     Text(
         "${training.setCount} ${if (training.setCount > 1) "séries" else "série"} · " +
-            "${fmtInt(Math.round(training.volumeKg))} kg · " +
-            "intensité ${fmtIntensity(training.intensity)}",
+            S.f("kg_2", fmtInt(Math.round(training.volumeKg))) +
+            S.f("intensite_2", fmtIntensity(training.intensity)),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

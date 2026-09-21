@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.formatFr
 import com.fonte.data.parseFrDate
 import com.fonte.data.Math
@@ -81,8 +83,8 @@ fun GoalsScreen(
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Objectifs",
-            subtitle = "Un cap par exercice",
+            title = S.t("objectifs"),
+            subtitle = S.t("un_cap_par_exercice"),
             onBack = onBack
         )
 
@@ -95,9 +97,9 @@ fun GoalsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Aucun objectif pour l'instant.\n\nFixe une charge à atteindre, un nombre " +
-                        "de répétitions, ou les deux : l'application suit l'avancement à partir " +
-                        "de tes séries.",
+                    S.t("aucun_objectif_pour_l_instant_n") +
+                        S.t("de_repetitions_ou_les_deux_l") +
+                        S.t("de_tes_series"),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -117,7 +119,7 @@ fun GoalsScreen(
                     item(key = "vameval-label") {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "COURSE À PIED",
+                            S.t("course_a_pied"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -130,10 +132,10 @@ fun GoalsScreen(
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = "Ajouter un objectif", onClick = { choosing = true })
+            PrimaryButton(text = S.t("ajouter_un_objectif"), onClick = { choosing = true })
             if (goals.any { !it.reached }) {
                 TextButton(onClick = onBuild, modifier = Modifier.fillMaxWidth()) {
-                    Text("Composer un programme pour mes objectifs")
+                    Text(S.t("composer_un_programme_pour_mes_objectifs"))
                 }
                 Spacer(Modifier.height(6.dp))
             } else {
@@ -145,21 +147,21 @@ fun GoalsScreen(
     if (choosing) {
         AlertDialog(
             onDismissRequest = { choosing = false },
-            title = { Text("Quel objectif ?") },
+            title = { Text(S.t("quel_objectif")) },
             text = {
                 Column {
-                    MenuAction("Sur un exercice", {
+                    MenuAction(S.t("sur_un_exercice"), {
                         choosing = false
                         onAdd()
                     })
-                    MenuAction("Palier VAMEVAL", {
+                    MenuAction(S.t("palier_vameval"), {
                         choosing = false
                         onVameval()
                     })
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { choosing = false }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { choosing = false }) { Text(S.t("annuler")) } }
         )
     }
 }
@@ -181,13 +183,13 @@ private fun VamevalCard(goal: VamevalGoal?, onClick: () -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "VAMEVAL",
+                    S.t("vameval"),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 if (goal != null) {
                     Text(
-                        if (goal.reached) "✓ atteint" else "${Math.round(goal.progress * 100)} %",
+                        if (goal.reached) S.t("atteint") else "${Math.round(goal.progress * 100)} %",
                         style = MaterialTheme.typography.titleMedium,
                         color = accent
                     )
@@ -196,7 +198,7 @@ private fun VamevalCard(goal: VamevalGoal?, onClick: () -> Unit) {
 
             if (goal == null) {
                 Text(
-                    "Aucun palier visé",
+                    S.t("aucun_palier_vise"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -204,8 +206,8 @@ private fun VamevalCard(goal: VamevalGoal?, onClick: () -> Unit) {
             }
 
             Text(
-                "Objectif : palier ${fmtWeight(goal.targetStage)} · " +
-                    "${fmtWeight(vamevalSpeed(goal.targetStage))} km/h",
+                S.f("objectif_palier", fmtWeight(goal.targetStage)) +
+                    S.f("km_h", fmtWeight(vamevalSpeed(goal.targetStage))),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -223,9 +225,9 @@ private fun VamevalCard(goal: VamevalGoal?, onClick: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Text(
                 goal.latest?.let {
-                    "Dernier test : palier ${fmtWeight(it.stage)} " +
-                        "(${fmtWeight(it.speed)} km/h) le ${shortDate(it.day)}"
-                } ?: "Aucun test enregistré",
+                    S.f("dernier_test_palier", fmtWeight(it.stage)) +
+                        S.f("km_h_le", fmtWeight(it.speed), shortDate(it.day))
+                } ?: S.t("aucun_test_enregistre_2"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -254,7 +256,7 @@ private fun GoalCard(goal: ExerciseGoal, outlook: Outlook?, onClick: () -> Unit)
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    if (goal.reached) "✓ atteint" else "${Math.round(goal.progress * 100)} %",
+                    if (goal.reached) S.t("atteint") else "${Math.round(goal.progress * 100)} %",
                     style = MaterialTheme.typography.titleMedium,
                     color = accent
                 )
@@ -272,7 +274,7 @@ private fun GoalCard(goal: ExerciseGoal, outlook: Outlook?, onClick: () -> Unit)
                 )
             }
             Text(
-                "Objectif : ${goal.targetLabel}",
+                S.f("objectif_4", goal.targetLabel),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -307,9 +309,9 @@ private fun GoalCard(goal: ExerciseGoal, outlook: Outlook?, onClick: () -> Unit)
 }
 
 private fun goalDetail(goal: ExerciseGoal): String {
-    goal.achievedBy?.let { return "Atteint le ${dayLabel(it)} : ${it.label}" }
-    val best = goal.bestSet ?: return "Aucune série enregistrée sur cet exercice"
-    return "Meilleure série : ${best.label} le ${dayLabel(best)}"
+    goal.achievedBy?.let { return S.f("atteint_le", dayLabel(it), it.label) }
+    val best = goal.bestSet ?: return S.t("aucune_serie_enregistree_sur_cet_exercice")
+    return S.f("meilleure_serie_le", best.label, dayLabel(best))
 }
 
 /**
@@ -318,15 +320,15 @@ private fun goalDetail(goal: ExerciseGoal): String {
  */
 private fun recordLine(record: GoalRecord): String {
     if (record.sessionsSince == 0) {
-        return if (record.equalled) "Record égalé à ta dernière séance"
-        else "Record établi à ta dernière séance"
+        return if (record.equalled) S.t("record_egale_a_ta_derniere_seance")
+        else S.t("record_etabli_a_ta_derniere_seance")
     }
     val count = "${record.sessionsSince} " +
-        if (record.sessionsSince > 1) "séances" else "séance"
+        if (record.sessionsSince > 1) S.t("seances") else S.t("seance")
     return if (record.equalled) {
-        "$count depuis ta dernière tentative, le ${shortDate(record.lastAttemptDay)}"
+        S.f("depuis_ta_derniere_tentative_le", count, shortDate(record.lastAttemptDay))
     } else {
-        "$count depuis ce record"
+        S.f("depuis_ce_record", count)
     }
 }
 
@@ -361,7 +363,7 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
     ) {
         TopBar(
             title = name,
-            subtitle = if (existing != null) "Modifier l'objectif" else "Nouvel objectif",
+            subtitle = if (existing != null) S.t("modifier_l_objectif") else S.t("nouvel_objectif"),
             onBack = onBack
         )
 
@@ -378,16 +380,16 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
-                        "OÙ TU EN ES",
+                        S.t("ou_tu_en_es"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         when {
-                            heaviest == null -> "Aucune série enregistrée sur cet exercice."
-                            longest == null || longest.id == heaviest.id -> "Meilleure série : ${heaviest.label}"
-                            else -> "Plus lourde : ${heaviest.label} · plus longue : ${longest.label}"
+                            heaviest == null -> S.t("aucune_serie_enregistree_sur_cet_exercice_2")
+                            longest == null || longest.id == heaviest.id -> S.f("meilleure_serie", heaviest.label)
+                            else -> S.f("plus_lourde_plus_longue", heaviest.label, longest.label)
                         },
                         style = MaterialTheme.typography.bodyLarge
                     )
@@ -399,7 +401,7 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
             OutlinedTextField(
                 value = weightText,
                 onValueChange = { weightText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6) },
-                label = { Text("Charge à atteindre") },
+                label = { Text(S.t("charge_a_atteindre")) },
                 suffix = { Text("kg") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -432,7 +434,7 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
             OutlinedTextField(
                 value = repsText,
                 onValueChange = { repsText = it.filter { c -> c.isDigit() }.take(3) },
-                label = { Text("Répétitions à atteindre") },
+                label = { Text(S.t("repetitions_a_atteindre")) },
                 suffix = { Text("reps") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -446,12 +448,12 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
             DateInput(
                 digits = dateDigits,
                 onDigits = { dateDigits = it },
-                label = "Date cible",
-                placeholder = "JJ/MM/AAAA · facultatif",
+                label = S.t("date_cible"),
+                placeholder = S.t("jj_mm_aaaa_facultatif"),
                 supportingText = {
                     Text(
-                        if (targetDate != null) "L'app jugera si c'est réaliste à ton niveau."
-                        else "Sans date, l'app estime combien de semaines il faudrait."
+                        if (targetDate != null) S.t("l_app_jugera_si_c_est")
+                        else S.t("sans_date_l_app_estime_combien")
                     )
                 },
                 isError = dateDigits.length == 8 && targetDate == null,
@@ -477,10 +479,10 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             Text(
                 if (weight != null && reps != null) {
-                    "Objectif : ${fmtWeight(weight)} kg × $reps — les deux dans la même série."
+                    S.f("objectif_kg_les_deux_dans_la", fmtWeight(weight), reps)
                 } else {
-                    "Renseigne une charge, un nombre de répétitions, ou les deux. " +
-                        "Les deux ensemble devront tenir dans la même série."
+                    S.t("renseigne_une_charge_un_nombre_de") +
+                        S.t("les_deux_ensemble_devront_tenir_dans")
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -490,7 +492,7 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(
-                text = "Enregistrer l'objectif",
+                text = S.t("enregistrer_l_objectif"),
                 enabled = weight != null || reps != null,
                 onClick = {
                     Repo.saveGoal(exerciseId, reps, weight, targetDate)
@@ -502,7 +504,7 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
                     onClick = { confirmDelete = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Abandonner cet objectif", color = MaterialTheme.colorScheme.error)
+                    Text(S.t("abandonner_cet_objectif"), color = MaterialTheme.colorScheme.error)
                 }
             } else {
                 Spacer(Modifier.height(12.dp))
@@ -514,19 +516,19 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Abandonner l'objectif ?") },
-            text = { Text("$name — ${existing?.targetLabel}. Les séries enregistrées ne bougent pas.") },
+            title = { Text(S.t("abandonner_l_objectif_2")) },
+            text = { Text(S.f("les_series_enregistrees_ne_bougent_pas", name, existing?.targetLabel)) },
             confirmButton = {
                 TextButton(onClick = {
                     Repo.deleteGoal(exerciseId)
                     confirmDelete = false
                     onDone()
                 }) {
-                    Text("Abandonner", color = MaterialTheme.colorScheme.error)
+                    Text(S.t("abandonner"), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("Annuler") }
+                TextButton(onClick = { confirmDelete = false }) { Text(S.t("annuler")) }
             }
         )
     }

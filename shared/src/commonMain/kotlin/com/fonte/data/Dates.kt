@@ -1,5 +1,7 @@
 package com.fonte.data
 
+import com.fonte.i18n.S
+
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -65,12 +67,12 @@ data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> {
 }
 
 private val MONTHS_FR = listOf(
-    "janvier", "février", "mars", "avril", "mai", "juin",
-    "juillet", "août", "septembre", "octobre", "novembre", "décembre"
+    "janvier", S.t("fevrier"), "mars", "avril", "mai", "juin",
+    "juillet", S.t("aout"), "septembre", "octobre", "novembre", S.t("decembre")
 )
 private val MONTHS_SHORT_FR = listOf(
-    "janv.", "févr.", "mars", "avr.", "mai", "juin",
-    "juil.", "août", "sept.", "oct.", "nov.", "déc."
+    S.t("janv"), S.t("fevr"), "mars", S.t("avr"), "mai", "juin",
+    S.t("juil"), S.t("aout"), S.t("sept"), S.t("oct"), S.t("nov"), S.t("dec")
 )
 private val DAYS_FR = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
 

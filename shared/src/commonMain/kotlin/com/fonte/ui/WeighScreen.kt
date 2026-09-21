@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.formatFr
 import com.fonte.data.Math
 
@@ -43,9 +45,9 @@ fun WeighScreen(onBack: () -> Unit, onSaved: () -> Unit) {
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Peser",
-            subtitle = last?.let { "Dernière pesée : ${fmtWeight(it.weight)} kg le ${shortDate(it.day)}" }
-                ?: "Première pesée",
+            title = S.t("peser"),
+            subtitle = last?.let { S.f("derniere_pesee_kg_le", fmtWeight(it.weight), shortDate(it.day)) }
+                ?: S.t("premiere_pesee"),
             onBack = onBack
         )
 
@@ -61,9 +63,9 @@ fun WeighScreen(onBack: () -> Unit, onSaved: () -> Unit) {
             Text(
                 text = when {
                     delta == null -> " "
-                    delta > 0.05 -> "+${fmtWeight(round1(delta))} kg depuis la dernière pesée"
-                    delta < -0.05 -> "${fmtWeight(round1(delta))} kg depuis la dernière pesée"
-                    else -> "Stable"
+                    delta > 0.05 -> S.f("kg_depuis_la_derniere_pesee", fmtWeight(round1(delta)))
+                    delta < -0.05 -> S.f("kg_depuis_la_derniere_pesee_2", fmtWeight(round1(delta)))
+                    else -> S.t("stable")
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -76,7 +78,7 @@ fun WeighScreen(onBack: () -> Unit, onSaved: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
-                text = "Enregistrer",
+                text = S.t("enregistrer"),
                 enabled = typed != null && typed > 0,
                 onClick = {
                     typed?.let {
@@ -91,7 +93,7 @@ fun WeighScreen(onBack: () -> Unit, onSaved: () -> Unit) {
 
             if (history.isNotEmpty()) {
                 Text(
-                    "HISTORIQUE",
+                    S.t("historique"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

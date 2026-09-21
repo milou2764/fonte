@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,7 +98,7 @@ fun ValuePicker(
             )
             Spacer(Modifier.height(12.dp))
             PrimaryButton(
-                text = "Valider",
+                text = S.t("valider"),
                 enabled = typed != null && typed > 0,
                 onClick = { typed?.let(onPick) }
             )

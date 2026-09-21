@@ -78,3 +78,5 @@ actual fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): (
         else onResult(true)
     }
 }
+
+actual fun systemLanguage(): String = java.util.Locale.getDefault().language

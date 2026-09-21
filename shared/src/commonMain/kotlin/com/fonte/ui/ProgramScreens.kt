@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,8 +68,8 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Un
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Programmes",
-            subtitle = "Le programme actif guide la séance",
+            title = S.t("programmes"),
+            subtitle = S.t("le_programme_actif_guide_la_seance"),
             onBack = onBack
         )
 
@@ -80,9 +82,9 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Un
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Aucun programme pour l'instant.\n\nUn programme se compose de jours, " +
-                        "chacun listant ses exercices en séries × répétitions, avec une charge " +
-                        "fixe ou un pourcentage de ton 1RM.",
+                    S.t("aucun_programme_pour_l_instant_n") +
+                        S.t("chacun_listant_ses_exercices_en_series") +
+                        S.t("fixe_ou_un_pourcentage_de_ton"),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -105,9 +107,9 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Un
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = "Nouveau programme", onClick = { creating = true })
+            PrimaryButton(text = S.t("nouveau_programme"), onClick = { creating = true })
             TextButton(onClick = onBuild, modifier = Modifier.fillMaxWidth()) {
-                Text("Composer un programme force · tableau de Prilepin")
+                Text(S.t("composer_un_programme_force_tableau_de"))
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -115,8 +117,8 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Un
 
     if (creating) {
         NameDialog(
-            title = "Nouveau programme",
-            label = "Nom du programme",
+            title = S.t("nouveau_programme"),
+            label = S.t("nom_du_programme"),
             initial = "",
             onDismiss = { creating = false },
             onConfirm = { name ->
@@ -133,28 +135,28 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Un
             text = {
                 Column {
                     Text(
-                        if (program.active) "Programme actif" else "Programme inactif",
+                        if (program.active) S.t("programme_actif") else S.t("programme_inactif"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(12.dp))
                     if (!program.active) {
-                        MenuAction("Rendre actif", {
+                        MenuAction(S.t("rendre_actif"), {
                             Repo.setActiveProgram(program.id)
                             programs = Repo.programs()
                             menuFor = null
                         })
                     }
-                    MenuAction("Renommer", {
+                    MenuAction(S.t("renommer"), {
                         menuFor = null
                         renaming = program
                     })
-                    MenuAction("Copier dans le presse-papier", {
+                    MenuAction(S.t("copier_dans_le_presse_papier"), {
                         copyToClipboard(program.name, Repo.programText(program))
-                        toast("Programme copié")
+                        toast(S.t("programme_copie"))
                         menuFor = null
                     })
                     MenuAction(
-                        "Supprimer le programme",
+                        S.t("supprimer_le_programme"),
                         {
                             Repo.deleteProgram(program.id)
                             programs = Repo.programs()
@@ -163,7 +165,7 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Un
                         color = MaterialTheme.colorScheme.error
                     )
                     Text(
-                        "Supprimer un programme n'efface aucune séance déjà enregistrée.",
+                        S.t("supprimer_un_programme_n_efface_aucune"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
@@ -171,14 +173,14 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Un
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { menuFor = null }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { menuFor = null }) { Text(S.t("annuler")) } }
         )
     }
 
     renaming?.let { program ->
         NameDialog(
-            title = "Renommer",
-            label = "Nom du programme",
+            title = S.t("renommer"),
+            label = S.t("nom_du_programme"),
             initial = program.name,
             onDismiss = { renaming = null },
             onConfirm = { name ->
@@ -209,7 +211,7 @@ private fun ProgramRow(program: Program, onClick: () -> Unit, onMenu: () -> Unit
                     Text(program.name, style = MaterialTheme.typography.titleMedium)
                     if (program.active) {
                         Text(
-                            "  · actif",
+                            S.t("actif"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.secondary
                         )
@@ -256,10 +258,10 @@ fun ProgramDetailScreen(
                 .fillMaxSize()
                 .systemBarsPadding()
         ) {
-            TopBar(title = "Programme", onBack = onBack)
+            TopBar(title = S.t("programme"), onBack = onBack)
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    "Ce programme n'existe plus.",
+                    S.t("ce_programme_n_existe_plus"),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -275,13 +277,13 @@ fun ProgramDetailScreen(
     ) {
         TopBar(
             title = current.name,
-            subtitle = if (current.active) "Programme actif" else "Programme inactif",
+            subtitle = if (current.active) S.t("programme_actif") else S.t("programme_inactif"),
             onBack = onBack,
             actions = {
                 TextButton(onClick = {
                     copyToClipboard(current.name, Repo.programText(current))
-                    toast("Programme copié")
-                }) { Text("Copier") }
+                    toast(S.t("programme_copie"))
+                }) { Text(S.t("copier")) }
             }
         )
 
@@ -301,12 +303,12 @@ fun ProgramDetailScreen(
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                if (current.periodized) "Cycle ${cycle + 1} · phase ${phase.label}" else "Cycle ${cycle + 1}",
+                                if (current.periodized) S.f("cycle_phase", cycle + 1, phase.label) else S.f("cycle_2", cycle + 1),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
                                 if (current.periodized) phase.detail
-                                else "Blocs volume / force et décharges désactivés : les lignes se lisent telles quelles.",
+                                else S.t("blocs_volume_force_et_decharges_desactives"),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -330,7 +332,7 @@ fun ProgramDetailScreen(
                         Column(Modifier.weight(1f)) {
                             Text(day.title, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                if (day.items.isEmpty()) "Aucun exercice"
+                                if (day.items.isEmpty()) S.t("aucun_exercice")
                                 else "${day.setCount} ${if (day.setCount > 1) "séries" else "série"} · ${day.durationLabel}" +
                                     prilepinSummary(day),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -342,7 +344,7 @@ fun ProgramDetailScreen(
                     Spacer(Modifier.height(8.dp))
                 }
 
-                items(day.items, key = { "item-${it.id}" }) { item ->
+                items(day.items, key = { S.f("item", it.id) }) { item ->
                     ItemRow(
                         item = item,
                         onClick = { onEditItem(item) },
@@ -356,7 +358,7 @@ fun ProgramDetailScreen(
                         onClick = { onAddExercise(day.id) },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("+ Ajouter un exercice au jour ${day.position}")
+                        Text(S.f("ajouter_un_exercice_au_jour", day.position))
                     }
                     Spacer(Modifier.height(10.dp))
                 }
@@ -371,7 +373,7 @@ fun ProgramDetailScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("+ Ajouter un jour")
+                    Text(S.t("ajouter_un_jour"))
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -380,7 +382,7 @@ fun ProgramDetailScreen(
         if (!current.active) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 PrimaryButton(
-                    text = "Suivre ce programme",
+                    text = S.t("suivre_ce_programme"),
                     onClick = {
                         Repo.setActiveProgram(programId)
                         reload()
@@ -399,12 +401,12 @@ fun ProgramDetailScreen(
             title = { Text(day.title) },
             text = {
                 Column {
-                    MenuAction("Nommer le jour", {
+                    MenuAction(S.t("nommer_le_jour"), {
                         dayMenu = null
                         renamingDay = day
                     })
                     MenuAction(
-                        "Supprimer le jour",
+                        S.t("supprimer_le_jour"),
                         {
                             Repo.deleteProgramDay(day.id)
                             reload()
@@ -413,7 +415,7 @@ fun ProgramDetailScreen(
                         color = MaterialTheme.colorScheme.error
                     )
                     Text(
-                        "Les jours suivants sont renumérotés.",
+                        S.t("les_jours_suivants_sont_renumerotes"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
@@ -421,14 +423,14 @@ fun ProgramDetailScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { dayMenu = null }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { dayMenu = null }) { Text(S.t("annuler")) } }
         )
     }
 
     renamingDay?.let { day ->
         NameDialog(
-            title = "Nommer le jour",
-            label = "Nom (Push, Tirage, Jambes…)",
+            title = S.t("nommer_le_jour"),
+            label = S.t("nom_push_tirage_jambes"),
             initial = day.name ?: "",
             allowEmpty = true,
             onDismiss = { renamingDay = null },
@@ -482,7 +484,7 @@ fun ProgramDetailScreen(
                         })
                     }
                     MenuAction(
-                        "Retirer du programme",
+                        S.t("retirer_du_programme"),
                         {
                             Repo.deleteProgramItem(item.id)
                             reload()
@@ -493,7 +495,7 @@ fun ProgramDetailScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { itemMenu = null }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { itemMenu = null }) { Text(S.t("annuler")) } }
         )
     }
 }
@@ -508,13 +510,13 @@ private fun moveLabel(program: Program, item: ProgramItem, up: Boolean): String?
     val index = day.items.indexOfFirst { it.id == item.id }
     if (index < 0) return null
 
-    val verb = if (up) "Monter" else "Descendre"
+    val verb = if (up) S.t("monter") else S.t("descendre")
     val insideDay = if (up) index > 0 else index < day.items.lastIndex
     if (insideDay) return verb
 
     val dayIndex = program.days.indexOfFirst { it.id == day.id }
     val target = program.days.getOrNull(if (up) dayIndex - 1 else dayIndex + 1) ?: return null
-    return "$verb — vers le jour ${target.position}"
+    return S.f("vers_le_jour", verb, target.position)
 }
 
 @Composable
@@ -563,10 +565,10 @@ private fun prilepinSummary(day: ProgramDay): String {
     val good = verdicts.count { it.good }
     val bad = verdicts.size - good
     val parts = buildList {
-        if (good > 0) add("$good ${if (good > 1) "lignes" else "ligne"} dans la zone")
-        if (bad > 0) add("$bad à revoir")
+        if (good > 0) add(S.f("dans_la_zone", good, if (good > 1) "lignes" else "ligne"))
+        if (bad > 0) add(S.f("a_revoir", bad))
     }
-    return " · Prilepin : " + parts.joinToString(", ")
+    return S.t("prilepin") + parts.joinToString(", ")
 }
 
 /** Petite boîte de saisie d'un nom, partagée par les programmes et leurs jours. */
@@ -599,9 +601,9 @@ fun NameDialog(
                 onClick = { onConfirm(text) },
                 enabled = allowEmpty || text.isNotBlank()
             ) {
-                Text("Enregistrer")
+                Text(S.t("enregistrer"))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(S.t("annuler")) } }
     )
 }

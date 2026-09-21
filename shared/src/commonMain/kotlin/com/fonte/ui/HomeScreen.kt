@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.today
 import com.fonte.data.withDayOfMonth
 import com.fonte.data.formatFr
@@ -109,9 +111,9 @@ fun HomeScreen(
                 profile = Repo.profile(),
                 weight = Repo.latestWeight(),
                 oneRmLabel = latestOneRm?.let {
-                    "${it.exerciseName} : ${fmtWeight(it.latest.weight)} kg"
+                    S.f("kg_6", it.exerciseName, fmtWeight(it.latest.weight))
                 } ?: Repo.estimatedOnlyStrength().firstOrNull()?.let {
-                    "${it.exerciseName} : ${it.valueLabel} estimés"
+                    S.f("estimes", it.exerciseName, it.valueLabel)
                 },
                 goalLabel = goalLabel(goals.count { it.reached }, goals.size),
                 programLabel = program?.let {
@@ -119,13 +121,13 @@ fun HomeScreen(
                 },
                 nextDayLabel = nextDay?.let { "${program.name} — ${it.title}" },
                 calendarLabel = if (month == 0) null
-                else "$month ${if (month > 1) "séances" else "séance"} ce mois-ci",
+                else S.f("ce_mois_ci", month, if (month > 1) "séances" else "séance"),
                 checkinHint = Repo.checkin()?.takeIf { it.adjust }?.let {
-                    "Bilan nutrition : ${if (it.suggestedDelta > 0) "+" else ""}${it.suggestedDelta} kcal/j conseillés"
+                    S.f("bilan_nutrition_kcal_j_conseilles", if (it.suggestedDelta > 0) "+" else "", it.suggestedDelta)
                 },
                 startLabel = Repo.onboarding().takeIf { !it.complete && !Repo.profile().onboardingDismissed }
-                    ?.let { "${it.label} · prochaine : ${it.next?.step?.title?.lowercase()}" },
-                arrivalLabel = Repo.goalWeightArrival()?.let { "Objectif ${it.label}" }
+                    ?.let { S.f("prochaine", it.label, it.next?.step?.title?.lowercase()) },
+                arrivalLabel = Repo.goalWeightArrival()?.let { S.f("objectif_3", it.label) }
             )
         }
     }
@@ -140,7 +142,7 @@ fun HomeScreen(
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Fonte", style = MaterialTheme.typography.displaySmall)
+                Text(S.t("fonte"), style = MaterialTheme.typography.displaySmall)
                 Text(
                     today.formatFr("EEEE d MMMM")
                         .replaceFirstChar { it.uppercase() },
@@ -151,7 +153,7 @@ fun HomeScreen(
             IconButton(onClick = onProfile) {
                 Icon(
                     painter = painterResource(Res.drawable.ic_person),
-                    contentDescription = "Profil",
+                    contentDescription = S.t("profil"),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -162,7 +164,7 @@ fun HomeScreen(
             BigAction(
                 icon = Res.drawable.ic_target,
                 tint = MaterialTheme.colorScheme.primary,
-                title = "Bien démarrer",
+                title = S.t("bien_demarrer"),
                 subtitle = label,
                 onClick = onStart
             )
@@ -171,7 +173,7 @@ fun HomeScreen(
         TodayCard(state)
         state.checkinHint?.let { hint ->
             Text(
-                "$hint · voir",
+                S.f("voir", hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -184,7 +186,7 @@ fun HomeScreen(
 
         Spacer(Modifier.height(22.dp))
         Text(
-            "AUJOURD'HUI",
+            S.t("aujourd_hui"),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -193,34 +195,34 @@ fun HomeScreen(
         BigAction(
             icon = Res.drawable.ic_dumbbell,
             tint = MaterialTheme.colorScheme.primary,
-            title = "Séance du jour",
+            title = S.t("seance_du_jour"),
             subtitle = if (state.totals.setCount > 0)
-                "Reprendre · ${state.totals.setCount} " +
-                    if (state.totals.setCount > 1) "séries" else "série"
-            else state.nextDayLabel ?: "Démarrer l'entraînement",
+                S.f("reprendre", state.totals.setCount) +
+                    if (state.totals.setCount > 1) S.t("series_2") else S.t("serie")
+            else state.nextDayLabel ?: S.t("demarrer_l_entrainement"),
             onClick = onAddSession
         )
         Spacer(Modifier.height(10.dp))
         BigAction(
             icon = Res.drawable.ic_meal,
             tint = MaterialTheme.colorScheme.secondary,
-            title = "Ajouter un plat",
-            subtitle = "Calories et protéines du jour",
+            title = S.t("ajouter_un_plat"),
+            subtitle = S.t("calories_et_proteines_du_jour"),
             onClick = onAddMeal
         )
         Spacer(Modifier.height(10.dp))
         BigAction(
             icon = Res.drawable.ic_scale,
             tint = Color(0xFFE9C46A),
-            title = "Peser",
+            title = S.t("peser"),
             subtitle = state.arrivalLabel
-                ?: state.weight?.let { "Dernière pesée : ${fmtWeight(it.weight)} kg" }
-                ?: "Suivre l'évolution du poids",
+                ?: state.weight?.let { S.f("derniere_pesee_kg", fmtWeight(it.weight)) }
+                ?: S.t("suivre_l_evolution_du_poids"),
             onClick = onWeigh
         )
         Spacer(Modifier.height(22.dp))
         Text(
-            "PROGRESSION",
+            S.t("progression_2"),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -228,8 +230,8 @@ fun HomeScreen(
         BigAction(
             icon = Res.drawable.ic_calendar,
             tint = Color(0xFFE28FA8),
-            title = "Carnet de suivi",
-            subtitle = state.calendarLabel ?: "Volume et intensité, jour par jour",
+            title = S.t("carnet_de_suivi"),
+            subtitle = state.calendarLabel ?: S.t("volume_et_intensite_jour_par_jour"),
             onClick = onCalendar
         )
         Spacer(Modifier.height(10.dp))
@@ -237,8 +239,8 @@ fun HomeScreen(
             icon = Res.drawable.ic_program,
             // Teinte propre à la section : le bleu de « tertiary » sert déjà au suivi.
             tint = Color(0xFF5FC9C3),
-            title = "Programmes",
-            subtitle = state.programLabel ?: "Planifier ses séances",
+            title = S.t("programmes"),
+            subtitle = state.programLabel ?: S.t("planifier_ses_seances"),
             onClick = onPrograms
         )
         Spacer(Modifier.height(10.dp))
@@ -246,32 +248,32 @@ fun HomeScreen(
             icon = Res.drawable.ic_target,
             // Teinte propre à la section : le vert de « secondary » sert déjà aux plats.
             tint = Color(0xFF9B8CFF),
-            title = "Objectifs",
-            subtitle = state.goalLabel ?: "Fixer un cap par exercice",
+            title = S.t("objectifs"),
+            subtitle = state.goalLabel ?: S.t("fixer_un_cap_par_exercice"),
             onClick = onGoals
         )
         Spacer(Modifier.height(10.dp))
         BigAction(
             icon = Res.drawable.ic_trend,
             tint = ChartAccent,
-            title = "Force maximale",
-            subtitle = state.oneRmLabel ?: "Évolution du 1RM par exercice",
+            title = S.t("force_maximale"),
+            subtitle = state.oneRmLabel ?: S.t("evolution_du_1rm_par_exercice"),
             onClick = onOneRm
         )
         Spacer(Modifier.height(10.dp))
         BigAction(
             icon = Res.drawable.ic_bars,
             tint = Color(0xFFF2B36B),
-            title = "Progression",
-            subtitle = "Volume par semaine et par muscle, poids de corps",
+            title = S.t("progression"),
+            subtitle = S.t("volume_par_semaine_et_par_muscle"),
             onClick = onStats
         )
         Spacer(Modifier.height(10.dp))
         BigAction(
             icon = Res.drawable.ic_chart,
             tint = MaterialTheme.colorScheme.tertiary,
-            title = "Visualiser le suivi",
-            subtitle = "Résumé d'une période, à partager",
+            title = S.t("visualiser_le_suivi"),
+            subtitle = S.t("resume_d_une_periode_a_partager"),
             onClick = onReport
         )
         Spacer(Modifier.height(24.dp))
@@ -283,7 +285,7 @@ private fun goalLabel(reached: Int, total: Int): String? {
     if (total == 0) return null
     val pending = total - reached
     val parts = buildList {
-        if (pending > 0) add("$pending en cours")
+        if (pending > 0) add(S.f("en_cours_2", pending))
         if (reached > 0) add("$reached ${if (reached > 1) "atteints" else "atteint"}")
     }
     return parts.joinToString(" · ")
@@ -312,13 +314,13 @@ private fun TodayCard(state: HomeState) {
             Stat(
                 value = fmt0(state.totals.protein),
                 goal = state.profile.proteinGoal?.let { fmt0(it) },
-                unit = "g prot.",
+                unit = S.t("g_prot_2"),
                 color = MaterialTheme.colorScheme.tertiary
             )
             Stat(
                 value = state.totals.setCount.toString(),
                 goal = null,
-                unit = if (state.totals.setCount > 1) "séries" else "série",
+                unit = if (state.totals.setCount > 1) S.t("series_2") else S.t("serie"),
                 color = MaterialTheme.colorScheme.primary
             )
         }

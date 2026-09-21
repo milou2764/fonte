@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.Math
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -68,7 +70,7 @@ fun VamevalScreen(
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = "VAMEVAL", subtitle = "Palier et vitesse maximale aérobie", onBack = onBack)
+        TopBar(title = S.t("vameval"), subtitle = S.t("palier_et_vitesse_maximale_aerobie"), onBack = onBack)
 
         LazyColumn(
             Modifier.weight(1f),
@@ -77,18 +79,18 @@ fun VamevalScreen(
             item {
                 if (latest == null) {
                     Text(
-                        "Aucun test enregistré.",
+                        S.t("aucun_test_enregistre"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Text(
-                        "Palier ${fmtWeight(latest.stage)}",
+                        S.f("palier", fmtWeight(latest.stage)),
                         style = MaterialTheme.typography.displaySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
-                        "VMA ${fmtWeight(latest.speed)} km/h · testé le ${shortDate(latest.day)}",
+                        S.f("vma_km_h_teste_le", fmtWeight(latest.speed), shortDate(latest.day)),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -104,7 +106,7 @@ fun VamevalScreen(
             if (tests.isNotEmpty()) {
                 item {
                     Text(
-                        "TOUS LES TESTS",
+                        S.t("tous_les_tests"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -116,7 +118,7 @@ fun VamevalScreen(
                 item {
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Appui long sur un test pour le supprimer.",
+                        S.t("appui_long_sur_un_test_pour"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -126,8 +128,8 @@ fun VamevalScreen(
             item {
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    "Protocole retenu : départ à ${fmtWeight(VAMEVAL_FIRST_SPEED)} km/h au palier 1, " +
-                        "puis 0,5 km/h de plus à chaque palier d'une minute.",
+                    S.f("protocole_retenu_depart_a_km_h", fmtWeight(VAMEVAL_FIRST_SPEED)) +
+                        S.t("puis_0_5_km_h_de"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -136,13 +138,13 @@ fun VamevalScreen(
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = "Enregistrer un test", onClick = onRecordTest)
+            PrimaryButton(text = S.t("enregistrer_un_test"), onClick = onRecordTest)
             if (goal != null) {
                 TextButton(
                     onClick = { confirmDropGoal = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Abandonner l'objectif", color = MaterialTheme.colorScheme.error)
+                    Text(S.t("abandonner_l_objectif"), color = MaterialTheme.colorScheme.error)
                 }
             } else {
                 Spacer(Modifier.height(12.dp))
@@ -154,11 +156,11 @@ fun VamevalScreen(
     toDelete?.let { test ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Supprimer ce test ?") },
+            title = { Text(S.t("supprimer_ce_test")) },
             text = {
                 Text(
-                    "Palier ${fmtWeight(test.stage)} · ${fmtWeight(test.speed)} km/h, " +
-                        "le ${shortDate(test.day)}"
+                    S.f("palier_km_h", fmtWeight(test.stage), fmtWeight(test.speed)) +
+                        S.f("le_3", shortDate(test.day))
                 )
             },
             confirmButton = {
@@ -168,29 +170,29 @@ fun VamevalScreen(
                     goal = Repo.vamevalGoal()
                     toDelete = null
                 }) {
-                    Text("Supprimer", color = MaterialTheme.colorScheme.error)
+                    Text(S.t("supprimer"), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Annuler") } }
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(S.t("annuler")) } }
         )
     }
 
     if (confirmDropGoal) {
         AlertDialog(
             onDismissRequest = { confirmDropGoal = false },
-            title = { Text("Abandonner l'objectif ?") },
-            text = { Text("Les tests enregistrés ne bougent pas.") },
+            title = { Text(S.t("abandonner_l_objectif_2")) },
+            text = { Text(S.t("les_tests_enregistres_ne_bougent_pas")) },
             confirmButton = {
                 TextButton(onClick = {
                     Repo.deleteVamevalGoal()
                     goal = Repo.vamevalGoal()
                     confirmDropGoal = false
                 }) {
-                    Text("Abandonner", color = MaterialTheme.colorScheme.error)
+                    Text(S.t("abandonner"), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDropGoal = false }) { Text("Annuler") }
+                TextButton(onClick = { confirmDropGoal = false }) { Text(S.t("annuler")) }
             }
         )
     }
@@ -206,19 +208,19 @@ private fun GoalCard(goal: VamevalGoal?, onEdit: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "OBJECTIF",
+                    S.t("objectif"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onEdit) {
-                    Text(if (goal == null) "Fixer" else "Modifier")
+                    Text(if (goal == null) S.t("fixer") else S.t("modifier"))
                 }
             }
 
             if (goal == null) {
                 Text(
-                    "Aucun palier visé pour l'instant.",
+                    S.t("aucun_palier_vise_pour_l_instant"),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -230,13 +232,13 @@ private fun GoalCard(goal: VamevalGoal?, onEdit: () -> Unit) {
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Palier ${fmtWeight(goal.targetStage)} · " +
-                        "${fmtWeight(vamevalSpeed(goal.targetStage))} km/h",
+                    S.f("palier_2", fmtWeight(goal.targetStage)) +
+                        S.f("km_h", fmtWeight(vamevalSpeed(goal.targetStage))),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    if (goal.reached) "✓ atteint" else "${Math.round(goal.progress * 100)} %",
+                    if (goal.reached) S.t("atteint") else "${Math.round(goal.progress * 100)} %",
                     style = MaterialTheme.typography.titleMedium,
                     color = accent
                 )
@@ -264,10 +266,10 @@ private fun GoalCard(goal: VamevalGoal?, onEdit: () -> Unit) {
 
 private fun goalDetail(goal: VamevalGoal): String {
     goal.achievedBy?.let {
-        return "Atteint le ${shortDate(it.day)} au palier ${fmtWeight(it.stage)}"
+        return S.f("atteint_le_au_palier", shortDate(it.day), fmtWeight(it.stage))
     }
-    val best = goal.best ?: return "Aucun test enregistré"
-    return "Meilleur palier : ${fmtWeight(best.stage)} le ${shortDate(best.day)}"
+    val best = goal.best ?: return S.t("aucun_test_enregistre_2")
+    return S.f("meilleur_palier_le", fmtWeight(best.stage), shortDate(best.day))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -288,14 +290,14 @@ private fun TestRow(test: VamevalTest, onLongClick: () -> Unit) {
         )
         // Colonnes de largeur fixe : les paliers s'alignent d'une ligne à l'autre.
         Text(
-            "palier ${fmtWeight(test.stage)}",
+            S.f("palier_3", fmtWeight(test.stage)),
             style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
             textAlign = TextAlign.End,
             modifier = Modifier.width(110.dp)
         )
         Box(Modifier.width(86.dp), contentAlignment = Alignment.CenterEnd) {
             Text(
-                "${fmtWeight(test.speed)} km/h",
+                S.f("km_h", fmtWeight(test.speed)),
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -315,11 +317,11 @@ fun VamevalTestScreen(onBack: () -> Unit, onPick: (Double) -> Unit) {
     }
 
     ValuePicker(
-        title = "Palier atteint",
-        subtitle = "Test VAMEVAL du jour",
+        title = S.t("palier_atteint"),
+        subtitle = S.t("test_vameval_du_jour"),
         unit = "palier",
         suggestions = suggestions,
-        formatSuggestion = { "${fmtWeight(it)} · ${fmtWeight(vamevalSpeed(it))} km/h" },
+        formatSuggestion = { S.f("km_h_2", fmtWeight(it), fmtWeight(vamevalSpeed(it))) },
         allowDecimal = true,
         highlightFirst = false,
         onBack = onBack,
@@ -337,11 +339,11 @@ fun VamevalGoalScreen(onBack: () -> Unit, onPick: (Double) -> Unit) {
     }
 
     ValuePicker(
-        title = "Palier visé",
-        subtitle = best?.let { "Meilleur palier actuel : ${fmtWeight(it)}" } ?: "Objectif VAMEVAL",
+        title = S.t("palier_vise"),
+        subtitle = best?.let { S.f("meilleur_palier_actuel", fmtWeight(it)) } ?: S.t("objectif_vameval"),
         unit = "palier",
         suggestions = suggestions,
-        formatSuggestion = { "${fmtWeight(it)} · ${fmtWeight(vamevalSpeed(it))} km/h" },
+        formatSuggestion = { S.f("km_h_2", fmtWeight(it), fmtWeight(vamevalSpeed(it))) },
         allowDecimal = true,
         highlightFirst = false,
         onBack = onBack,

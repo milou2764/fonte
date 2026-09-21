@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.Math
 
 import androidx.compose.foundation.layout.Arrangement
@@ -101,8 +103,8 @@ fun EditMealScreen(
             .systemBarsPadding()
     ) {
         TopBar(
-            title = if (existing == null) "Créer un plat" else "Modifier le plat",
-            subtitle = "Valeurs nutritionnelles pour $refLabel",
+            title = if (existing == null) S.t("creer_un_plat") else S.t("modifier_le_plat"),
+            subtitle = S.f("valeurs_nutritionnelles_pour", refLabel),
             onBack = onBack
         )
 
@@ -118,11 +120,11 @@ fun EditMealScreen(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Description") },
-                placeholder = { Text("Poulet, riz et brocolis") },
+                label = { Text(S.t("description")) },
+                placeholder = { Text(S.t("poulet_riz_et_brocolis")) },
                 isError = nameTaken,
                 supportingText = {
-                    if (nameTaken) Text("Un autre plat porte déjà ce nom.")
+                    if (nameTaken) Text(S.t("un_autre_plat_porte_deja_ce"))
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -132,7 +134,7 @@ fun EditMealScreen(
 
             Column {
                 Text(
-                    "SE COMPTE EN",
+                    S.t("se_compte_en"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -158,9 +160,9 @@ fun EditMealScreen(
                 onValueChange = {
                     refText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)
                 },
-                label = { Text("Quantité de référence") },
-                supportingText = { Text("Les valeurs ci-dessous valent pour cette quantité") },
-                suffix = { Text(if (unit == MealUnit.UNITE) "unité(s)" else unit.short) },
+                label = { Text(S.t("quantite_de_reference")) },
+                supportingText = { Text(S.t("les_valeurs_ci_dessous_valent_pour")) },
+                suffix = { Text(if (unit == MealUnit.UNITE) S.t("unite_s") else unit.short) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
@@ -170,7 +172,7 @@ fun EditMealScreen(
             OutlinedTextField(
                 value = caloriesText,
                 onValueChange = { caloriesText = it.filter { c -> c.isDigit() }.take(5) },
-                label = { Text("Calories pour $refLabel") },
+                label = { Text(S.f("calories_pour", refLabel)) },
                 suffix = { Text("kcal") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -183,7 +185,7 @@ fun EditMealScreen(
                 onValueChange = {
                     proteinText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)
                 },
-                label = { Text("Protéines pour $refLabel") },
+                label = { Text(S.f("proteines_pour", refLabel)) },
                 suffix = { Text("g") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -197,7 +199,7 @@ fun EditMealScreen(
                     onValueChange = {
                         fatText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)
                     },
-                    label = { Text("Lipides") },
+                    label = { Text(S.t("lipides")) },
                     suffix = { Text("g") },
                     placeholder = { Text("facultatif") },
                     singleLine = true,
@@ -210,7 +212,7 @@ fun EditMealScreen(
                     onValueChange = {
                         carbsText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)
                     },
-                    label = { Text("Glucides") },
+                    label = { Text(S.t("glucides")) },
                     suffix = { Text("g") },
                     placeholder = { Text("facultatif") },
                     singleLine = true,
@@ -222,8 +224,8 @@ fun EditMealScreen(
 
             if (existing != null && existing.unit != unit) {
                 Text(
-                    "Changement d'unité : les quantités déjà enregistrées seront " +
-                        "converties pour que les calories des jours passés ne changent pas.",
+                    S.t("changement_d_unite_les_quantites_deja") +
+                        S.t("converties_pour_que_les_calories_des"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -231,8 +233,8 @@ fun EditMealScreen(
 
             if (calories != null && protein != null && calories > 0) {
                 Text(
-                    "Soit ${fmtWeight(Math.round(protein / calories * 1000.0) / 10.0)} g de " +
-                        "protéines pour 100 kcal.",
+                    S.f("soit_g_de", fmtWeight(Math.round(protein / calories * 1000.0) / 10.0)) +
+                        S.t("proteines_pour_100_kcal"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -242,7 +244,7 @@ fun EditMealScreen(
         Column(Modifier.padding(horizontal = 20.dp)) {
             if (existing == null) {
                 PrimaryButton(
-                    text = "Créer et ajouter au jour",
+                    text = S.t("creer_et_ajouter_au_jour"),
                     enabled = valid,
                     onClick = {
                         val id = save()
@@ -258,11 +260,11 @@ fun EditMealScreen(
                     enabled = valid,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Créer sans l'ajouter")
+                    Text(S.t("creer_sans_l_ajouter"))
                 }
             } else {
                 PrimaryButton(
-                    text = "Enregistrer",
+                    text = S.t("enregistrer"),
                     enabled = valid,
                     onClick = {
                         save()

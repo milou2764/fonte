@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.today
 import com.fonte.data.formatFr
 import com.fonte.data.Math
@@ -88,9 +90,9 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
     val goalWeight = goalWeightText.replace(',', '.').toDoubleOrNull()
 
     val missing = buildList {
-        if (weight == null) add("une pesée")
-        if (profile.heightCm == null) add("la taille")
-        if (profile.birthDate == null) add("la date de naissance")
+        if (weight == null) add(S.t("une_pesee"))
+        if (profile.heightCm == null) add(S.t("la_taille"))
+        if (profile.birthDate == null) add(S.t("la_date_de_naissance"))
     }
     val activity = profile.activity ?: ActivityLevel.ASSIS
     val estimate: EnergyEstimate? = if (missing.isNotEmpty()) null else Nutrition.estimate(
@@ -116,7 +118,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = "Besoins caloriques", subtitle = "Maintenance, objectif de masse, macros", onBack = onBack)
+        TopBar(title = S.t("besoins_caloriques_2"), subtitle = S.t("maintenance_objectif_de_masse_macros"), onBack = onBack)
 
         Column(
             Modifier
@@ -128,16 +130,16 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
             Spacer(Modifier.height(2.dp))
 
             if (estimate == null) {
-                Card("IL MANQUE") {
+                Card(S.t("il_manque")) {
                     Text(
-                        "Pour calculer, il faut ${missing.joinToString(", ")}.",
+                        S.f("pour_calculer_il_faut", missing.joinToString(", ")),
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(Modifier.height(10.dp))
-                    if (weight == null) PrimaryButton(text = "Peser", onClick = onWeigh)
+                    if (weight == null) PrimaryButton(text = S.t("peser"), onClick = onWeigh)
                     if (profile.heightCm == null || profile.birthDate == null) {
                         TextButton(onClick = onProfile, modifier = Modifier.fillMaxWidth()) {
-                            Text("Compléter le profil")
+                            Text(S.t("completer_le_profil"))
                         }
                     }
                 }
@@ -158,12 +160,12 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                             Repo.saveProfile(updated)
                             profile = updated
                             checkin = Repo.checkin()
-                            toast("Cible ajustée : ${fmtInt(c.newTarget)} kcal")
+                            toast(S.f("cible_ajustee_kcal", fmtInt(c.newTarget)))
                         }
                     )
                 }
 
-                Card("OBJECTIF DE MASSE") {
+                Card(S.t("objectif_de_masse")) {
                     // En colonne, comme les vitesses : trois lignes se lisent mieux que
                     // trois puces serrées dont une passe à la ligne.
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -183,7 +185,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                     if (goal != MassGoal.MAINTENIR) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            "VITESSE · EN % DU POIDS PAR SEMAINE",
+                            S.t("vitesse_en_du_poids_par_semaine"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -197,7 +199,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                                         rate = preset.pctPerWeek
                                         customText = ""
                                     },
-                                    label = { Text("${preset.label} · ${fmtWeight(Math.abs(preset.pctPerWeek))} % · ${signed(kcal.toInt())} kcal") }
+                                    label = { Text(S.f("kcal_2", preset.label, fmtWeight(Math.abs(preset.pctPerWeek)), signed(kcal.toInt()))) }
                                 )
                             }
                         }
@@ -212,8 +214,8 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                                 onValueChange = { raw ->
                                     customText = raw.filter { it.isDigit() || it == '-' }.take(5)
                                 },
-                                label = { Text("Valeur libre") },
-                                suffix = { Text("kcal/j") },
+                                label = { Text(S.t("valeur_libre")) },
+                                suffix = { Text(S.t("kcal_j")) },
                                 placeholder = { Text(if (goal == MassGoal.PERDRE) "-400" else "+300") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
@@ -225,7 +227,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                                 onValueChange = {
                                     goalWeightText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
                                 },
-                                label = { Text("Poids visé") },
+                                label = { Text(S.t("poids_vise")) },
                                 suffix = { Text("kg") },
                                 placeholder = { Text("facultatif") },
                                 singleLine = true,
@@ -241,7 +243,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
 
                 Column(Modifier.padding(top = 4.dp)) {
                     PrimaryButton(
-                        text = "Appliquer comme objectifs",
+                        text = S.t("appliquer_comme_objectifs"),
                         onClick = {
                             val updated = profile.copy(
                                 maintenanceMode = mode,
@@ -260,12 +262,12 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                             Repo.saveProfile(updated)
                             profile = updated
                             checkin = Repo.checkin()
-                            toast("Objectifs mis à jour : ${fmtInt(estimate.target)} kcal")
+                            toast(S.f("objectifs_mis_a_jour_kcal", fmtInt(estimate.target)))
                         }
                     )
                     Text(
-                        "Écrit les objectifs calories, protéines, lipides et glucides du profil. " +
-                            "Tu peux les corriger à la main ensuite.",
+                        S.t("ecrit_les_objectifs_calories_proteines_lipides") +
+                            S.t("tu_peux_les_corriger_a_la"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp)
@@ -273,7 +275,7 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                 }
             }
 
-            Card("MÉTHODES ET SOURCES") {
+            Card(S.t("methodes_et_sources")) {
                 Nutrition.SOURCES.forEach { source ->
                     Text(
                         "· $source",
@@ -284,8 +286,8 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Ces estimations se trompent couramment de 10 %. Elles ne remplacent pas un avis " +
-                        "médical, en particulier pour un déficit prolongé ou en cas de pathologie.",
+                    S.t("ces_estimations_se_trompent_couramment_de") +
+                        S.t("medical_en_particulier_pour_un_deficit"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -297,35 +299,35 @@ fun NutritionScreen(onBack: () -> Unit, onProfile: () -> Unit, onWeigh: () -> Un
 
 @Composable
 private fun MaintenanceCard(e: EnergyEstimate, activityDefaulted: Boolean, mode: MaintenanceMode) {
-    Card(if (mode == MaintenanceMode.OBSERVEE) "MAINTENANCE · OBSERVÉE" else "MAINTENANCE · FORMULE") {
+    Card(if (mode == MaintenanceMode.OBSERVEE) S.t("maintenance_observee") else S.t("maintenance_formule")) {
         Text(
-            "${fmtInt(e.maintenance)} kcal / jour",
+            S.f("kcal_jour_2", fmtInt(e.maintenance)),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.primary
         )
         if (mode == MaintenanceMode.OBSERVEE) {
             Text(
-                "D'après tes plats et tes pesées. La formule ci-dessous donnerait ${fmtInt(e.baseKcal + e.trainingKcalPerDay)} kcal.",
+                S.f("d_apres_tes_plats_et_tes", fmtInt(e.baseKcal + e.trainingKcalPerDay)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Spacer(Modifier.height(8.dp))
-        Line("Métabolisme de base (${e.bmrMethod})", "${fmtInt(e.bmr)} kcal")
+        Line(S.f("metabolisme_de_base", e.bmrMethod), S.f("kcal", fmtInt(e.bmr)))
         Line(
-            "× ${fmtWeight(e.activity.factor)} activité hors sport (${e.activity.label.lowercase()})" +
-                if (activityDefaulted) " · par défaut" else "",
-            "${fmtInt(e.baseKcal)} kcal"
+            S.f("activite_hors_sport", fmtWeight(e.activity.factor), e.activity.label.lowercase()) +
+                if (activityDefaulted) S.t("par_defaut") else "",
+            S.f("kcal", fmtInt(e.baseKcal))
         )
         Line(
-            "+ séances : ${e.trainingMinutesPerWeek} min/sem à ${fmtWeight(Nutrition.TRAINING_MET)} MET",
-            "+${fmtInt(e.trainingKcalPerDay)} kcal/j"
+            S.f("seances_min_sem_a_met", e.trainingMinutesPerWeek, fmtWeight(Nutrition.TRAINING_MET)),
+            S.f("kcal_j_2", fmtInt(e.trainingKcalPerDay))
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            "Les minutes viennent de tes séances des quatre dernières semaines" +
-                (if (e.trainingMinutesPerWeek == Nutrition.DEFAULT_TRAINING_MINUTES_PER_WEEK) " (aucune : 3 × 1 h par défaut)" else "") +
-                ". Estimation à ±10 % : les pesées diront vite si elle est juste.",
+            S.t("les_minutes_viennent_de_tes_seances") +
+                (if (e.trainingMinutesPerWeek == Nutrition.DEFAULT_TRAINING_MINUTES_PER_WEEK) S.t("aucune_3_1_h_par_defaut") else "") +
+                S.t("estimation_a_10_les_pesees_diront"),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -335,35 +337,35 @@ private fun MaintenanceCard(e: EnergyEstimate, activityDefaulted: Boolean, mode:
 /** La maintenance que les données montrent, et le choix formule / observée. */
 @Composable
 private fun ObservationCard(o: Observation?, mode: MaintenanceMode, onMode: (MaintenanceMode) -> Unit) {
-    Card("MAINTENANCE OBSERVÉE · ${Nutrition.OBSERVATION_DAYS} JOURS") {
+    Card(S.f("maintenance_observee_jours", Nutrition.OBSERVATION_DAYS)) {
         if (o == null) {
             Text(
-                "Enregistre tes plats et pèse-toi régulièrement : au bout de deux ou trois semaines, " +
-                    "l'app mesurera ta vraie maintenance (apport moyen corrigé par la variation de poids, " +
-                    "Hall 2011) et remplacera la formule.",
+                S.t("enregistre_tes_plats_et_pese_toi") +
+                    S.t("l_app_mesurera_ta_vraie_maintenance") +
+                    S.t("hall_2011_et_remplacera_la_formule"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             return@Card
         }
         Text(
-            "${fmtInt(o.maintenance)} kcal / jour",
+            S.f("kcal_jour_2", fmtInt(o.maintenance)),
             style = MaterialTheme.typography.titleLarge,
             color = if (o.reliable) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(6.dp))
-        Line("Apport moyen sur ${o.loggedDays} ${if (o.loggedDays > 1) "jours" else "jour"} renseignés", "${fmtInt(o.avgIntake)} kcal")
-        Line("Tendance sur ${o.weighIns} ${if (o.weighIns > 1) "pesées" else "pesée"}", "${signed1(o.trendKgPerWeek)} kg/sem")
+        Line(S.f("apport_moyen_sur_renseignes", o.loggedDays, if (o.loggedDays > 1) "jours" else "jour"), S.f("kcal", fmtInt(o.avgIntake)))
+        Line(S.f("tendance_sur", o.weighIns, if (o.weighIns > 1) "pesées" else "pesée"), S.f("kg_sem", signed1(o.trendKgPerWeek)))
         Spacer(Modifier.height(8.dp))
         if (o.reliable) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MaintenanceMode.entries.forEach { m ->
-                    FilterChip(selected = mode == m, onClick = { onMode(m) }, label = { Text("Utiliser : ${m.label.lowercase()}") })
+                    FilterChip(selected = mode == m, onClick = { onMode(m) }, label = { Text(S.f("utiliser", m.label.lowercase())) })
                 }
             }
         } else {
             Text(
-                "Pas encore fiable : ${o.caveat}.",
+                S.f("pas_encore_fiable", o.caveat),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -374,10 +376,10 @@ private fun ObservationCard(o: Observation?, mode: MaintenanceMode, onMode: (Mai
 /** Le bilan de la quinzaine : vitesse réelle contre vitesse visée, et la correction. */
 @Composable
 private fun CheckinCard(checkin: com.fonte.data.Checkin, onApply: () -> Unit) {
-    Card(if (checkin.days >= 7) "BILAN · ${checkin.days} DERNIERS JOURS" else "BILAN") {
-        Line("Visé", "${signed1(checkin.expectedKgPerWeek)} kg/sem")
+    Card(if (checkin.days >= 7) S.f("bilan_derniers_jours", checkin.days) else S.t("bilan")) {
+        Line(S.t("vise"), S.f("kg_sem", signed1(checkin.expectedKgPerWeek)))
         if (checkin.weighIns > 0) {
-            Line("Constaté (${checkin.weighIns} pesées)", if (checkin.weighIns >= 3) "${signed1(checkin.actualKgPerWeek)} kg/sem" else "—")
+            Line(S.f("constate_pesees", checkin.weighIns), if (checkin.weighIns >= 3) S.f("kg_sem", signed1(checkin.actualKgPerWeek)) else "—")
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -387,10 +389,10 @@ private fun CheckinCard(checkin: com.fonte.data.Checkin, onApply: () -> Unit) {
         )
         if (checkin.adjust) {
             Spacer(Modifier.height(10.dp))
-            PrimaryButton(text = "Ajuster la cible à ${fmtInt(checkin.newTarget)} kcal", onClick = onApply)
+            PrimaryButton(text = S.f("ajuster_la_cible_a_kcal", fmtInt(checkin.newTarget)), onClick = onApply)
             Text(
-                "Au plus ${Nutrition.MAX_ADJUSTMENT} kcal par bilan, pour ne pas courir après le bruit des pesées. " +
-                    "Les macros sont recalculées.",
+                S.f("au_plus_kcal_par_bilan_pour", Nutrition.MAX_ADJUSTMENT) +
+                    S.t("les_macros_sont_recalculees"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp)
@@ -409,23 +411,23 @@ private fun TargetCard(
     weightKg: Double,
     onSplit: (MacroSplit) -> Unit
 ) {
-    Card("CIBLE") {
+    Card(S.t("cible")) {
         Text(
-            "${fmtInt(e.target)} kcal / jour",
+            S.f("kcal_jour_2", fmtInt(e.target)),
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.secondary
         )
         Text(
             when {
-                e.delta == 0 -> "À la maintenance"
-                else -> "${signed(e.delta)} kcal/j · ${signed1(e.expectedKgPerWeek)} kg par semaine attendus"
+                e.delta == 0 -> S.t("a_la_maintenance")
+                else -> S.f("kcal_j_kg_par_semaine_attendus", signed(e.delta), signed1(e.expectedKgPerWeek))
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         e.weeksToGoal?.let { weeks ->
             Text(
-                "Poids visé atteint en $weeks ${if (weeks > 1) "semaines" else "semaine"}, vers le " +
+                S.f("poids_vise_atteint_en_vers_le", weeks, if (weeks > 1) "semaines" else "semaine") +
                     Nutrition.arrival(weeks).formatFr(ArrivalFmt) + ".",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -433,7 +435,7 @@ private fun TargetCard(
         }
         Spacer(Modifier.height(14.dp))
         Text(
-            "RÉPARTITION DES MACROS",
+            S.t("repartition_des_macros"),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -468,12 +470,12 @@ private fun TargetCard(
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            MacroDonut(macros, size = 112.dp, thickness = 18.dp, center = "${fmtInt(macros.calories)} kcal")
+            MacroDonut(macros, size = 112.dp, thickness = 18.dp, center = S.f("kcal", fmtInt(macros.calories)))
             Spacer(Modifier.padding(horizontal = 8.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MacroLegendRow(ProteinColor, "Protéines", macros.protein, macros.proteinPct, perKg = macros.protein / weightKg)
-                MacroLegendRow(FatColor, "Lipides", macros.fat, macros.fatPct)
-                MacroLegendRow(CarbsColor, "Glucides", macros.carbs, macros.carbsPct)
+                MacroLegendRow(ProteinColor, S.t("proteines"), macros.protein, macros.proteinPct, perKg = macros.protein / weightKg)
+                MacroLegendRow(FatColor, S.t("lipides"), macros.fat, macros.fatPct)
+                MacroLegendRow(CarbsColor, S.t("glucides"), macros.carbs, macros.carbsPct)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -483,27 +485,27 @@ private fun TargetCard(
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
-            "Source : ${split.source}",
+            S.f("source", split.source),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (macros.proteinPct > split.proteinPct || macros.fatPct > split.fatPct) {
             Text(
-                "Les planchers en g/kg (protéines ${fmtWeight(Nutrition.proteinPerKg(e.deficit))}, lipides 0,6) " +
-                    "ont pris le pas sur les pourcentages ; les glucides absorbent la différence.",
+                S.f("les_planchers_en_g_kg_proteines", fmtWeight(Nutrition.proteinPerKg(e.deficit))) +
+                    S.t("ont_pris_le_pas_sur_les"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
         val warnings = buildList {
-            if (e.floored) add("La cible a été remontée au plancher : jamais sous 75 % de la maintenance ni sous le métabolisme de base.")
+            if (e.floored) add(S.t("la_cible_a_ete_remontee_au"))
             if (goal == MassGoal.PERDRE && e.expectedKgPerWeek <= -0.009 * e.weightKg)
-                add("Perte rapide : au-delà de 1 % du poids par semaine, la masse maigre en pâtit (Garthe 2011).")
+                add(S.t("perte_rapide_au_dela_de_1"))
             if (goal == MassGoal.PERDRE && pendingGoals > 0 && e.delta <= -400)
-                add("Tu as $pendingGoals objectif${if (pendingGoals > 1) "s" else ""} de force en cours : un déficit marqué les freinera. Perte lente ou maintien conseillés.")
+                add(S.f("tu_as_objectif_de_force_en", pendingGoals, if (pendingGoals > 1) "s" else ""))
             if (goal == MassGoal.PRENDRE && e.delta > 500)
-                add("Surplus important : au-delà de 10 à 20 % de la maintenance, l'excédent part surtout en gras (Iraki 2019).")
+                add(S.t("surplus_important_au_dela_de_10"))
         }
         if (warnings.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))

@@ -1,5 +1,7 @@
 package com.fonte.data
 
+import com.fonte.i18n.S
+
 import kotlinx.datetime.LocalDate
 
 /**
@@ -39,12 +41,12 @@ data class GoalWeightArrival(val goalKg: Double, val currentKg: Double, val week
 
     /** « 76 kg vers le 23 octobre 2026 (−3,1 kg) » */
     val label: String
-        get() = "${fmtWeight(goalKg)} kg vers le ${date.formatFr("d MMMM yyyy")} " +
-            "(${if (remainingKg > 0) "+" else ""}${fmtWeight(remainingKg)} kg)"
+        get() = S.f("kg_vers_le", fmtWeight(goalKg), date.formatFr("d MMMM yyyy")) +
+            S.f("kg_8", if (remainingKg > 0) "+" else "", fmtWeight(remainingKg))
 }
 
 /** Ce qui alimente la maintenance : la formule, ou l'observation quand elle est fiable. */
-enum class MaintenanceMode(val label: String) { FORMULE("Formule"), OBSERVEE("Observée") }
+enum class MaintenanceMode(val label: String) { FORMULE(S.t("formule")), OBSERVEE(S.t("observee")) }
 
 /**
  * Niveau d'activité HORS entraînement. Les facteurs classiques (FAO/OMS/UNU 2001)
@@ -52,15 +54,15 @@ enum class MaintenanceMode(val label: String) { FORMULE("Formule"), OBSERVEE("Ob
  * enregistrées, ces facteurs sont volontairement plus bas pour ne rien compter deux fois.
  */
 enum class ActivityLevel(val label: String, val detail: String, val factor: Double) {
-    ASSIS("Assis", "Bureau, voiture, peu de marche", 1.2),
-    DEBOUT("Debout", "Debout ou en marche une bonne partie de la journée", 1.4),
-    PHYSIQUE("Physique", "Port de charges, chantier, livraison", 1.6)
+    ASSIS(S.t("assis"), S.t("bureau_voiture_peu_de_marche"), 1.2),
+    DEBOUT(S.t("debout"), S.t("debout_ou_en_marche_une_bonne"), 1.4),
+    PHYSIQUE(S.t("physique"), S.t("port_de_charges_chantier_livraison"), 1.6)
 }
 
 enum class MassGoal(val label: String) {
-    PERDRE("Perdre du poids"),
-    MAINTENIR("Maintenir"),
-    PRENDRE("Prendre du poids")
+    PERDRE(S.t("perdre_du_poids")),
+    MAINTENIR(S.t("maintenir")),
+    PRENDRE(S.t("prendre_du_poids"))
 }
 
 /**
@@ -72,12 +74,12 @@ enum class MassGoal(val label: String) {
  * intermédiaire, davantage chez le débutant (Iraki et al. 2019).
  */
 enum class RatePreset(val goal: MassGoal, val label: String, val pctPerWeek: Double, val note: String?) {
-    PERTE_LENTE(MassGoal.PERDRE, "Lente", -0.5, "Préserve au mieux muscle et force"),
-    PERTE_MODEREE(MassGoal.PERDRE, "Modérée", -0.75, null),
-    PERTE_RAPIDE(MassGoal.PERDRE, "Rapide", -1.0, "Risque de perte de muscle ; incompatible avec un objectif de force"),
-    PRISE_LENTE(MassGoal.PRENDRE, "Lente", 0.25, "Prise de gras minimale"),
-    PRISE_MODEREE(MassGoal.PRENDRE, "Modérée", 0.5, null),
-    PRISE_RAPIDE(MassGoal.PRENDRE, "Rapide", 1.0, "Une bonne part sera du gras, sauf chez un débutant");
+    PERTE_LENTE(MassGoal.PERDRE, S.t("lente"), -0.5, S.t("preserve_au_mieux_muscle_et_force")),
+    PERTE_MODEREE(MassGoal.PERDRE, S.t("moderee"), -0.75, null),
+    PERTE_RAPIDE(MassGoal.PERDRE, S.t("rapide"), -1.0, S.t("risque_de_perte_de_muscle_incompatible")),
+    PRISE_LENTE(MassGoal.PRENDRE, S.t("lente"), 0.25, S.t("prise_de_gras_minimale")),
+    PRISE_MODEREE(MassGoal.PRENDRE, S.t("moderee"), 0.5, null),
+    PRISE_RAPIDE(MassGoal.PRENDRE, S.t("rapide"), 1.0, S.t("une_bonne_part_sera_du_gras"));
 
     companion object {
         fun forGoal(goal: MassGoal): List<RatePreset> = entries.filter { it.goal == goal }
@@ -109,25 +111,25 @@ enum class MacroSplit(
     val source: String
 ) {
     EQUILIBREE(
-        "Équilibrée", 25, 30, 45, MassGoal.MAINTENIR,
-        "Dans les fourchettes de référence : protéines 10–35 %, lipides 20–35 %, glucides 45–65 %.",
-        "IOM « Dietary Reference Intakes », 2005 (AMDR) ; Thomas et al., position ACSM / AND / DC, 2016."
+        S.t("equilibree"), 25, 30, 45, MassGoal.MAINTENIR,
+        S.t("dans_les_fourchettes_de_reference_proteines"),
+        S.t("iom_dietary_reference_intakes_2005_amdr")
     ),
     PERFORMANCE(
-        "Performance", 25, 20, 55, MassGoal.PRENDRE,
-        "Glucides en tête (4 à 7 g/kg) pour tenir le volume d'entraînement et prendre du muscle.",
-        "Kerksick et al., position ISSN « Diet and body composition », 2017 ; Slater & Phillips, J Sports Sci, 2011."
+        S.t("performance"), 25, 20, 55, MassGoal.PRENDRE,
+        S.t("glucides_en_tete_4_a_7"),
+        S.t("kerksick_et_al_position_issn_diet")
     ),
     PROTEINEE(
-        "Riche en protéines", 35, 30, 35, MassGoal.PERDRE,
-        "En déficit, plus de protéines préserve le muscle et coupe la faim : 2,4 g/kg contre 1,2 a donné plus de masse maigre et plus de perte de gras.",
-        "Longland et al., Am J Clin Nutr, 2016 ; Helms, Aragon & Fitschen, JISSN, 2014."
+        S.t("riche_en_proteines"), 35, 30, 35, MassGoal.PERDRE,
+        S.t("en_deficit_plus_de_proteines_preserve"),
+        S.t("longland_et_al_am_j_clin")
     ),
     PAUVRE_EN_GLUCIDES(
-        "Pauvre en glucides", 30, 50, 20, null,
-        "À calories et protéines égales, la perte de gras est la même qu'avec moins de lipides ; " +
-            "mais les efforts intenses peuvent en souffrir.",
-        "Hall & Guo, Gastroenterology, 2017 (méta-analyse) ; Gardner et al., JAMA, 2018 (DIETFITS) ; Burke et al., J Physiol, 2017."
+        S.t("pauvre_en_glucides"), 30, 50, 20, null,
+        S.t("a_calories_et_proteines_egales_la") +
+            S.t("mais_les_efforts_intenses_peuvent_en"),
+        S.t("hall_guo_gastroenterology_2017_meta_analyse")
     );
 
     companion object {
@@ -339,10 +341,10 @@ object Nutrition {
 
         val span = if (inWindow.size >= 2) inWindow.last().first.toEpochDay() - inWindow.first().first.toEpochDay() else 0
         val caveat = when {
-            logged.size < 10 -> "il faut au moins 10 jours de plats enregistrés (${logged.size} pour l'instant)"
-            logged.size < days * 0.6 -> "trop de jours sans plats : ${logged.size} sur $days renseignés"
-            slope == null || inWindow.size < 4 || span < 10 -> "il faut au moins 4 pesées étalées sur 10 jours (${inWindow.size} pour l'instant)"
-            maintenance !in 1000..6000 -> "le résultat n'est pas plausible : des jours de plats sont sûrement incomplets"
+            logged.size < 10 -> S.f("il_faut_au_moins_10_jours", logged.size)
+            logged.size < days * 0.6 -> S.f("trop_de_jours_sans_plats_sur", logged.size, days)
+            slope == null || inWindow.size < 4 || span < 10 -> S.f("il_faut_au_moins_4_pesees", inWindow.size)
+            maintenance !in 1000..6000 -> S.t("le_resultat_n_est_pas_plausible")
             else -> null
         }
         return Observation(
@@ -374,16 +376,16 @@ object Nutrition {
         val slope = trendKgPerDay(inWindow)
             ?: return Checkin(
                 days, inWindow.size, expectedKgPerWeek, 0.0, 0, currentTarget,
-                "Pas assez de pesées sur $days jours pour juger : pèse-toi au moins trois fois, étalées sur la semaine."
+                S.f("pas_assez_de_pesees_sur_jours", days)
             )
         val actual = Math.round(slope * 7 * 100) / 100.0
         val gapKcal = (expectedKgPerWeek - actual) * KCAL_PER_KG / 7.0
         val rounded = (Math.round(gapKcal / 10.0) * 10).toInt().coerceIn(-MAX_ADJUSTMENT, MAX_ADJUSTMENT)
         val delta = if (Math.abs(rounded) < MIN_ADJUSTMENT) 0 else rounded
         val message = when {
-            delta == 0 -> "La balance suit la vitesse visée : on ne touche à rien."
-            delta < 0 -> "Le poids bouge moins vite que prévu : ${Math.abs(delta)} kcal de moins par jour."
-            else -> "Le poids bouge plus vite que prévu : $delta kcal de plus par jour."
+            delta == 0 -> S.t("la_balance_suit_la_vitesse_visee")
+            delta < 0 -> S.f("le_poids_bouge_moins_vite_que", Math.abs(delta))
+            else -> S.f("le_poids_bouge_plus_vite_que", delta)
         }
         return Checkin(days, inWindow.size, expectedKgPerWeek, actual, delta, currentTarget + delta, message)
     }
@@ -395,22 +397,22 @@ object Nutrition {
 
     /** Les références, telles qu'affichées dans l'app. */
     val SOURCES: List<String> = listOf(
-        "Mifflin MD et al. « A new predictive equation for resting energy expenditure in healthy individuals », Am J Clin Nutr, 1990.",
-        "Frankenfield D et al. « Comparison of predictive equations for resting metabolic rate », J Am Diet Assoc, 2005 : Mifflin-St Jeor est la plus fiable en population générale.",
-        "Katch F, McArdle W. « Nutrition, Weight Control and Exercise », 1983 : métabolisme depuis la masse maigre.",
-        "FAO/OMS/UNU « Human energy requirements », 2001 : facteurs d'activité physique.",
-        "Ainsworth BE et al. « 2011 Compendium of Physical Activities », Med Sci Sports Exerc : 3,5 à 6 MET pour la musculation.",
-        "Wishnofsky M. « Caloric equivalents of gained or lost weight », Am J Clin Nutr, 1958 : 7 700 kcal par kilo.",
-        "Helms ER, Aragon AA, Fitschen PJ. « Evidence-based recommendations for natural bodybuilding contest preparation », JISSN, 2014 : perte de 0,5 à 1 % du poids par semaine, protéines 2,3 à 3,1 g/kg de masse maigre en déficit.",
-        "Garthe I et al. « Effect of two different weight-loss rates on body composition and strength… », IJSNEM, 2011 : la perte lente préserve mieux la masse maigre.",
-        "Iraki J et al. « Nutrition recommendations for bodybuilders in the off-season », Sports, 2019 : surplus de 10 à 20 %, prise de 0,25 à 0,5 % par semaine.",
-        "Morton RW et al. « A systematic review, meta-analysis and meta-regression of the effect of protein supplementation… », Br J Sports Med, 2018 : 1,6 g/kg, jusqu'à 2,2.",
-        "Hall KD et al. « Quantification of the effect of energy imbalance on bodyweight », Lancet, 2011 : la maintenance observée (apport − variation de poids × énergie du tissu) vaut mieux que toute formule après quelques semaines de données.",
-        "Institute of Medicine « Dietary Reference Intakes », 2005 : fourchettes acceptables (AMDR) protéines 10–35 %, lipides 20–35 %, glucides 45–65 % des calories.",
-        "Kerksick CM et al. « ISSN exercise & sports nutrition review update », JISSN, 2018 et position stand « Diet and body composition », 2017 : glucides 4 à 7 g/kg pour les sports de force.",
-        "Longland TM et al. « Higher compared with lower dietary protein during an energy deficit combined with intense exercise promotes greater lean mass gain and fat mass loss », Am J Clin Nutr, 2016.",
-        "Hall KD, Guo J. « Obesity energetics: body weight regulation and the effects of diet composition », Gastroenterology, 2017 : à protéines et calories égales, pauvre en glucides et pauvre en lipides font perdre autant de gras.",
-        "Gardner CD et al. « Effect of low-fat vs low-carbohydrate diet on 12-month weight loss » (DIETFITS), JAMA, 2018.",
-        "Burke LM et al. « Low carbohydrate, high fat diet impairs exercise economy… », J Physiol, 2017 : le pauvre en glucides coûte en efficacité à haute intensité."
+        S.t("mifflin_md_et_al_a_new"),
+        S.t("frankenfield_d_et_al_comparison_of"),
+        S.t("katch_f_mcardle_w_nutrition_weight"),
+        S.t("fao_oms_unu_human_energy_requirements"),
+        S.t("ainsworth_be_et_al_2011_compendium"),
+        S.t("wishnofsky_m_caloric_equivalents_of_gained"),
+        S.t("helms_er_aragon_aa_fitschen_pj"),
+        S.t("garthe_i_et_al_effect_of"),
+        S.t("iraki_j_et_al_nutrition_recommendations"),
+        S.t("morton_rw_et_al_a_systematic"),
+        S.t("hall_kd_et_al_quantification_of"),
+        S.t("institute_of_medicine_dietary_reference_intakes"),
+        S.t("kerksick_cm_et_al_issn_exercise"),
+        S.t("longland_tm_et_al_higher_compared"),
+        S.t("hall_kd_guo_j_obesity_energetics"),
+        S.t("gardner_cd_et_al_effect_of"),
+        S.t("burke_lm_et_al_low_carbohydrate")
     )
 }

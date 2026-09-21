@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,8 +73,8 @@ fun StartScreen(
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Bien démarrer",
-            subtitle = if (state.complete) "Tout est en place" else state.label,
+            title = S.t("bien_demarrer"),
+            subtitle = if (state.complete) S.t("tout_est_en_place") else state.label,
             onBack = onBack
         )
 
@@ -90,8 +92,8 @@ fun StartScreen(
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
             Text(
-                "Cinq étapes, dans l'ordre que tu veux. Rien n'est bloqué : tu peux loguer " +
-                    "des séries dès maintenant et revenir ici plus tard.",
+                S.t("cinq_etapes_dans_l_ordre_que") +
+                    S.t("des_series_des_maintenant_et_revenir"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -104,8 +106,8 @@ fun StartScreen(
             Spacer(Modifier.height(4.dp))
             if (state.complete) {
                 Text(
-                    "Profil, objectifs, programme, calories et objectif de masse sont en place. " +
-                        "Le bilan hebdomadaire et les verdicts d'objectifs prennent le relais.",
+                    S.t("profil_objectifs_programme_calories_et_objectif") +
+                        S.t("le_bilan_hebdomadaire_et_les_verdicts"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary
                 )
@@ -124,7 +126,7 @@ fun StartScreen(
                         dismissed = true
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Ne plus afficher sur l'accueil") }
+                ) { Text(S.t("ne_plus_afficher_sur_l_accueil")) }
             } else {
                 Spacer(Modifier.height(12.dp))
             }

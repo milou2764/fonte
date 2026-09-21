@@ -1,5 +1,7 @@
 package com.fonte.data
 
+import com.fonte.i18n.S
+
 /**
  * Tableau de Prilepin : pour une intensité donnée (en % du 1RM), combien de
  * répétitions par série, et combien au total dans la séance, pour progresser sans
@@ -23,18 +25,18 @@ enum class PrilepinZone(
     val totalMin: Int,
     val totalMax: Int
 ) {
-    LEGER("léger", 55.0, 70.0, 3, 6, 24, 18, 30),
+    LEGER(S.t("leger"), 55.0, 70.0, 3, 6, 24, 18, 30),
     MOYEN("moyen", 70.0, 80.0, 3, 6, 18, 12, 24),
     LOURD("lourd", 80.0, 90.0, 2, 4, 15, 10, 20),
     MAXIMAL("maximal", 90.0, Double.MAX_VALUE, 1, 2, 7, 4, 10);
 
     /** « 80–89 % » ou « 90 % et plus ». */
     val rangeLabel: String
-        get() = if (maxPercent == Double.MAX_VALUE) "${fmtWeight(minPercent)} % et plus"
+        get() = if (maxPercent == Double.MAX_VALUE) S.f("et_plus", fmtWeight(minPercent))
         else "${fmtWeight(minPercent)}–${fmtWeight(maxPercent - 1)} %"
 
-    val repsLabel: String get() = "$repsMin à $repsMax reps par série"
-    val totalLabel: String get() = "$optimalTotal reps au total (de $totalMin à $totalMax)"
+    val repsLabel: String get() = S.f("a_reps_par_serie", repsMin, repsMax)
+    val totalLabel: String get() = S.f("reps_au_total_de_a", optimalTotal, totalMin, totalMax)
 }
 
 enum class PrilepinStatus {
@@ -67,12 +69,12 @@ data class PrilepinVerdict(
     /** Une ligne, telle qu'elle se lit sous une prescription de programme. */
     val label: String
         get() = when (status) {
-            PrilepinStatus.OPTIMAL -> "Prilepin · $total reps à ${fmtWeight(percent)} %, optimal"
-            PrilepinStatus.OK -> "Prilepin · $total reps à ${fmtWeight(percent)} %, dans la zone (${zone.totalMin}–${zone.totalMax})"
-            PrilepinStatus.REPS_TROP_HAUT -> "Prilepin · $reps reps par série, trop pour ${fmtWeight(percent)} % (max ${zone.repsMax})"
-            PrilepinStatus.REPS_TROP_BAS -> "Prilepin · $reps rep par série, peu pour ${fmtWeight(percent)} % (min ${zone.repsMin})"
-            PrilepinStatus.TOTAL_TROP_BAS -> "Prilepin · $total reps au total, peu pour ${fmtWeight(percent)} % (min ${zone.totalMin})"
-            PrilepinStatus.TOTAL_TROP_HAUT -> "Prilepin · $total reps au total, trop pour ${fmtWeight(percent)} % (max ${zone.totalMax})"
+            PrilepinStatus.OPTIMAL -> S.f("prilepin_reps_a_optimal", total, fmtWeight(percent))
+            PrilepinStatus.OK -> S.f("prilepin_reps_a_dans_la_zone", total, fmtWeight(percent), zone.totalMin, zone.totalMax)
+            PrilepinStatus.REPS_TROP_HAUT -> S.f("prilepin_reps_par_serie_trop_pour", reps, fmtWeight(percent), zone.repsMax)
+            PrilepinStatus.REPS_TROP_BAS -> S.f("prilepin_rep_par_serie_peu_pour", reps, fmtWeight(percent), zone.repsMin)
+            PrilepinStatus.TOTAL_TROP_BAS -> S.f("prilepin_reps_au_total_peu_pour", total, fmtWeight(percent), zone.totalMin)
+            PrilepinStatus.TOTAL_TROP_HAUT -> S.f("prilepin_reps_au_total_trop_pour", total, fmtWeight(percent), zone.totalMax)
         }
 
     /** Le conseil qui va avec, ou null quand il n'y a rien à corriger. */
@@ -80,8 +82,8 @@ data class PrilepinVerdict(
         get() {
             if (good) return null
             val best = Prilepin.suggestions(percent).take(2).joinToString(" ou ") { it.label }
-            return "À ${fmtWeight(percent)} % (zone ${zone.label}), Prilepin conseille ${zone.repsLabel} " +
-                "et ${zone.totalLabel}. Par exemple $best."
+            return S.f("a_zone_prilepin_conseille", fmtWeight(percent), zone.label, zone.repsLabel) +
+                S.f("et_par_exemple", zone.totalLabel, best)
         }
 }
 
@@ -159,11 +161,11 @@ object Prilepin {
      * le moyen ferme la semaine.
      */
     val FORCE_TEMPLATE: List<TemplateDay> = listOf(
-        TemplateDay("Lourd", 85.0, suggestions(85.0).first(), restSeconds = 180),
+        TemplateDay(S.t("lourd"), 85.0, suggestions(85.0).first(), restSeconds = 180),
         // Le jour léger à 70 %, au bas de la zone moyenne : sous 70 %, un intermédiaire
         // ne gagne plus de force (Schoenfeld 2017) ; il reste court, mais il compte.
-        TemplateDay("Léger", 70.0, lowSuggestion(70.0) ?: suggestions(70.0).first(), restSeconds = 90),
-        TemplateDay("Moyen", 75.0, suggestions(75.0).first(), restSeconds = 120)
+        TemplateDay(S.t("leger_2"), 70.0, lowSuggestion(70.0) ?: suggestions(70.0).first(), restSeconds = 90),
+        TemplateDay(S.t("moyen"), 75.0, suggestions(75.0).first(), restSeconds = 120)
     )
 
     /**
@@ -172,8 +174,8 @@ object Prilepin {
      * récupération, et s'il n'y a rien à ménager il n'a pas à être léger.
      */
     enum class Wave(val label: String, val detail: String) {
-        CLASSIQUE("Lourd · léger · moyen", "un jour léger pour récupérer entre le lourd et le moyen"),
-        SOUTENUE("Lourd · moyen · moyen", "pas de jour léger : pour une famille qui récupère bien")
+        CLASSIQUE(S.t("lourd_leger_moyen"), S.t("un_jour_leger_pour_recuperer_entre")),
+        SOUTENUE(S.t("lourd_moyen_moyen"), S.t("pas_de_jour_leger_pour_une"))
     }
 
     fun waveDays(wave: Wave): List<TemplateDay> = when (wave) {
@@ -209,9 +211,9 @@ object Prilepin {
      * pour que ce qui lui fait mal ne se suive pas.
      */
     enum class Split(val label: String, val short: String) {
-        PUSH("Push", "push"),
-        PULL("Pull", "pull"),
-        LEGS("Legs", "legs")
+        PUSH(S.t("push"), "push"),
+        PULL(S.t("pull"), "pull"),
+        LEGS(S.t("legs"), "legs")
     }
 
     /** L'ordre des jours par défaut : chaque famille un jour lourd, un léger, un moyen, en alternance. */
@@ -236,8 +238,8 @@ object Prilepin {
     fun parseLayout(text: String): List<Split> = text.lowercase().split(',', ';', ' ', '/', '-', '\n')
         .mapNotNull {
             when (it.trim()) {
-                "push", "pousser", "poussé", "pousse" -> Split.PUSH
-                "pull", "tirer", "tirage", "tiré" -> Split.PULL
+                "push", "pousser", S.t("pousse"), "pousse" -> Split.PUSH
+                "pull", "tirer", "tirage", S.t("tire") -> Split.PULL
                 "legs", "leg", "jambes", "jambe", "bas" -> Split.LEGS
                 else -> null
             }

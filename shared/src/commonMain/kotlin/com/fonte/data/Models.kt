@@ -1,30 +1,32 @@
 package com.fonte.data
 
+import com.fonte.i18n.S
+
 import kotlinx.datetime.LocalDate
 
 /** Groupe musculaire principal d'un exercice — un seul, celui qu'on vise en le faisant. */
 enum class Muscle(val label: String) {
-    PECTORAUX("Pectoraux"),
-    DOS("Dos"),
-    EPAULES("Épaules"),
-    BICEPS("Biceps"),
-    TRICEPS("Triceps"),
-    QUADRICEPS("Quadriceps"),
-    ISCHIOS("Ischios"),
-    FESSIERS("Fessiers"),
-    MOLLETS("Mollets"),
-    ABDOS("Abdos"),
-    AUTRE("Autre")
+    PECTORAUX(S.t("pectoraux")),
+    DOS(S.t("dos")),
+    EPAULES(S.t("epaules")),
+    BICEPS(S.t("biceps")),
+    TRICEPS(S.t("triceps")),
+    QUADRICEPS(S.t("quadriceps")),
+    ISCHIOS(S.t("ischios")),
+    FESSIERS(S.t("fessiers")),
+    MOLLETS(S.t("mollets")),
+    ABDOS(S.t("abdos")),
+    AUTRE(S.t("autre"))
 }
 
 /** Matériel avec lequel l'exercice se fait. */
 enum class Equipment(val label: String) {
-    BARRE("Barre"),
-    HALTERES("Haltères"),
-    POULIE("Poulie"),
-    MACHINE("Machine"),
-    CORPS("Poids du corps"),
-    AUTRE("Autre")
+    BARRE(S.t("barre")),
+    HALTERES(S.t("halteres")),
+    POULIE(S.t("poulie")),
+    MACHINE(S.t("machine")),
+    CORPS(S.t("poids_du_corps")),
+    AUTRE(S.t("autre"))
 }
 
 data class Exercise(
@@ -145,22 +147,22 @@ data class ChargeGroup(
         val load = ref.systemLoad(weight)
         if (load <= 0) return null
         val pct = Math.round(load / ref.weight * 100)
-        return "$pct % du ${ref.kindLabel}".nb()
+        return S.f("du", pct, ref.kindLabel).nb()
     }
 
     /** La récupération, seulement si elle est la même sur toutes les séries de la charge. */
     val restLabel: String?
         get() {
             val rest = sets.first().restSeconds
-            return if (sets.any { it.restSeconds != rest }) null else "récup ${fmtRest(rest)}".nb()
+            return if (sets.any { it.restSeconds != rest }) null else S.f("recup", fmtRest(rest)).nb()
         }
 }
 
 /** Unité dans laquelle se compte un plat. */
 enum class MealUnit(val label: String, val short: String, val defaultRef: Double) {
-    GRAMME("Grammes", "g", 100.0),
-    CENTILITRE("Centilitres", "cl", 10.0),
-    UNITE("Unités", "unité", 1.0)
+    GRAMME(S.t("grammes"), "g", 100.0),
+    CENTILITRE(S.t("centilitres"), "cl", 10.0),
+    UNITE(S.t("unites"), S.t("unite"), 1.0)
 }
 
 /** « 30 cl », « 150 g », « 2 unités ». */
@@ -196,10 +198,10 @@ data class Meal(
 /** Ligne de macros commune aux plats et aux totaux ; les valeurs nulles sont tues. */
 fun macroLabel(calories: Double, protein: Double, fat: Double?, carbs: Double?): String =
     buildList {
-        add("${fmtInt(Math.round(calories))} kcal")
-        add("${fmtWeight(round1(protein))} g prot.")
-        fat?.let { add("${fmtWeight(round1(it))} g lip.") }
-        carbs?.let { add("${fmtWeight(round1(it))} g gluc.") }
+        add(S.f("kcal", fmtInt(Math.round(calories))))
+        add(S.f("g_prot", fmtWeight(round1(protein))))
+        fat?.let { add(S.f("g_lip", fmtWeight(round1(it)))) }
+        carbs?.let { add(S.f("g_gluc", fmtWeight(round1(it)))) }
     }.joinToString(" · ")
 
 private fun round1(v: Double): Double = Math.round(v * 10.0) / 10.0
@@ -247,9 +249,9 @@ data class DayTotals(
 data class Suggestion(val value: Double, val count: Int)
 
 enum class Sex(val label: String) {
-    HOMME("Homme"),
-    FEMME("Femme"),
-    AUTRE("Autre")
+    HOMME(S.t("homme")),
+    FEMME(S.t("femme")),
+    AUTRE(S.t("autre"))
 }
 
 data class Profile(
@@ -339,7 +341,7 @@ data class ExerciseGoal(
     /** « 100 kg × 5 », « 100 kg », « 12 répétitions ». */
     val targetLabel: String
         get() = when {
-            targetWeight != null && targetReps != null -> "${fmtWeight(targetWeight)} kg × $targetReps"
+            targetWeight != null && targetReps != null -> S.f("kg_7", fmtWeight(targetWeight), targetReps)
             targetWeight != null -> "${fmtWeight(targetWeight)} kg"
             targetReps != null -> "$targetReps ${if (targetReps > 1) "répétitions" else "répétition"}"
             else -> "—"
@@ -389,7 +391,7 @@ const val VAMEVAL_FIRST_SPEED = 8.0
 
 /** « palier 13 · 14 km/h » */
 fun fmtStage(stage: Double): String =
-    "palier ${fmtWeight(stage)} · ${fmtWeight(vamevalSpeed(stage))} km/h"
+    S.f("palier_km_h_2", fmtWeight(stage), fmtWeight(vamevalSpeed(stage)))
 
 /** Un test VAMEVAL passé. */
 data class VamevalTest(
@@ -471,7 +473,7 @@ data class MuscleVolume(
     val volumeKg: Double,
     val setCount: Int
 ) {
-    val label: String get() = muscle?.label ?: "Non classé"
+    val label: String get() = muscle?.label ?: S.t("non_classe")
 }
 
 /** « 72 % » ou « — » quand la charge n'est pas rapportable à un maximum. */
@@ -491,9 +493,9 @@ enum class LoadKind { LIBRE, POURCENT, MASSE }
  * se lit plus légère et plus longue en volume, allégée en décharge, telle quelle en force.
  */
 enum class Phase(val label: String, val detail: String) {
-    FORCE("force", "charges et séries telles que prescrites"),
-    VOLUME("volume", "mêmes charges, une série de plus sur les lignes en % (dans la fourchette Prilepin) : le volume vient des séries, pas d'une barre plus légère"),
-    DECHARGE("décharge", "charges à 70 %, un tiers de séries en moins : on récupère avant de retester")
+    FORCE("force", S.t("charges_et_series_telles_que_prescrites")),
+    VOLUME("volume", S.t("memes_charges_une_serie_de_plus")),
+    DECHARGE(S.t("decharge"), S.t("charges_a_70_un_tiers_de"))
 }
 
 /**
@@ -585,14 +587,14 @@ data class ProgramItem(
         get() = weight?.let { if (phase == Phase.DECHARGE && it > 0) plateRound(it * 0.7) else it }
 
     /** « récup 3 min », ou null quand rien n'est prescrit. */
-    val restLabel: String? get() = restSeconds?.takeIf { it > 0 }?.let { "récup ${fmtRest(it)}" }
+    val restLabel: String? get() = restSeconds?.takeIf { it > 0 }?.let { S.f("recup", fmtRest(it)) }
 
     /** « 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min · dernière au max » */
     val prescriptionLabel: String
         get() = (if (phase != Phase.FORCE) "${phase.label} · " else "") +
             "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
-            (if (effectiveAmrap) " · dernière au max (RIR 1–2)" else "") +
-            (if (loadKind == LoadKind.POURCENT && strength?.systemBased == true) " · corps compris, suit tes pesées" else "")
+            (if (effectiveAmrap) S.t("derniere_au_max_rir_12") else "") +
+            (if (loadKind == LoadKind.POURCENT && strength?.systemBased == true) S.t("corps_compris_suit_tes_pesees") else "")
 
     val loadKind: LoadKind
         get() = when {
@@ -616,11 +618,11 @@ data class ProgramItem(
     val loadLabel: String
         get() = when (loadKind) {
             LoadKind.MASSE -> fmtLoad(effectiveWeight!!)
-            LoadKind.LIBRE -> "charge libre"
+            LoadKind.LIBRE -> S.t("charge_libre")
             LoadKind.POURCENT -> {
-                val pct = "${fmtWeight(effectivePercent!!)} % du ${strength?.kindLabel ?: "1RM"}"
+                val pct = S.f("du", fmtWeight(effectivePercent!!), strength?.kindLabel ?: "1RM")
                 resolvedWeight?.let { "$pct ≈ ${fmtLoad(it)}" }
-                    ?: "$pct (aucune référence de force)"
+                    ?: S.f("aucune_reference_de_force", pct)
             }
         }
 
@@ -658,7 +660,7 @@ data class ProgramDay(
     val items: List<ProgramItem> = emptyList()
 ) {
     /** « Jour 2 » ou « Jour 2 · Tirage ». */
-    val title: String get() = "Jour $position" + (name?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+    val title: String get() = S.f("jour_2", position) + (name?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
 
     val setCount: Int get() = items.sumOf { it.effectiveSets }
 
@@ -709,7 +711,7 @@ object Duration {
 
     fun label(minutes: Int): String = when {
         minutes <= 0 -> "—"
-        minutes < 60 -> "~$minutes min"
+        minutes < 60 -> S.f("min", minutes)
         minutes % 60 == 0 -> "~${minutes / 60} h"
         else -> "~${minutes / 60} h ${pad2(minutes % 60)}"
     }
@@ -736,14 +738,14 @@ data class Program(
         val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(
             "${days.size} ${if (days.size > 1) "jours" else "jour"} · " +
-                "${days.sumOf { it.setCount }} séries par cycle · " +
-                (if (average > 0) "${Duration.label(average)} par séance · " else "") +
-                "exporté depuis Fonte"
+                S.f("series_par_cycle", days.sumOf { it.setCount }) +
+                (if (average > 0) S.f("par_seance", Duration.label(average)) else "") +
+                S.t("exporte_depuis_fonte")
         )
         days.forEach { day ->
             appendLine()
             appendLine(day.title + if (day.items.isNotEmpty()) " · ${day.durationLabel}" else "")
-            if (day.items.isEmpty()) appendLine("- (aucun exercice)")
+            if (day.items.isEmpty()) appendLine(S.t("aucun_exercice_2"))
             day.items.forEach { item -> appendLine("- ${item.exerciseName} : ${item.prescriptionLabel}") }
         }
     }.trimEnd()
@@ -785,24 +787,24 @@ data class StrengthRef(
     fun loadFor(percent: Double): Double = plateRound(weight * percent / 100.0 - (bodyWeight ?: 0.0))
 
     /** « 1RM » ou « 1RM estimé ». */
-    val kindLabel: String get() = if (measured) "1RM" else "1RM estimé"
+    val kindLabel: String get() = if (measured) "1RM" else S.t("1rm_estime")
 
     /** « 96,3 kg », ou « lest 34 kg (120 kg corps compris) ». */
     val valueLabel: String
         get() = if (!systemBased) "${fmtWeight(weight)} kg"
-        else "${fmtLoad(addedLoad)} (${fmtWeight(weight)} kg corps compris)"
+        else S.f("kg_corps_compris", fmtLoad(addedLoad), fmtWeight(weight))
 
     /** « 1RM enregistré », « estimé d'après 70 kg × 8 ». */
     val originLabel: String
-        get() = if (measured) "1RM enregistré"
-        else "estimé d'après ${fromSet?.label ?: "tes séries"}" + (if (systemBased) ", corps compris" else "")
+        get() = if (measured) S.t("1rm_enregistre")
+        else S.f("estime_d_apres", fromSet?.label ?: "tes séries") + (if (systemBased) S.t("corps_compris_2") else "")
 }
 
 /** « 80 kg », « poids du corps », « assistance 12 kg » : une charge sur un exercice. */
 fun fmtLoad(weight: Double): String = when {
     weight > 0.0 -> "${fmtWeight(weight)} kg"
-    weight < 0.0 -> "assistance ${fmtWeight(-weight)} kg"
-    else -> "poids du corps"
+    weight < 0.0 -> S.f("assistance_kg", fmtWeight(-weight))
+    else -> S.t("poids_du_corps_2")
 }
 
 /**
@@ -873,7 +875,7 @@ fun fmtElapsed(millis: Long): String {
     val minutes = seconds / 60
     return when {
         seconds < 60 -> "$seconds s"
-        minutes < 60 -> "$minutes min ${pad2(seconds % 60)}"
+        minutes < 60 -> S.f("min_2", minutes, pad2(seconds % 60))
         else -> "${minutes / 60} h ${pad2(minutes % 60)}"
     }
 }
@@ -882,5 +884,5 @@ fun fmtRest(seconds: Int): String = when {
     seconds <= 0 -> "—"
     seconds < 60 -> "${seconds}s"
     seconds % 60 == 0 -> "${seconds / 60} min"
-    else -> "${seconds / 60} min ${seconds % 60}"
+    else -> S.f("min_2", seconds / 60, seconds % 60)
 }

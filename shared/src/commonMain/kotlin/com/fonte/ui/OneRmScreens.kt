@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.formatFr
 import com.fonte.data.Math
 
@@ -62,8 +64,8 @@ fun OneRmListScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Force maximale",
-            subtitle = "Évolution du 1RM par exercice",
+            title = S.t("force_maximale"),
+            subtitle = S.t("evolution_du_1rm_par_exercice"),
             onBack = onBack
         )
 
@@ -76,9 +78,9 @@ fun OneRmListScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    "Aucun point de 1RM pour l'instant.\n\nL'application t'en proposera un après " +
-                        "$ONE_RM_SESSION_THRESHOLD séances sur un même exercice, à partir de ta " +
-                        "meilleure série ou d'un test en salle.",
+                    S.t("aucun_point_de_1rm_pour_l") +
+                        S.f("seances_sur_un_meme_exercice_a", ONE_RM_SESSION_THRESHOLD) +
+                        S.t("meilleure_serie_ou_d_un_test"),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -98,7 +100,7 @@ fun OneRmListScreen(onBack: () -> Unit, onOpen: (Long) -> Unit) {
                     item(key = "estimated-label") {
                         Spacer(Modifier.height(14.dp))
                         Text(
-                            "ESTIMÉ D'APRÈS TES SÉRIES",
+                            S.t("estime_d_apres_tes_series"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -130,8 +132,8 @@ private fun EstimatedRow(ref: StrengthRef, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(ref.exerciseName, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    ref.fromSet?.let { "d'après ${it.label} le ${shortDate(it.day)}" }
-                        ?: "d'après tes séries",
+                    ref.fromSet?.let { S.f("d_apres_le", it.label, shortDate(it.day)) }
+                        ?: S.t("d_apres_tes_series"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -162,7 +164,7 @@ private fun SummaryRow(summary: OneRmSummary, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(summary.exerciseName, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${kindLabel(summary.latest)} le ${shortDate(summary.latest.day)} · " +
+                    S.f("le", kindLabel(summary.latest), shortDate(summary.latest.day)) +
                         "${summary.pointCount} ${if (summary.pointCount > 1) "points" else "point"}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -186,7 +188,7 @@ private fun DeltaText(delta: Double?) {
     val rounded = Math.round(delta * 10.0) / 10.0
     Text(
         text = when {
-            rounded > 0 -> "+${fmtWeight(rounded)} kg"
+            rounded > 0 -> S.f("kg_3", fmtWeight(rounded))
             rounded < 0 -> "${fmtWeight(rounded)} kg"
             else -> "stable"
         },
@@ -223,7 +225,7 @@ fun OneRmDetailScreen(
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = name, subtitle = "Force maximale (1RM)", onBack = onBack)
+        TopBar(title = name, subtitle = S.t("force_maximale_1rm"), onBack = onBack)
 
         LazyColumn(
             Modifier.weight(1f),
@@ -232,7 +234,7 @@ fun OneRmDetailScreen(
             item {
                 if (latest == null) {
                     Text(
-                        "Aucun point enregistré.",
+                        S.t("aucun_point_enregistre"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -245,10 +247,10 @@ fun OneRmDetailScreen(
                     val trend = previous?.let {
                         val delta = Math.round((latest.weight - it.weight) * 10.0) / 10.0
                         val sign = if (delta > 0) "+" else ""
-                        " · $sign${fmtWeight(delta)} kg depuis le ${shortDate(it.day)}"
+                        S.f("kg_depuis_le", sign, fmtWeight(delta), shortDate(it.day))
                     } ?: ""
                     Text(
-                        "${kindLabel(latest)} le ${longDate(latest.day)}$trend",
+                        S.f("le_2", kindLabel(latest), longDate(latest.day), trend),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -275,7 +277,7 @@ fun OneRmDetailScreen(
             item {
                 Spacer(Modifier.height(22.dp))
                 Text(
-                    "TOUS LES POINTS",
+                    S.t("tous_les_points"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -294,7 +296,7 @@ fun OneRmDetailScreen(
             item {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Appui long sur un point pour le supprimer.",
+                    S.t("appui_long_sur_un_point_pour"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -303,7 +305,7 @@ fun OneRmDetailScreen(
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = "Ajouter un 1RM testé", onClick = onTest)
+            PrimaryButton(text = S.t("ajouter_un_1rm_teste"), onClick = onTest)
             if (bestSet != null) {
                 val estimate = Repo.oneRmEstimate(bestSet)
                 TextButton(
@@ -314,8 +316,8 @@ fun OneRmDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        "Estimer depuis mes séries : ${fmtWeight(estimate)} kg " +
-                            "(${fmtWeight(bestSet.weight)} kg × ${bestSet.reps})",
+                        S.f("estimer_depuis_mes_series_kg", fmtWeight(estimate)) +
+                            S.f("kg_4", fmtWeight(bestSet.weight), bestSet.reps),
                         textAlign = TextAlign.Center
                     )
                 }
@@ -323,8 +325,8 @@ fun OneRmDetailScreen(
                 // force : elle peut simplement refléter des séries légères. On le dit.
                 if (latest != null && estimate < latest.weight) {
                     Text(
-                        "Cette estimation est sous ton dernier point : elle ne reflète que " +
-                            "les séries faites depuis, pas nécessairement une baisse de force.",
+                        S.t("cette_estimation_est_sous_ton_dernier") +
+                            S.t("les_series_faites_depuis_pas_necessairement"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -341,9 +343,9 @@ fun OneRmDetailScreen(
     toDelete?.let { point ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Supprimer ce point ?") },
+            title = { Text(S.t("supprimer_ce_point")) },
             text = {
-                Text("${fmtWeight(point.weight)} kg, ${kindLabel(point)} le ${longDate(point.day)}")
+                Text(S.f("kg_le", fmtWeight(point.weight), kindLabel(point), longDate(point.day)))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -351,11 +353,11 @@ fun OneRmDetailScreen(
                     points = Repo.oneRmHistory(exerciseId)
                     toDelete = null
                 }) {
-                    Text("Supprimer", color = MaterialTheme.colorScheme.error)
+                    Text(S.t("supprimer"), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { toDelete = null }) { Text("Annuler") }
+                TextButton(onClick = { toDelete = null }) { Text(S.t("annuler")) }
             }
         )
     }
@@ -398,7 +400,7 @@ private fun PointRow(point: OneRm, delta: Double?, onLongClick: () -> Unit) {
     }
 }
 
-private fun kindLabel(point: OneRm) = if (point.estimated) "estimé" else "testé"
+private fun kindLabel(point: OneRm) = if (point.estimated) S.t("estime") else S.t("teste")
 
 private fun longDate(isoDay: String): String =
     runCatching { LocalDate.parse(isoDay).formatFr(LongDateFmt) }.getOrDefault(isoDay)

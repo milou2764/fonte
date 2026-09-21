@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -82,7 +84,7 @@ fun FoodSearchScreen(onBack: () -> Unit, onPick: (FoodProduct) -> Unit) {
             state = runCatching { OpenFoodFacts.byBarcode(code) }
                 .fold(
                     onSuccess = { product ->
-                        if (product == null) SearchState.Error("Code-barres $code inconnu d'Open Food Facts.")
+                        if (product == null) SearchState.Error(S.f("code_barres_inconnu_d_open_food", code))
                         else {
                             onPick(product)
                             SearchState.Idle
@@ -102,21 +104,21 @@ fun FoodSearchScreen(onBack: () -> Unit, onPick: (FoodProduct) -> Unit) {
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = "Aliment", subtitle = "Base Open Food Facts · valeurs pour 100 g", onBack = onBack)
+        TopBar(title = S.t("aliment"), subtitle = S.t("base_open_food_facts_valeurs_pour"), onBack = onBack)
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = "Scanner un code-barres", onClick = ::scan)
+            PrimaryButton(text = S.t("scanner_un_code_barres"), onClick = ::scan)
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Ou chercher par nom : skyr, riz basmati…") },
+                placeholder = { Text(S.t("ou_chercher_par_nom_skyr_riz")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { search() }),
                 trailingIcon = {
-                    TextButton(onClick = ::search, enabled = query.trim().length >= 2) { Text("Chercher") }
+                    TextButton(onClick = ::search, enabled = query.trim().length >= 2) { Text(S.t("chercher")) }
                 },
                 modifier = Modifier.fillMaxWidth()
             )
@@ -125,8 +127,8 @@ fun FoodSearchScreen(onBack: () -> Unit, onPick: (FoodProduct) -> Unit) {
 
         when (val current = state) {
             SearchState.Idle -> Hint(
-                "Les calories et protéines du produit rempliront la fiche du plat ; " +
-                    "tu pourras les corriger avant d'enregistrer."
+                S.t("les_calories_et_proteines_du_produit") +
+                    S.t("tu_pourras_les_corriger_avant_d")
             )
             SearchState.Loading -> Row(
                 Modifier
@@ -137,7 +139,7 @@ fun FoodSearchScreen(onBack: () -> Unit, onPick: (FoodProduct) -> Unit) {
             is SearchState.Error -> Hint(current.message, error = true)
             is SearchState.Results -> {
                 if (current.products.isEmpty()) {
-                    Hint("Rien trouvé pour « ${current.query} ». Essaie un autre mot, ou crée le plat à la main.")
+                    Hint(S.f("rien_trouve_pour_essaie_un_autre", current.query))
                 } else {
                     LazyColumn(
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
@@ -168,12 +170,12 @@ private fun Hint(text: String, error: Boolean = false) {
 
 @Composable
 private fun ProductRow(product: FoodProduct, onClick: () -> Unit) {
-    val per = if (product.liquid) "100 ml" else "100 g"
+    val per = if (product.liquid) S.t("100_ml") else "100 g"
     val values = buildList {
-        product.kcalPer100?.let { add("$it kcal") }
-        product.proteinPer100?.let { add("${fmtWeight(it)} g prot.") }
-        product.fatPer100?.let { add("${fmtWeight(it)} g lip.") }
-        product.carbsPer100?.let { add("${fmtWeight(it)} g gluc.") }
+        product.kcalPer100?.let { add(S.f("kcal", it)) }
+        product.proteinPer100?.let { add(S.f("g_prot", fmtWeight(it))) }
+        product.fatPer100?.let { add(S.f("g_lip", fmtWeight(it))) }
+        product.carbsPer100?.let { add(S.f("g_gluc", fmtWeight(it))) }
     }.joinToString(" · ")
 
     Surface(
@@ -191,7 +193,7 @@ private fun ProductRow(product: FoodProduct, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(product.fullName, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 Text(
-                    if (values.isEmpty()) "Valeurs manquantes" else "$values · pour $per",
+                    if (values.isEmpty()) S.t("valeurs_manquantes") else S.f("pour", values, per),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -203,10 +205,10 @@ private fun ProductRow(product: FoodProduct, onClick: () -> Unit) {
 private fun errorMessage(error: Throwable): String {
     val name = error::class.simpleName ?: ""
     return when {
-        error is OpenFoodFacts.LookupException -> error.message ?: "Erreur Open Food Facts."
+        error is OpenFoodFacts.LookupException -> error.message ?: S.t("erreur_open_food_facts")
         name.contains("UnknownHost") || name.contains("Connect") || name.contains("UnresolvedAddress") ->
-            "Pas de connexion. Open Food Facts a besoin d'internet ; tu peux créer le plat à la main."
-        name.contains("Timeout") -> "Open Food Facts ne répond pas. Réessaie dans un instant."
-        else -> "Recherche impossible : ${error.message ?: name}."
+            S.t("pas_de_connexion_open_food_facts")
+        name.contains("Timeout") -> S.t("open_food_facts_ne_repond_pas")
+        else -> S.f("recherche_impossible", error.message ?: name)
     }
 }

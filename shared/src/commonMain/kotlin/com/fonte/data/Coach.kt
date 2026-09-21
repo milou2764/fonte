@@ -1,5 +1,7 @@
 package com.fonte.data
 
+import com.fonte.i18n.S
+
 import kotlinx.datetime.LocalDate
 
 /**
@@ -8,15 +10,15 @@ import kotlinx.datetime.LocalDate
  * l'intermédiaire de semaine en semaine, l'avancé de cycle en cycle.
  */
 enum class StrengthLevel(val label: String, val detail: String) {
-    DEBUTANT("Débutant", "progresse d'une séance à l'autre"),
-    INTERMEDIAIRE("Intermédiaire", "progresse d'une semaine à l'autre"),
-    AVANCE("Avancé", "progresse d'un cycle à l'autre")
+    DEBUTANT(S.t("debutant"), S.t("progresse_d_une_seance_a_l")),
+    INTERMEDIAIRE(S.t("intermediaire"), S.t("progresse_d_une_semaine_a_l")),
+    AVANCE(S.t("avance"), S.t("progresse_d_un_cycle_a_l"))
 }
 
 enum class Verdict(val label: String) {
-    REALISTE("Réaliste"),
-    AMBITIEUX("Ambitieux"),
-    IRREALISTE("Irréaliste")
+    REALISTE(S.t("realiste")),
+    AMBITIEUX(S.t("ambitieux")),
+    IRREALISTE(S.t("irrealiste"))
 }
 
 data class LevelEstimate(val level: StrengthLevel, val basis: String)
@@ -40,12 +42,12 @@ data class Outlook(
 ) {
     val label: String
         get() = when {
-            currentOneRm == null -> "Force inconnue : fais une série chargée pour situer l'objectif"
-            gainKg <= 0 -> "Déjà à portée d'après ta force de référence"
-            verdict == null -> "+${fmtWeight(gainKg)} kg de 1RM · ${fmtWeight(weeklyRate)} kg/sem au départ " +
-                "(${level.level.label.lowercase()}, ça ralentit à chaque palier) · ~$weeksNeeded sem"
-            else -> "${verdict.label} · +${fmtWeight(gainKg)} kg de 1RM en $weeksAvailable sem, " +
-                "il en faut ~$weeksNeeded (${fmtWeight(weeklyRate)} kg/sem au départ, ${level.level.label.lowercase()})"
+            currentOneRm == null -> S.t("force_inconnue_fais_une_serie_chargee")
+            gainKg <= 0 -> S.t("deja_a_portee_d_apres_ta")
+            verdict == null -> S.f("kg_de_1rm_kg_sem_au", fmtWeight(gainKg), fmtWeight(weeklyRate)) +
+                S.f("ca_ralentit_a_chaque_palier_sem", level.level.label.lowercase(), weeksNeeded)
+            else -> S.f("kg_de_1rm_en_sem", verdict.label, fmtWeight(gainKg), weeksAvailable) +
+                S.f("il_en_faut_kg_sem_au", weeksNeeded, fmtWeight(weeklyRate), level.level.label.lowercase())
         }
 }
 
@@ -64,8 +66,8 @@ data class PlanItem(
 ) {
     val label: String
         get() = "${exercise.name} $sets × $reps" +
-            (percent?.let { " à ${fmtWeight(it)} %" } ?: if (bodyweightOnly) " au poids du corps" else " libre") +
-            (if (amrap) ", dernière au max" else "")
+            (percent?.let { " à ${fmtWeight(it)} %" } ?: if (bodyweightOnly) S.t("au_poids_du_corps") else S.t("libre_2")) +
+            (if (amrap) S.t("derniere_au_max") else "")
 }
 
 data class CoachDay(val name: String, val items: List<PlanItem>) {
@@ -127,14 +129,14 @@ object Coach {
         val fromStandards = levelFromStandards(exerciseName, oneRm, bodyWeight, sex)
         if (fromStandards != null) {
             val ratio = oneRm!! / bodyWeight!!
-            return LevelEstimate(fromStandards, "1RM à ${fmtWeight(Math.round(ratio * 100) / 100.0)} × le poids de corps")
+            return LevelEstimate(fromStandards, S.f("1rm_a_le_poids_de_corps", fmtWeight(Math.round(ratio * 100) / 100.0)))
         }
         val level = when {
             sessions < NOVICE_SESSIONS -> StrengthLevel.DEBUTANT
             sessions < INTERMEDIATE_SESSIONS -> StrengthLevel.INTERMEDIAIRE
             else -> StrengthLevel.AVANCE
         }
-        return LevelEstimate(level, "$sessions ${if (sessions > 1) "séances" else "séance"} sur l'exercice")
+        return LevelEstimate(level, S.f("sur_l_exercice", sessions, if (sessions > 1) "séances" else "séance"))
     }
 
     /**
@@ -243,19 +245,19 @@ object Coach {
     const val REFERENCE_RAISE_THRESHOLD = 1.025
 
     val PROGRESSION_RULES: List<String> = listOf(
-        "Dernière série « au max » : au maximum de répétitions propres en gardant 1 à 2 en réserve (RIR 1–2), jamais à l'échec. Si l'estimation de force qui en sort dépasse la référence d'au moins 2,5 %, la référence monte et les charges suivent ; une bonne journée à +1 rep ne change rien.",
-        "Échec deux séances de suite sur un mouvement : sa référence baisse de 10 % (remise à zéro de Wendler et Rippetoe).",
-        "Compléments (3 × 8 à charge libre, 2 × 8 pendant les cycles de volume) : 1 à 3 reps en réserve ; on monte la charge quand toutes les séries sont propres, pas besoin de chercher l'échec. Ils soutiennent les mouvements visés, ils ne sont pas des objectifs.",
-        "Jour léger à 70 % au bas de la zone : sous 70 %, un intermédiaire ne gagne plus de force (Schoenfeld 2017). Une famille qui récupère bien peut passer en lourd / moyen / moyen.",
-        "Blocs : 3 cycles de volume (mêmes charges, une série de plus sur les lignes en % tant que la fourchette Prilepin le permet), une décharge (charges × 0,7, un tiers de séries en moins), 3 cycles de force (prescription telle quelle), une décharge, puis retest du 1RM sur les mouvements visés.",
-        "Soulevé de terre : jamais plus de 4 reps par série ni de série au max (trop coûteux : sa référence progresse par les retests), bas de la fourchette de Prilepin le jour lourd, 3 × 4 le jour moyen, roumain à charge libre le jour léger.",
-        "La série au max s'éteint sous 70 % du 1RM : sur un jour léger elle ne dirait rien de la force.",
-        "Exercices au poids du corps (tractions, dips) : la référence et les pourcentages sont calculés corps compris ; le lest ou l'assistance prescrits suivent donc tes pesées."
+        S.t("derniere_serie_au_max_au_maximum"),
+        S.t("echec_deux_seances_de_suite_sur"),
+        S.t("complements_3_8_a_charge_libre"),
+        S.t("jour_leger_a_70_au_bas"),
+        S.t("blocs_3_cycles_de_volume_memes"),
+        S.t("souleve_de_terre_jamais_plus_de"),
+        S.t("la_serie_au_max_s_eteint"),
+        S.t("exercices_au_poids_du_corps_tractions")
     )
 
-    const val PRILEPIN_CAVEAT: String =
-        "Le tableau de Prilepin vient de l'haltérophilie soviétique (arraché, épaulé-jeté) ; pour le " +
-            "développé couché ou le soulevé de terre c'est une heuristique raisonnable, pas une donnée validée."
+    val PRILEPIN_CAVEAT: String =
+        S.t("le_tableau_de_prilepin_vient_de") +
+            S.t("developpe_couche_ou_le_souleve_de")
 
     /**
      * Semaines pour aller de [from] à [target] kg de 1RM. Quand les standards de force
@@ -310,7 +312,7 @@ object Coach {
         fallbackFor: (Prilepin.PlanExercise) -> List<Prilepin.PlanExercise> = { emptyList() },
         assistanceFor: (Prilepin.PlanExercise) -> List<Prilepin.PlanExercise>
     ): CoachPlan {
-        if (mains.isEmpty()) return CoachPlan(level, emptyList(), emptyList(), "Aucun objectif de force en cours.")
+        if (mains.isEmpty()) return CoachPlan(level, emptyList(), emptyList(), S.t("aucun_objectif_de_force_en_cours"))
 
         // Les mouvements par famille, puis les jours dans l'ordre demandé. Une famille
         // sans mouvement n'a pas de jour ; chaque passage d'une famille prend la vague
@@ -330,9 +332,9 @@ object Coach {
         val consecutive = schedule.zipWithNext().any { (a, b) -> a.first == b.first }
         val missing = bySplit.keys.filter { it !in order }
         val warning = when {
-            consecutive -> "Deux jours de suite sur la même famille : laisse un jour de repos entre eux."
-            missing.isNotEmpty() -> "Aucun jour pour ${missing.joinToString(" et ") { it.short }} : ces mouvements ne seront pas programmés."
-            layout.isNotEmpty() && layout.size > schedule.size -> "Une famille revient plus de trois fois : les passages en trop sont ignorés."
+            consecutive -> S.t("deux_jours_de_suite_sur_la")
+            missing.isNotEmpty() -> S.f("aucun_jour_pour_ces_mouvements_ne", missing.joinToString(" et ") { it.short })
+            layout.isNotEmpty() && layout.size > schedule.size -> S.t("une_famille_revient_plus_de_trois")
             else -> null
         }
 
@@ -438,30 +440,30 @@ object Coach {
         val shortDays = targetMinutes?.let { t -> days.filter { !it.name.endsWith("léger") && it.estimatedMinutes < t - 10 } }.orEmpty()
 
         val durationWarning = if (shortDays.isNotEmpty())
-            "Pas assez de compléments au catalogue pour remplir ${shortDays.joinToString(", ") { it.name }} jusqu'à $targetMinutes min : ajoute des exercices, ou accepte des séances plus courtes."
+            S.f("pas_assez_de_complements_au_catalogue", shortDays.joinToString(", ") { it.name }, targetMinutes)
         else null
 
         val notes = buildList {
             add(
-                "La dernière série marquée « au max » se fait au maximum de répétitions propres en " +
-                    "gardant 1 à 2 en réserve : si l'estimation qui en sort dépasse ta référence d'au " +
-                    "moins 2,5 %, la référence monte et les charges suivent."
+                S.t("la_derniere_serie_marquee_au_max") +
+                    S.t("gardant_1_a_2_en_reserve") +
+                    S.t("moins_2_5_la_reference_monte")
             )
             when (level) {
-                StrengthLevel.DEBUTANT -> add("Débutant : la même dose à chaque séance, la charge monte d'elle-même. Quand deux séances de suite n'y arrivent plus, passe au programme intermédiaire.")
-                StrengthLevel.INTERMEDIAIRE -> add("Intermédiaire : lourd, léger, moyen. Toutes les 4 semaines, une semaine à 60 % pour récupérer (décharge).")
-                StrengthLevel.AVANCE -> add("Avancé : les gains se comptent par cycle de 8 à 12 semaines. Décharge toutes les 3 à 4 semaines, et teste ton 1RM en fin de cycle.")
+                StrengthLevel.DEBUTANT -> add(S.t("debutant_la_meme_dose_a_chaque"))
+                StrengthLevel.INTERMEDIAIRE -> add(S.t("intermediaire_lourd_leger_moyen_toutes_les"))
+                StrengthLevel.AVANCE -> add(S.t("avance_les_gains_se_comptent_par"))
             }
-            add("Si un mouvement rate deux séances de suite, baisse sa référence de 10 % (règle de remise à zéro de Wendler et Rippetoe).")
+            add(S.t("si_un_mouvement_rate_deux_seances"))
         }
         return CoachPlan(level, days, notes, warning ?: durationWarning)
     }
 
     val SOURCES: List<String> = listOf(
-        "Rippetoe M, Baker A. « Practical Programming for Strength Training » : niveaux débutant / intermédiaire / avancé et progression linéaire.",
-        "ACSM position stand « Progression models in resistance training for healthy adults », Med Sci Sports Exerc, 2009.",
-        "Kilgore L. standards de force (ExRx « Weightlifting Strength Standards ») : 1RM rapporté au poids de corps.",
-        "Wendler J. « 5/3/1 » : dernière série au maximum et remise à zéro à −10 % après échec.",
-        "Prilepin A.S., tableau des doses par intensité (voir l'écran Programmes)."
+        S.t("rippetoe_m_baker_a_practical_programming"),
+        S.t("acsm_position_stand_progression_models_in"),
+        S.t("kilgore_l_standards_de_force_exrx"),
+        S.t("wendler_j_5_3_1_derniere"),
+        S.t("prilepin_a_s_tableau_des_doses")
     )
 }

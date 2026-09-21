@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.Math
 
 import androidx.compose.foundation.layout.Arrangement
@@ -100,7 +102,7 @@ fun EditProgramItemScreen(
     ) {
         TopBar(
             title = name,
-            subtitle = day?.title ?: "Programme",
+            subtitle = day?.title ?: S.t("programme"),
             onBack = onBack
         )
 
@@ -113,7 +115,7 @@ fun EditProgramItemScreen(
             OutlinedTextField(
                 value = setsText,
                 onValueChange = { setsText = it.filter { c -> c.isDigit() }.take(2) },
-                label = { Text("Séries") },
+                label = { Text(S.t("series")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
@@ -127,7 +129,7 @@ fun EditProgramItemScreen(
             OutlinedTextField(
                 value = repsText,
                 onValueChange = { repsText = it.filter { c -> c.isDigit() }.take(3) },
-                label = { Text("Répétitions") },
+                label = { Text(S.t("repetitions")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
@@ -141,7 +143,7 @@ fun EditProgramItemScreen(
 
             Spacer(Modifier.height(24.dp))
             Text(
-                "CHARGE",
+                S.t("charge"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -160,8 +162,8 @@ fun EditProgramItemScreen(
 
             when (kind) {
                 LoadKind.LIBRE -> Text(
-                    "Aucune charge prescrite : poids du corps, ou la charge du moment. " +
-                        "L'application proposera celle de ta dernière série.",
+                    S.t("aucune_charge_prescrite_poids_du_corps") +
+                        S.t("l_application_proposera_celle_de_ta"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -172,7 +174,7 @@ fun EditProgramItemScreen(
                         onValueChange = {
                             percentText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
                         },
-                        label = { Text("Pourcentage du 1RM") },
+                        label = { Text(S.t("pourcentage_du_1rm")) },
                         suffix = { Text("%") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -196,7 +198,7 @@ fun EditProgramItemScreen(
                         onValueChange = {
                             weightText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(6)
                         },
-                        label = { Text("Charge") },
+                        label = { Text(S.t("charge_2")) },
                         suffix = { Text("kg") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -218,7 +220,7 @@ fun EditProgramItemScreen(
 
             Spacer(Modifier.height(24.dp))
             Text(
-                "RÉCUPÉRATION ENTRE LES SÉRIES",
+                S.t("recuperation_entre_les_series"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -226,13 +228,13 @@ fun EditProgramItemScreen(
             OutlinedTextField(
                 value = restText,
                 onValueChange = { restText = it.filter { c -> c.isDigit() }.take(3) },
-                label = { Text("Récupération") },
+                label = { Text(S.t("recuperation")) },
                 suffix = { Text("secondes") },
                 placeholder = { Text("libre") },
                 supportingText = {
                     Text(
-                        if (rest == null) "Vide : la séance reprendra la récup de tes séries passées."
-                        else "Le compte à rebours partira sur ${fmtRest(rest)} après chaque série."
+                        if (rest == null) S.t("vide_la_seance_reprendra_la_recup")
+                        else S.f("le_compte_a_rebours_partira_sur", fmtRest(rest))
                     )
                 },
                 singleLine = true,
@@ -261,7 +263,7 @@ fun EditProgramItemScreen(
 
         Column(Modifier.padding(horizontal = 20.dp)) {
             PrimaryButton(
-                text = if (existing != null) "Enregistrer" else "Ajouter au programme",
+                text = if (existing != null) S.t("enregistrer") else S.t("ajouter_au_programme"),
                 enabled = sets != null && reps != null && loadReady,
                 onClick = {
                     Repo.saveProgramItem(
@@ -285,7 +287,7 @@ fun EditProgramItemScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Retirer du programme", color = MaterialTheme.colorScheme.error)
+                    Text(S.t("retirer_du_programme"), color = MaterialTheme.colorScheme.error)
                 }
             } else {
                 Spacer(Modifier.height(12.dp))
@@ -306,18 +308,18 @@ private fun PercentPreview(strength: StrengthRef?, percent: Double?) {
         Column(Modifier.padding(14.dp)) {
             if (strength == null) {
                 Text(
-                    "Force maximale inconnue sur cet exercice.",
+                    S.t("force_maximale_inconnue_sur_cet_exercice"),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    "La ligne reste valable : la charge se calculera dès la première série " +
-                        "avec du poids, sans attendre un 1RM testé.",
+                    S.t("la_ligne_reste_valable_la_charge") +
+                        S.t("avec_du_poids_sans_attendre_un"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else if (percent == null) {
                 Text(
-                    "Référence : ${strength.valueLabel}",
+                    S.f("reference", strength.valueLabel),
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
@@ -332,10 +334,10 @@ private fun PercentPreview(strength: StrengthRef?, percent: Double?) {
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    "${fmtWeight(percent)} % de ${fmtWeight(strength.weight)} kg" +
-                        (if (strength.systemBased) " corps compris" else "") +
-                        " (${strength.originLabel}), arrondi aux 2,5 kg. " +
-                        "La charge suivra l'évolution de ta force.",
+                    S.f("de_kg", fmtWeight(percent), fmtWeight(strength.weight)) +
+                        (if (strength.systemBased) S.t("corps_compris") else "") +
+                        S.f("arrondi_aux_2_5_kg", strength.originLabel) +
+                        S.t("la_charge_suivra_l_evolution_de"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -366,21 +368,21 @@ private fun PrilepinCard(
     ) {
         Column(Modifier.padding(14.dp)) {
             Text(
-                "TABLEAU DE PRILEPIN",
+                S.t("tableau_de_prilepin"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(6.dp))
             if (zone == null) {
                 Text(
-                    "${fmtWeight(percent)} % : sous le tableau (qui commence à 55 %). " +
-                        "Travail technique ou d'endurance, pas de dose de force à conseiller.",
+                    S.f("sous_le_tableau_qui_commence_a", fmtWeight(percent)) +
+                        S.t("travail_technique_ou_d_endurance_pas"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Text(
-                    "Zone ${zone.label} (${zone.rangeLabel}) : ${zone.repsLabel}, ${zone.totalLabel}.",
+                    S.f("zone", zone.label, zone.rangeLabel, zone.repsLabel, zone.totalLabel),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (verdict != null) {
@@ -424,7 +426,7 @@ private fun ChipRow(labels: List<String>, values: List<String> = labels, onPick:
 }
 
 private fun kindLabel(kind: LoadKind): String = when (kind) {
-    LoadKind.LIBRE -> "Libre"
-    LoadKind.POURCENT -> "% du 1RM"
-    LoadKind.MASSE -> "Masse fixe"
+    LoadKind.LIBRE -> S.t("libre")
+    LoadKind.POURCENT -> S.t("du_1rm")
+    LoadKind.MASSE -> S.t("masse_fixe")
 }

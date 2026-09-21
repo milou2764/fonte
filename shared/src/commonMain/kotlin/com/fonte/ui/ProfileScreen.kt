@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import com.fonte.data.formatFr
 import com.fonte.data.parseFrDate
 
@@ -68,7 +70,7 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
             .fillMaxSize()
             .systemBarsPadding()
     ) {
-        TopBar(title = "Profil", subtitle = "Utilisé en tête du rapport de suivi", onBack = onBack)
+        TopBar(title = S.t("profil"), subtitle = S.t("utilise_en_tete_du_rapport_de"), onBack = onBack)
 
         Column(
             Modifier
@@ -86,12 +88,12 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                     val parsed = dateFromDigits(digits)
                     if (parsed != null || digits.isEmpty()) save(profile.copy(birthDate = parsed))
                 },
-                label = "Date de naissance",
+                label = S.t("date_de_naissance"),
                 supportingText = {
                     val parsed = dateFromDigits(dateDigits)
                     when {
-                        parsed != null -> profile.age?.let { Text("$it ans") }
-                        dateDigits.length == 8 -> Text("Cette date n'est pas valable.")
+                        parsed != null -> profile.age?.let { Text(S.f("ans", it)) }
+                        dateDigits.length == 8 -> Text(S.t("cette_date_n_est_pas_valable"))
                         else -> null
                     }
                 },
@@ -101,7 +103,7 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
 
             Column {
                 Text(
-                    "SEXE",
+                    S.t("sexe"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -124,7 +126,7 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                         heightText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
                         save(profile.copy(heightCm = heightText.replace(',', '.').toDoubleOrNull()))
                     },
-                    label = { Text("Taille") },
+                    label = { Text(S.t("taille")) },
                     suffix = { Text("cm") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -137,7 +139,7 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                         bodyFatText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(4)
                         save(profile.copy(bodyFat = bodyFatText.replace(',', '.').toDoubleOrNull()))
                     },
-                    label = { Text("Masse grasse") },
+                    label = { Text(S.t("masse_grasse")) },
                     suffix = { Text("%") },
                     placeholder = { Text("facultatif") },
                     singleLine = true,
@@ -149,7 +151,7 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
 
             Column {
                 Text(
-                    "ACTIVITÉ HORS ENTRAÎNEMENT",
+                    S.t("activite_hors_entrainement"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -180,19 +182,19 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
-                        "BESOINS CALORIQUES",
+                        S.t("besoins_caloriques"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Maintenance calculée depuis ton profil et tes séances, puis objectif de " +
-                            "masse et vitesse : l'app remplit les objectifs ci-dessous.",
+                        S.t("maintenance_calculee_depuis_ton_profil_et") +
+                            S.t("masse_et_vitesse_l_app_remplit"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(12.dp))
-                    PrimaryButton(text = "Calculer mes besoins", onClick = onNutrition)
+                    PrimaryButton(text = S.t("calculer_mes_besoins"), onClick = onNutrition)
                 }
             }
 
@@ -202,8 +204,8 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                     calorieText = it.filter { c -> c.isDigit() }.take(5)
                     save(profile.copy(calorieGoal = calorieText.toIntOrNull()))
                 },
-                label = { Text("Objectif calories") },
-                suffix = { Text("kcal / jour") },
+                label = { Text(S.t("objectif_calories")) },
+                suffix = { Text(S.t("kcal_jour")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
@@ -216,8 +218,8 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                     proteinText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
                     save(profile.copy(proteinGoal = proteinText.replace(',', '.').toDoubleOrNull()))
                 },
-                label = { Text("Objectif protéines") },
-                suffix = { Text("g / jour") },
+                label = { Text(S.t("objectif_proteines")) },
+                suffix = { Text(S.t("g_jour")) },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
@@ -231,7 +233,7 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                         fatText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
                         save(profile.copy(fatGoal = fatText.replace(',', '.').toDoubleOrNull()))
                     },
-                    label = { Text("Objectif lipides") },
+                    label = { Text(S.t("objectif_lipides")) },
                     suffix = { Text("g") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -244,7 +246,7 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                         carbsText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5)
                         save(profile.copy(carbsGoal = carbsText.replace(',', '.').toDoubleOrNull()))
                     },
-                    label = { Text("Objectif glucides") },
+                    label = { Text(S.t("objectif_glucides")) },
                     suffix = { Text("g") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -260,30 +262,30 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
             ) {
                 Column(Modifier.padding(16.dp)) {
                     Text(
-                        "POIDS DE CORPS",
+                        S.t("poids_de_corps"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        latestWeight?.let { "${fmtWeight(it.weight)} kg — pesée du ${shortDate(it.day)}" }
-                            ?: "Aucune pesée enregistrée",
+                        latestWeight?.let { S.f("kg_pesee_du", fmtWeight(it.weight), shortDate(it.day)) }
+                            ?: S.t("aucune_pesee_enregistree"),
                         style = MaterialTheme.typography.bodyLarge
                     )
                     arrival?.let {
                         Text(
-                            "Objectif ${it.label}, si la cible calorique est tenue chaque jour.",
+                            S.f("objectif_si_la_cible_calorique_est", it.label),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(Modifier.height(12.dp))
-                    PrimaryButton(text = "Peser", onClick = onWeigh)
+                    PrimaryButton(text = S.t("peser"), onClick = onWeigh)
                 }
             }
 
             TextButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
-                Text("Parcours « Bien démarrer »")
+                Text(S.t("parcours_bien_demarrer"))
             }
 
             Spacer(Modifier.height(12.dp))

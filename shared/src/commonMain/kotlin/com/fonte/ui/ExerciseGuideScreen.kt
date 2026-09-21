@@ -1,5 +1,7 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +49,7 @@ fun ExerciseGuideScreen(exerciseId: Long, onBack: () -> Unit) {
     ) {
         TopBar(
             title = name,
-            subtitle = listOfNotNull(exercise?.muscle?.label, exercise?.equipment?.label).joinToString(" · ").ifEmpty { "Fiche exercice" },
+            subtitle = listOfNotNull(exercise?.muscle?.label, exercise?.equipment?.label).joinToString(" · ").ifEmpty { S.t("fiche_exercice") },
             onBack = onBack
         )
 
@@ -61,8 +63,8 @@ fun ExerciseGuideScreen(exerciseId: Long, onBack: () -> Unit) {
             if (guide == null) {
                 Card {
                     Text(
-                        "Pas de fiche pour cet exercice : il a été ajouté à la main. " +
-                            "Le muscle et le matériel se règlent depuis la liste des exercices (⋮).",
+                        S.t("pas_de_fiche_pour_cet_exercice") +
+                            S.t("le_muscle_et_le_materiel_se"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -72,9 +74,9 @@ fun ExerciseGuideScreen(exerciseId: Long, onBack: () -> Unit) {
             }
             // La vidéo vaut pour tout exercice, fiche ou pas : une démonstration en
             // mouvement complète le dessin fixe.
-            PrimaryButton(text = "Voir le mouvement en vidéo", onClick = { openUrl(ExerciseGuides.videoSearchUrl(name)) })
+            PrimaryButton(text = S.t("voir_le_mouvement_en_video"), onClick = { openUrl(ExerciseGuides.videoSearchUrl(name)) })
             Text(
-                "Ouvre YouTube sur une recherche du mouvement : toujours une démonstration à jour.",
+                S.t("ouvre_youtube_sur_une_recherche_du"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -98,7 +100,7 @@ private fun GuideBody(guide: ExerciseGuide, body: androidx.compose.ui.graphics.C
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    "MUSCLES VISÉS",
+                    S.t("muscles_vises"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -106,7 +108,7 @@ private fun GuideBody(guide: ExerciseGuide, body: androidx.compose.ui.graphics.C
                 Text(guide.primary.joinToString(", ") { it.label }, style = MaterialTheme.typography.titleMedium)
                 if (guide.secondary.isNotEmpty()) {
                     Text(
-                        "Secondaires : " + guide.secondary.joinToString(", ") { it.label.lowercase() },
+                        S.t("secondaires") + guide.secondary.joinToString(", ") { it.label.lowercase() },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -116,7 +118,7 @@ private fun GuideBody(guide: ExerciseGuide, body: androidx.compose.ui.graphics.C
     }
 
     Card {
-        Text("EXÉCUTION", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(S.t("execution"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         guide.steps.forEachIndexed { index, step ->
             Row(Modifier.padding(vertical = 4.dp)) {
@@ -132,7 +134,7 @@ private fun GuideBody(guide: ExerciseGuide, body: androidx.compose.ui.graphics.C
     }
 
     Card {
-        Text("ERREURS COURANTES", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(S.t("erreurs_courantes"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         guide.mistakes.forEach { mistake ->
             Text(
