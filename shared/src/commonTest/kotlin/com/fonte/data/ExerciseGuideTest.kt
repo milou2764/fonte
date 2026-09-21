@@ -1,5 +1,8 @@
 package com.fonte.data
 
+import com.fonte.i18n.Lang
+import com.fonte.i18n.S
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -7,31 +10,59 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ExerciseGuideTest {
-    private val seed = listOf(
-        "Développé couché", "Développé couché avec pause", "Développé couché prise serrée (close-grip bench)", "Développé incliné", "Développé militaire", "Développé haltères", "Écarté poulie", "Dips", "Pompes",
-        "Tractions", "Rowing barre", "Rowing haltère", "Tirage vertical", "Tirage horizontal", "Soulevé de terre",
-        "Soulevé de terre roumain", "Squat", "Presse à cuisses", "Fentes", "Leg extension", "Leg curl", "Mollets debout",
-        "Hip thrust", "Curl barre", "Curl haltères", "Curl marteau (hammer curl)", "Curl biceps à la poulie",
-        "Extension triceps poulie", "Barre au front", "Élévations latérales", "Oiseau", "Shrug", "Gainage", "Crunch", "Relevé de jambes"
-    )
+    @AfterTest
+    fun reset() { S.lang = Lang.FR }
 
     @Test
-    fun `every seed exercise has a complete guide`() {
-        for (name in seed) {
-            val guide = ExerciseGuides.forName(name)
-            assertNotNull(guide, name)
-            assertTrue(guide.primary.isNotEmpty(), name)
-            assertTrue(guide.steps.size >= 3, name)
-            assertTrue(guide.mistakes.size >= 2, name)
-            assertTrue(guide.steps.all { it.endsWith(".") }, name)
+    fun `every catalogue exercise has a complete guide`() {
+        for (entry in Catalogue.ENTRIES) {
+            val guide = ExerciseGuides.forKey(entry.key)
+            assertNotNull(guide, entry.key)
+            assertTrue(guide.primary.isNotEmpty(), entry.key)
+            assertTrue(guide.steps.size >= 3, entry.key)
+            assertTrue(guide.mistakes.size >= 2, entry.key)
+            assertTrue(guide.steps.all { it.endsWith(".") }, entry.key)
         }
     }
 
     @Test
-    fun `lookup ignores case and spaces, user exercises have none`() {
-        assertNotNull(ExerciseGuides.forName("  squat "))
-        assertNull(ExerciseGuides.forName("Face pull"))
-        assertEquals("Quadriceps, Fessiers · secondaires : ischios, dos, abdos", ExerciseGuides.forName("Squat")!!.musclesLabel)
+    fun `user exercises have no guide`() {
+        assertNull(ExerciseGuides.forKey(null))
+        assertNull(ExerciseGuides.forKey("face_pull"))
+        assertEquals("Quadriceps, Fessiers · secondaires : ischios, dos, abdos", ExerciseGuides.forKey(Catalogue.SQUAT)!!.musclesLabel)
+    }
+}
+
+class CatalogueTest {
+    @AfterTest
+    fun reset() { S.lang = Lang.FR }
+
+    @Test
+    fun `every entry has a french and an english name, all distinct`() {
+        val fr = Catalogue.ENTRIES.map { Catalogue.frenchName(it.key) }
+        assertEquals(fr.size, fr.map { it.lowercase() }.toSet().size)
+        S.lang = Lang.EN
+        val en = Catalogue.ENTRIES.map { Catalogue.displayName(it.key) }
+        assertEquals(en.size, en.map { it.lowercase() }.toSet().size)
+        assertTrue(en.none { it == Catalogue.frenchName(Catalogue.BENCH_PRESS) })
+    }
+
+    @Test
+    fun `the shown name follows the language unless the user renamed the exercise`() {
+        assertEquals("Développé couché", Catalogue.shownName(Catalogue.BENCH_PRESS, "Développé couché"))
+        S.lang = Lang.EN
+        assertEquals("Bench press", Catalogue.shownName(Catalogue.BENCH_PRESS, "Développé couché"))
+        assertEquals("DC", Catalogue.shownName(Catalogue.BENCH_PRESS, "DC"))
+        assertEquals("Face pull", Catalogue.shownName(null, "Face pull"))
+    }
+
+    @Test
+    fun `a name typed in any language finds the catalogue key`() {
+        assertEquals(Catalogue.BENCH_PRESS, Catalogue.keyForName("développé couché"))
+        assertEquals(Catalogue.BENCH_PRESS, Catalogue.keyForName("Bench press"))
+        assertEquals(Catalogue.HAMMER_CURL, Catalogue.keyForName("Hammer curl"))
+        assertNull(Catalogue.keyForName("Face pull"))
+        assertNull(Catalogue.keyForName("  "))
     }
 }
 

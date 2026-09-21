@@ -13,21 +13,21 @@ class CoachTest {
 
     @Test
     fun `level from strength standards, scaled for women`() {
-        assertEquals(StrengthLevel.DEBUTANT, Coach.level("Squat", 70.0, 80.0, Sex.HOMME, 100).level)
-        assertEquals(StrengthLevel.INTERMEDIAIRE, Coach.level("Squat", 100.0, 80.0, Sex.HOMME, 0).level)
-        assertEquals(StrengthLevel.AVANCE, Coach.level("Squat", 125.0, 80.0, Sex.HOMME, 0).level)
+        assertEquals(StrengthLevel.DEBUTANT, Coach.level(Catalogue.SQUAT, 70.0, 80.0, Sex.HOMME, 100).level)
+        assertEquals(StrengthLevel.INTERMEDIAIRE, Coach.level(Catalogue.SQUAT, 100.0, 80.0, Sex.HOMME, 0).level)
+        assertEquals(StrengthLevel.AVANCE, Coach.level(Catalogue.SQUAT, 125.0, 80.0, Sex.HOMME, 0).level)
         // 70 % des seuils pour une femme : 1,05 × le poids de corps est déjà avancé.
-        assertEquals(StrengthLevel.AVANCE, Coach.level("squat", 63.0, 60.0, Sex.FEMME, 0).level)
-        assertTrue(Coach.level("Squat", 100.0, 80.0, Sex.HOMME, 0).basis.contains("1,25"))
+        assertEquals(StrengthLevel.AVANCE, Coach.level(Catalogue.SQUAT, 63.0, 60.0, Sex.FEMME, 0).level)
+        assertTrue(Coach.level(Catalogue.SQUAT, 100.0, 80.0, Sex.HOMME, 0).basis.contains("1,25"))
     }
 
     @Test
     fun `level from experience when there is no standard or no strength`() {
-        assertEquals(StrengthLevel.DEBUTANT, Coach.level("Curl barre", 40.0, 80.0, Sex.HOMME, 5).level)
-        assertEquals(StrengthLevel.INTERMEDIAIRE, Coach.level("Curl barre", 40.0, 80.0, Sex.HOMME, 30).level)
-        assertEquals(StrengthLevel.AVANCE, Coach.level("Curl barre", 40.0, 80.0, Sex.HOMME, 80).level)
-        assertEquals(StrengthLevel.DEBUTANT, Coach.level("Squat", null, 80.0, Sex.HOMME, 3).level)
-        assertTrue(Coach.level("Curl barre", null, null, null, 30).basis.contains("30 séances"))
+        assertEquals(StrengthLevel.DEBUTANT, Coach.level(Catalogue.BARBELL_CURL, 40.0, 80.0, Sex.HOMME, 5).level)
+        assertEquals(StrengthLevel.INTERMEDIAIRE, Coach.level(Catalogue.BARBELL_CURL, 40.0, 80.0, Sex.HOMME, 30).level)
+        assertEquals(StrengthLevel.AVANCE, Coach.level(Catalogue.BARBELL_CURL, 40.0, 80.0, Sex.HOMME, 80).level)
+        assertEquals(StrengthLevel.DEBUTANT, Coach.level(Catalogue.SQUAT, null, 80.0, Sex.HOMME, 3).level)
+        assertTrue(Coach.level(Catalogue.BARBELL_CURL, null, null, null, 30).basis.contains("30 séances"))
     }
 
     @Test
@@ -89,21 +89,21 @@ class CoachTest {
     @Test
     fun `weeks to reach slow down at each level threshold when standards apply`() {
         // Squat, 80 kg de corps : 100 → 120 kg reste intermédiaire (1,25 kg/sem) → 16 semaines.
-        assertEquals(16, Coach.weeksToReach("Squat", 100.0, 120.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
+        assertEquals(16, Coach.weeksToReach(Catalogue.SQUAT, 100.0, 120.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
         // 100 → 160 : 16 semaines jusqu'à 120 (avancé à 1,5 × le poids), puis 40 kg à 0,6 kg/sem = 67.
-        assertEquals(83, Coach.weeksToReach("Squat", 100.0, 160.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
+        assertEquals(83, Coach.weeksToReach(Catalogue.SQUAT, 100.0, 160.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
         // Sans standard (curl), la vitesse du niveau reste constante : 60 kg / 0,5 = 120 semaines.
-        assertEquals(120, Coach.weeksToReach("Curl barre", 40.0, 100.0, StrengthLevel.INTERMEDIAIRE, false, 80.0, Sex.HOMME))
+        assertEquals(120, Coach.weeksToReach(Catalogue.BARBELL_CURL, 40.0, 100.0, StrengthLevel.INTERMEDIAIRE, false, 80.0, Sex.HOMME))
         // Sans poids de corps, pareil.
-        assertEquals(48, Coach.weeksToReach("Squat", 100.0, 160.0, StrengthLevel.INTERMEDIAIRE, true, null, null))
-        assertEquals(0, Coach.weeksToReach("Squat", 100.0, 90.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
+        assertEquals(48, Coach.weeksToReach(Catalogue.SQUAT, 100.0, 160.0, StrengthLevel.INTERMEDIAIRE, true, null, null))
+        assertEquals(0, Coach.weeksToReach(Catalogue.SQUAT, 100.0, 90.0, StrengthLevel.INTERMEDIAIRE, true, 80.0, Sex.HOMME))
     }
 
     @Test
     fun `an outlook with body weight uses the slowing projection`() {
         val g = goal(160.0, null, today.plusWeeks(60))
         val flat = Coach.outlook(g, 100.0, inter, lower = true, today = today)!!
-        val slowing = Coach.outlook(g, 100.0, inter, lower = true, today = today, bodyWeight = 80.0, sex = Sex.HOMME)!!
+        val slowing = Coach.outlook(g, 100.0, inter, lower = true, today = today, bodyWeight = 80.0, sex = Sex.HOMME, key = Catalogue.SQUAT)!!
         assertEquals(48, flat.weeksNeeded)
         assertEquals(83, slowing.weeksNeeded)
         assertEquals(Verdict.REALISTE, flat.verdict)
@@ -118,16 +118,16 @@ class CoachTest {
         assertEquals(StrengthLevel.DEBUTANT, Coach.overallLevel(listOf(StrengthLevel.AVANCE, StrengthLevel.DEBUTANT)))
     }
 
-    private val squat = Prilepin.PlanExercise(1, "Squat", Muscle.QUADRICEPS)
-    private val bench = Prilepin.PlanExercise(2, "Développé couché", Muscle.PECTORAUX)
-    private val legPress = Prilepin.PlanExercise(3, "Presse à cuisses", Muscle.QUADRICEPS)
-    private val deadlift = Prilepin.PlanExercise(7, "Soulevé de terre", Muscle.DOS)
-    private val romanian = Prilepin.PlanExercise(8, "Soulevé de terre roumain", Muscle.ISCHIOS)
-    private val pull = Prilepin.PlanExercise(12, "Tractions", Muscle.DOS)
-    private val row = Prilepin.PlanExercise(11, "Rowing barre", Muscle.DOS)
-    private val dbRow = Prilepin.PlanExercise(13, "Rowing haltère", Muscle.DOS)
-    private val ohp = Prilepin.PlanExercise(9, "Développé militaire", Muscle.EPAULES)
-    private val dips = Prilepin.PlanExercise(10, "Dips", Muscle.PECTORAUX)
+    private val squat = plan(1, "Squat", Muscle.QUADRICEPS)
+    private val bench = plan(2, "Développé couché", Muscle.PECTORAUX)
+    private val legPress = plan(3, "Presse à cuisses", Muscle.QUADRICEPS)
+    private val deadlift = plan(7, "Soulevé de terre", Muscle.DOS)
+    private val romanian = plan(8, "Soulevé de terre roumain", Muscle.ISCHIOS)
+    private val pull = plan(12, "Tractions", Muscle.DOS)
+    private val row = plan(11, "Rowing barre", Muscle.DOS)
+    private val dbRow = plan(13, "Rowing haltère", Muscle.DOS)
+    private val ohp = plan(9, "Développé militaire", Muscle.EPAULES)
+    private val dips = plan(10, "Dips", Muscle.PECTORAUX)
     private val P = Prilepin.Split.PUSH; private val L = Prilepin.Split.PULL; private val G = Prilepin.Split.LEGS
 
     @Test
@@ -196,7 +196,7 @@ class CoachTest {
 
     @Test
     fun `a single family cannot alternate and says so`() {
-        val incline = Prilepin.PlanExercise(6, "Développé incliné", Muscle.PECTORAUX)
+        val incline = plan(6, "Développé incliné", Muscle.PECTORAUX)
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, incline)) { emptyList() }
         assertEquals(3, plan.days.size)                         // push lourd, léger, moyen d'affilée
         assertTrue(plan.warning!!.contains("même famille"))
@@ -244,7 +244,7 @@ class CoachTest {
 
     @Test
     fun `assistance takes one complement per lift and never a main lift`() {
-        val lat = Prilepin.PlanExercise(14, "Tirage vertical", Muscle.DOS)
+        val lat = plan(14, "Tirage vertical", Muscle.DOS)
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench, pull, squat)) {
             when (it) { bench -> listOf(ohp, dips, squat); pull -> listOf(row, dbRow, lat); else -> emptyList() }
         }
@@ -271,10 +271,10 @@ class CoachTest {
 }
 
 class TargetDurationTest {
-    private val squat = Prilepin.PlanExercise(1, "Squat", Muscle.QUADRICEPS)
-    private val bench = Prilepin.PlanExercise(2, "Développé couché", Muscle.PECTORAUX)
-    private val extras = (20L..30L).map { Prilepin.PlanExercise(it, "Push $it", Muscle.PECTORAUX) }
-    private val legExtras = (40L..50L).map { Prilepin.PlanExercise(it, "Legs $it", Muscle.QUADRICEPS) }
+    private val squat = plan(1, "Squat", Muscle.QUADRICEPS)
+    private val bench = plan(2, "Développé couché", Muscle.PECTORAUX)
+    private val extras = (20L..30L).map { plan(it, "Push $it", Muscle.PECTORAUX) }
+    private val legExtras = (40L..50L).map { plan(it, "Legs $it", Muscle.QUADRICEPS) }
 
     @Test
     fun `days are filled with family exercises up to the target duration`() {
@@ -303,7 +303,7 @@ class TargetDurationTest {
         assertTrue(plan.warning!!.contains("90 min"))
     }
 
-    private val pull = Prilepin.PlanExercise(12, "Tractions", Muscle.DOS)
+    private val pull = plan(12, "Tractions", Muscle.DOS)
 
     @Test
     fun `a sustained wave replaces the light day by a second medium day for that family only`() {
@@ -319,7 +319,7 @@ class TargetDurationTest {
 
     @Test
     fun `a light day is only filled to half the target and never reported short`() {
-        val extras = (20L..30L).map { Prilepin.PlanExercise(it, "Push $it", Muscle.PECTORAUX) }
+        val extras = (20L..30L).map { plan(it, "Push $it", Muscle.PECTORAUX) }
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(bench), targetMinutes = 60, fallbackFor = { extras }) { emptyList() }
         val light = plan.days.first { it.name.endsWith("léger") }
         val medium = plan.days.first { it.name.endsWith("moyen") }

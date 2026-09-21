@@ -55,7 +55,7 @@ private val DURATIONS = listOf(30, 45, 60, 75, 90)
 fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Long) -> Unit) {
     val exercises = remember { Repo.exercisesByUsage() }
     val goalIds = remember { Repo.pendingGoalExerciseIds() }
-    val bigLifts = remember { Repo.exerciseIdsByName(Prilepin.BIG_LIFTS).toSet() }
+    val bigLifts = remember { Repo.exerciseIdsByKey(Prilepin.BIG_LIFTS).toSet() }
 
     var layout by remember { mutableStateOf(listOf<Prilepin.Split>()) }
     var minutes by remember { mutableStateOf(60) }

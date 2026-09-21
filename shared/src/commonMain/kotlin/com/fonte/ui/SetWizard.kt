@@ -230,7 +230,7 @@ private fun ExerciseMenuDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 MenuAction(
-                    if (ExerciseGuides.forName(exercise.name) != null) S.t("voir_la_fiche_execution_muscles") else S.t("voir_la_fiche"),
+                    if (ExerciseGuides.forKey(exercise.key) != null) S.t("voir_la_fiche_execution_muscles") else S.t("voir_la_fiche"),
                     onGuide
                 )
                 MenuAction(S.t("modifier_nom_muscle_materiel"), onRename)

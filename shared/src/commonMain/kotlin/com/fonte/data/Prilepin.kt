@@ -147,8 +147,12 @@ object Prilepin {
     }
 
     /** Un jour du programme type : son nom, son intensité, sa prescription et sa récup. */
+    /** Le rôle d'un jour dans la vague : ce que le code compare, quel que soit le nom affiché. */
+    enum class DayKind { LOURD, LEGER, MOYEN }
+
     data class TemplateDay(
         val name: String,
+        val kind: DayKind,
         val percent: Double,
         val prescription: Prescription,
         /** Plus la charge est lourde, plus il faut de temps pour la reproduire. */
@@ -161,11 +165,11 @@ object Prilepin {
      * le moyen ferme la semaine.
      */
     val FORCE_TEMPLATE: List<TemplateDay> = listOf(
-        TemplateDay(S.t("lourd"), 85.0, suggestions(85.0).first(), restSeconds = 180),
+        TemplateDay(S.t("lourd"), DayKind.LOURD, 85.0, suggestions(85.0).first(), restSeconds = 180),
         // Le jour léger à 70 %, au bas de la zone moyenne : sous 70 %, un intermédiaire
         // ne gagne plus de force (Schoenfeld 2017) ; il reste court, mais il compte.
-        TemplateDay(S.t("leger_2"), 70.0, lowSuggestion(70.0) ?: suggestions(70.0).first(), restSeconds = 90),
-        TemplateDay(S.t("moyen"), 75.0, suggestions(75.0).first(), restSeconds = 120)
+        TemplateDay(S.t("leger_2"), DayKind.LEGER, 70.0, lowSuggestion(70.0) ?: suggestions(70.0).first(), restSeconds = 90),
+        TemplateDay(S.t("moyen"), DayKind.MOYEN, 75.0, suggestions(75.0).first(), restSeconds = 120)
     )
 
     /**
@@ -184,7 +188,7 @@ object Prilepin {
     }
 
     /** Les mouvements de force classiques, proposés d'office dans le programme type. */
-    val BIG_LIFTS = listOf("Squat", "Développé couché", "Soulevé de terre", "Développé militaire")
+    val BIG_LIFTS = listOf(Catalogue.SQUAT, Catalogue.BENCH_PRESS, Catalogue.DEADLIFT, Catalogue.OVERHEAD_PRESS)
 
     /** Ce que le planificateur a besoin de savoir d'un exercice. */
     data class PlanExercise(
@@ -192,7 +196,9 @@ object Prilepin {
         val name: String,
         val muscle: Muscle?,
         /** Objectif en répétitions au poids du corps (« 20 tractions »), s'il y en a un. */
-        val repsGoal: Int? = null
+        val repsGoal: Int? = null,
+        /** Clé du catalogue, null pour un exercice de l'usager. */
+        val key: String? = null
     )
 
 
@@ -203,7 +209,7 @@ object Prilepin {
      * séance de jambes qu'il fatigue : on le range en bas du corps pour la répartition.
      */
     fun isLowerBody(exercise: PlanExercise): Boolean =
-        exercise.muscle in LOWER_MUSCLES || exercise.name.contains("soulevé de terre", ignoreCase = true)
+        exercise.muscle in LOWER_MUSCLES || exercise.key == Catalogue.DEADLIFT || exercise.key == Catalogue.ROMANIAN_DEADLIFT
 
     /**
      * Les trois familles d'un programme : ce qu'on pousse, ce qu'on tire, ce qui vient
@@ -227,9 +233,11 @@ object Prilepin {
     fun splitOf(exercise: PlanExercise): Split = when {
         isLowerBody(exercise) -> Split.LEGS
         exercise.muscle == Muscle.DOS || exercise.muscle == Muscle.BICEPS -> Split.PULL
-        exercise.name.lowercase().let { it.startsWith("traction") || it.startsWith("tirage") || it.startsWith("rowing") } -> Split.PULL
+        exercise.key in PULL_KEYS -> Split.PULL
         else -> Split.PUSH
     }
+
+    private val PULL_KEYS = setOf(Catalogue.PULL_UPS, Catalogue.LAT_PULLDOWN, Catalogue.SEATED_ROW, Catalogue.BARBELL_ROW, Catalogue.DUMBBELL_ROW)
 
     /**
      * Ce que l'usager a saisi, « pull, push, legs, push » → la liste de familles ; les

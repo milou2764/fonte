@@ -114,6 +114,26 @@ object Repo {
 
     // ---------------------------------------------------------------- exercices
 
+    /**
+     * Clé de catalogue par id d'exercice, gardée en mémoire : c'est ce qui permet
+     * d'afficher chaque nom dans la langue de l'app sans toucher aux requêtes.
+     * Rechargée à chaque changement de la table.
+     */
+    private var catalogueKeys: Map<Long, String>? = null
+
+    private fun keysById(): Map<Long, String> = catalogueKeys ?: db.rawQuery(
+        "SELECT id, catalogue_key FROM exercise WHERE catalogue_key IS NOT NULL", null
+    ).use { c -> c.mapAll { it.getLong(0) to it.getString(1) }.toMap() }.also { catalogueKeys = it }
+
+    private fun exercisesChanged() { catalogueKeys = null }
+
+    /** La clé de catalogue d'un exercice, ou null s'il a été créé par l'usager. */
+    fun catalogueKey(exerciseId: Long): String? = keysById()[exerciseId]
+
+    /** Le nom à montrer : la traduction d'un exercice du catalogue, sinon le nom tel quel. */
+    fun shownName(exerciseId: Long, storedName: String): String =
+        Catalogue.shownName(keysById()[exerciseId], storedName)
+
     /** Exercices classés du plus utilisé au moins utilisé (nombre de séances distinctes). */
     fun exercisesByUsage(): List<Exercise> {
         val sql = """
@@ -122,37 +142,64 @@ object Repo {
                    COALESCE(MAX(s.performed_at), 0) AS last_used,
                    (SELECT weight FROM set_entry WHERE exercise_id = e.id ORDER BY performed_at DESC LIMIT 1) AS lw,
                    (SELECT reps   FROM set_entry WHERE exercise_id = e.id ORDER BY performed_at DESC LIMIT 1) AS lr,
-                   e.muscle, e.equipment
+                   e.muscle, e.equipment, e.catalogue_key
             FROM exercise e LEFT JOIN set_entry s ON s.exercise_id = e.id
             GROUP BY e.id, e.name
-            ORDER BY n DESC, last_used DESC, e.name COLLATE NOCASE ASC
+            ORDER BY n DESC, last_used DESC
         """.trimIndent()
-        return db.rawQuery(sql, null).use {
+        val rows = db.rawQuery(sql, null).use {
             it.mapAll { c ->
+                val key = if (c.isNull(8)) null else c.getString(8)
                 Exercise(
                     id = c.getLong(0),
-                    name = c.getString(1),
+                    name = Catalogue.shownName(key, c.getString(1)),
                     sessionCount = c.getInt(2),
                     lastUsedAt = c.getLong(3),
                     lastWeight = if (c.isNull(4)) null else c.getDouble(4),
                     lastReps = if (c.isNull(5)) null else c.getInt(5),
                     muscle = muscleOf(c.getString(6)),
-                    equipment = equipmentOf(c.getString(7))
+                    equipment = equipmentOf(c.getString(7)),
+                    key = key
                 )
             }
         }
+        // À usage égal, l'ordre alphabétique se fait sur le nom affiché, pas sur le nom rangé en base.
+        return rows.sortedWith(compareByDescending<Exercise> { it.sessionCount }.thenByDescending { it.lastUsedAt }.thenBy { it.name.lowercase() })
     }
 
-    fun findOrCreateExercise(name: String, muscle: Muscle? = null, equipment: Equipment? = null): Long {
+    /** L'id de l'exercice dont c'est le nom, dans n'importe quelle langue, ou null. */
+    fun exerciseIdByName(name: String): Long? {
         val clean = name.trim()
         db.rawQuery("SELECT id FROM exercise WHERE name = ? COLLATE NOCASE", arrayOf(clean)).use { c ->
             if (c.moveToFirst()) return c.getLong(0)
         }
+        val key = Catalogue.keyForName(clean) ?: return null
+        return exerciseIdByKey(key)
+    }
+
+    fun exerciseIdByKey(key: String): Long? =
+        db.rawQuery("SELECT id FROM exercise WHERE catalogue_key = ?", arrayOf(key)).use { c ->
+            if (c.moveToFirst()) c.getLong(0) else null
+        }
+
+    fun findOrCreateExercise(name: String, muscle: Muscle? = null, equipment: Equipment? = null): Long {
+        exerciseIdByName(name)?.let { return it }
         return db.insert("exercise", Values().apply {
-            put("name", clean)
+            put("name", name.trim())
             put("muscle", muscle?.name)
             put("equipment", equipment?.name)
-        })
+        }).also { exercisesChanged() }
+    }
+
+    /**
+     * Le nom à ranger en base : pour un exercice du catalogue, son nom français
+     * d'origine si l'usager a laissé le nom traduit tel quel — sinon un anglais qui
+     * valide « Bench press » sans le changer verrait ce nom figé dans toutes les langues.
+     */
+    private fun storedName(id: Long, name: String): String {
+        val clean = name.trim()
+        val key = catalogueKey(id) ?: return clean
+        return if (S.allTranslations("ex_$key").any { it.equals(clean, ignoreCase = true) }) Catalogue.frenchName(key) else clean
     }
 
     /** Nom, muscle et matériel d'un exercice ; l'id ne bouge pas, l'historique suit. */
@@ -160,31 +207,33 @@ object Repo {
         db.update(
             "exercise",
             Values().apply {
-                put("name", name.trim())
+                put("name", storedName(id, name))
                 put("muscle", muscle?.name)
                 put("equipment", equipment?.name)
             },
             "id = ?", arrayOf(id.toString())
         )
+        exercisesChanged()
     }
 
     fun exerciseName(id: Long): String =
         db.rawQuery("SELECT name FROM exercise WHERE id = ?", arrayOf(id.toString())).use { c ->
-            if (c.moveToFirst()) c.getString(0) else ""
+            if (c.moveToFirst()) shownName(id, c.getString(0)) else ""
         }
 
     fun renameExercise(id: Long, name: String) {
-        db.update("exercise", Values().apply { put("name", name.trim()) }, "id = ?", arrayOf(id.toString()))
+        db.update("exercise", Values().apply { put("name", storedName(id, name)) }, "id = ?", arrayOf(id.toString()))
+        exercisesChanged()
     }
 
-    /** Vrai si un AUTRE exercice porte déjà ce nom (le nom est unique en base). */
-    fun exerciseNameTaken(name: String, exceptId: Long?): Boolean =
-        db.rawQuery(
-            "SELECT id FROM exercise WHERE name = ? COLLATE NOCASE",
-            arrayOf(name.trim())
-        ).use { c ->
-            if (!c.moveToFirst()) false else c.getLong(0) != exceptId
-        }
+    /**
+     * Vrai si un AUTRE exercice porte déjà ce nom, en base ou une fois traduit :
+     * « Bench press » est pris par le développé couché même s'il est rangé en français.
+     */
+    fun exerciseNameTaken(name: String, exceptId: Long?): Boolean {
+        val id = exerciseIdByName(name) ?: return false
+        return id != exceptId
+    }
 
     fun exerciseSetCount(id: Long): Int =
         count("SELECT COUNT(*) FROM set_entry WHERE exercise_id = ?", arrayOf(id.toString()))
@@ -197,6 +246,7 @@ object Repo {
     fun deleteExercise(id: Long): Boolean {
         if (exerciseSetCount(id) > 0) return false
         db.delete("exercise", "id = ?", arrayOf(id.toString()))
+        exercisesChanged()
         return true
     }
 
@@ -895,7 +945,7 @@ object Repo {
 
     private fun hydrateGoal(target: GoalTarget) = ExerciseGoal(
         exerciseId = target.exerciseId,
-        exerciseName = target.name,
+        exerciseName = shownName(target.exerciseId, target.name),
         targetReps = target.reps,
         targetWeight = target.weight,
         createdAt = target.createdAt,
@@ -1278,7 +1328,7 @@ object Repo {
                 val id = c.getLong(0)
                 recorded[id] = StrengthRef(
                     exerciseId = id,
-                    exerciseName = c.getString(1),
+                    exerciseName = shownName(id, c.getString(1)),
                     weight = systemLoad(id, c.getDouble(2), bodyweightIds, bodyWeight),
                     measured = true,
                     fromSet = null,
@@ -1402,7 +1452,7 @@ object Repo {
     fun fallbackFor(main: Prilepin.PlanExercise): List<Prilepin.PlanExercise> {
         val split = Prilepin.splitOf(main)
         return exercisesByUsage()
-            .map { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
+            .map { Prilepin.PlanExercise(it.id, it.name, it.muscle, key = it.key) }
             .filter { it.id != main.id && Prilepin.splitOf(it) == split }
     }
 
@@ -1420,19 +1470,18 @@ object Repo {
      */
     fun assistanceFor(main: Prilepin.PlanExercise): List<Prilepin.PlanExercise> {
         val catalogue = exercisesByUsage()
-        val byName = catalogue.associateBy { it.name.lowercase() }
-        val named = Coach.COMPLEMENTS[main.name.trim().lowercase()].orEmpty()
-            .mapNotNull { byName[it.lowercase()] }
+        val byKey = catalogue.filter { it.key != null }.associateBy { it.key!! }
+        val named = main.key?.let { Coach.COMPLEMENTS[it] }.orEmpty().mapNotNull { byKey[it] }
         val sameMuscle = main.muscle?.let { muscle -> catalogue.filter { it.muscle == muscle && it.id != main.id } }.orEmpty()
         return (named + sameMuscle).distinctBy { it.id }.filter { it.id != main.id }.take(2)
-            .map { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
+            .map { Prilepin.PlanExercise(it.id, it.name, it.muscle, key = it.key) }
     }
 
     /** La variante du jour léger, si elle existe au catalogue (soulevé de terre roumain). */
     fun substituteFor(main: Prilepin.PlanExercise): Prilepin.PlanExercise? =
-        Coach.LIGHT_DAY_VARIANT[main.name.trim().lowercase()]?.let { name ->
-            exercisesByUsage().firstOrNull { it.name.equals(name, ignoreCase = true) }
-                ?.let { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
+        main.key?.let { Coach.LIGHT_DAY_VARIANT[it] }?.let { variant ->
+            exercisesByUsage().firstOrNull { it.key == variant }
+                ?.let { Prilepin.PlanExercise(it.id, it.name, it.muscle, key = it.key) }
         }
 
     /** L'état du parcours « Bien démarrer », relu dans les données. */
@@ -1452,9 +1501,9 @@ object Repo {
         count("SELECT COUNT(DISTINCT session_id) FROM set_entry WHERE exercise_id = ?", arrayOf(exerciseId.toString()))
 
     /** Niveau estimé sur un exercice : standards de force quand ils existent, sinon l'expérience. */
-    fun levelFor(exerciseId: Long, exerciseName: String): LevelEstimate =
+    fun levelFor(exerciseId: Long): LevelEstimate =
         Coach.level(
-            exerciseName = exerciseName,
+            key = catalogueKey(exerciseId),
             oneRm = strengthRef(exerciseId)?.weight,
             bodyWeight = latestWeight()?.weight,
             sex = profile().sex,
@@ -1470,15 +1519,16 @@ object Repo {
         val sex = profile().sex
         return goals().filter { !it.reached }.mapNotNull { goal ->
             val exercise = muscles[goal.exerciseId]
-            val plan = Prilepin.PlanExercise(goal.exerciseId, goal.exerciseName, exercise?.muscle)
+            val plan = Prilepin.PlanExercise(goal.exerciseId, goal.exerciseName, exercise?.muscle, key = exercise?.key)
             Coach.outlook(
                 goal = goal,
                 currentOneRm = strengthRef(goal.exerciseId)?.weight,
-                level = levelFor(goal.exerciseId, goal.exerciseName),
+                level = levelFor(goal.exerciseId),
                 lower = Prilepin.isLowerBody(plan),
                 systemOffset = if (goal.exerciseId in bodyweightIds) bodyWeight else 0.0,
                 bodyWeight = latest,
-                sex = sex
+                sex = sex,
+                key = exercise?.key
             )
         }
     }
@@ -1495,11 +1545,12 @@ object Repo {
         val mains = pending.map {
             Prilepin.PlanExercise(
                 it.exerciseId, it.exerciseName, byId[it.exerciseId]?.muscle,
-                repsGoal = it.targetReps?.takeIf { _ -> it.targetWeight == null && it.exerciseId in bodyweightIds }
+                repsGoal = it.targetReps?.takeIf { _ -> it.targetWeight == null && it.exerciseId in bodyweightIds },
+                key = byId[it.exerciseId]?.key
             )
         }
         val mainIds = mains.map { it.id }.toSet()
-        val level = Coach.overallLevel(pending.map { levelFor(it.exerciseId, it.exerciseName).level })
+        val level = Coach.overallLevel(pending.map { levelFor(it.exerciseId).level })
         return Coach.plan(level, mains, ::substituteFor, layout, targetMinutes, waves, ::fallbackFor, ::assistanceFor)
     }
 
@@ -1540,15 +1591,11 @@ object Repo {
         val wanted = exerciseIds.toSet()
         return exercisesByUsage()
             .filter { it.id in wanted }
-            .map { Prilepin.PlanExercise(it.id, it.name, it.muscle) }
+            .map { Prilepin.PlanExercise(it.id, it.name, it.muscle, key = it.key) }
     }
 
-    /** Les exercices nommés dans [names] qui existent en base, dans l'ordre demandé. */
-    fun exerciseIdsByName(names: List<String>): List<Long> =
-        names.mapNotNull { name ->
-            db.rawQuery("SELECT id FROM exercise WHERE name = ? COLLATE NOCASE", arrayOf(name))
-                .use { c -> if (c.moveToFirst()) c.getLong(0) else null }
-        }
+    /** Les exercices du catalogue de clés [keys] qui existent en base, dans l'ordre demandé. */
+    fun exerciseIdsByKey(keys: List<String>): List<Long> = keys.mapNotNull { exerciseIdByKey(it) }
 
     fun renameProgram(id: Long, name: String) {
         db.update("program", Values().apply { put("name", name.trim()) }, "id = ?", arrayOf(id.toString()))
@@ -1638,7 +1685,8 @@ object Repo {
                     id = c.getLong(0),
                     dayId = c.getLong(1),
                     exerciseId = exerciseId,
-                    exerciseName = c.getString(3),
+                    exerciseName = shownName(exerciseId, c.getString(3)),
+                    exerciseKey = catalogueKey(exerciseId),
                     position = c.getInt(4),
                     sets = c.getInt(5),
                     reps = c.getInt(6),
@@ -1815,7 +1863,7 @@ object Repo {
         id = c.getLong(0),
         sessionId = c.getLong(1),
         exerciseId = c.getLong(2),
-        exerciseName = c.getString(3),
+        exerciseName = shownName(c.getLong(2), c.getString(3)),
         reps = c.getInt(4),
         weight = c.getDouble(5),
         restSeconds = c.getInt(6),
@@ -1825,7 +1873,7 @@ object Repo {
     private fun readOneRm(c: Rows) = OneRm(
         id = c.getLong(0),
         exerciseId = c.getLong(1),
-        exerciseName = c.getString(2),
+        exerciseName = shownName(c.getLong(1), c.getString(2)),
         day = c.getString(3),
         recordedAt = c.getLong(4),
         weight = c.getDouble(5),

@@ -37,7 +37,8 @@ object Schema {
                 id        INTEGER PRIMARY KEY AUTOINCREMENT,
                 name      TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 muscle    TEXT,
-                equipment TEXT
+                equipment TEXT,
+                catalogue_key TEXT UNIQUE
             )
             """.trimIndent()
         )
@@ -161,7 +162,6 @@ object Schema {
         createPrograms(db)
         db.execSQL("ALTER TABLE session ADD COLUMN program_day_id INTEGER REFERENCES program_day(id) ON DELETE SET NULL")
         seedExercises(db)
-        classifySeedExercises(db)
     }
 
     private fun onUpgrade(db: Db, oldVersion: Int, newVersion: Int) {
@@ -188,6 +188,24 @@ object Schema {
         }
         if (oldVersion < 17) addPausedBench(db)
         if (oldVersion < 18) addCloseGripBench(db)
+        if (oldVersion < 19) addExerciseKeys(db)
+    }
+
+    /**
+     * v18 → v19 : chaque exercice du catalogue reçoit sa clé, retrouvée par son nom
+     * français d'origine. Un exercice que l'usager avait créé lui-même sous ce nom
+     * est adopté : c'est le même mouvement, avec le même historique. Les exercices
+     * sans correspondance restent les siens, sans clé.
+     */
+    private fun addExerciseKeys(db: Db) {
+        db.execSQL("ALTER TABLE exercise ADD COLUMN catalogue_key TEXT")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS exercise_catalogue_key ON exercise(catalogue_key)")
+        for (entry in Catalogue.ENTRIES) {
+            db.execSQL(
+                "UPDATE exercise SET catalogue_key = ? WHERE catalogue_key IS NULL AND name = ? COLLATE NOCASE",
+                arrayOf(entry.key, Catalogue.frenchName(entry.key))
+            )
+        }
     }
 
     /** v17 → v18 : le développé couché prise serrée, variante triceps du couché. */
@@ -244,10 +262,10 @@ object Schema {
     }
 
     private fun classifySeedExercises(db: Db) {
-        for ((name, tags) in SEED_TAGS) {
+        for (entry in Catalogue.ENTRIES) {
             db.execSQL(
                 "UPDATE exercise SET muscle = ?, equipment = ? WHERE name = ? COLLATE NOCASE AND muscle IS NULL",
-                arrayOf(tags.first.name, tags.second.name, name)
+                arrayOf(entry.muscle.name, entry.equipment.name, Catalogue.frenchName(entry.key))
             )
         }
     }
@@ -407,8 +425,13 @@ object Schema {
     }
 
     private fun seedExercises(db: Db) {
-        for (name in SEED_EXERCISES) {
-            db.insert("exercise", Values().apply { put("name", name) })
+        for (entry in Catalogue.ENTRIES) {
+            db.insert("exercise", Values().apply {
+                put("name", Catalogue.frenchName(entry.key))
+                put("muscle", entry.muscle.name)
+                put("equipment", entry.equipment.name)
+                put("catalogue_key", entry.key)
+            })
         }
     }
 
@@ -442,58 +465,13 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 18
+    private const val VERSION = 19
 
-    private const val ROMANIAN_DEADLIFT = "Soulevé de terre roumain"
-    private const val PAUSED_BENCH = "Développé couché avec pause"
-    private const val CLOSE_GRIP_BENCH = "Développé couché prise serrée (close-grip bench)"
+    private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
+    private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)
+    private val CLOSE_GRIP_BENCH get() = Catalogue.frenchName(Catalogue.CLOSE_GRIP_BENCH_PRESS)
+    private val CABLE_CURL get() = Catalogue.frenchName(Catalogue.CABLE_CURL)
 
-        private const val CABLE_CURL = "Curl biceps à la poulie"
-
-        /** Le terme anglais est le plus courant en salle : il doit rester cherchable. */
-        private const val HAMMER_CURL = "Curl marteau (hammer curl)"
-
-        /**
-         * Base d'exercices courants, avec leur muscle principal et leur matériel, pour
-         * éviter de tout taper au premier lancement.
-         */
-        private val SEED_TAGS: List<Pair<String, Pair<Muscle, Equipment>>> = listOf(
-            "Développé couché" to (Muscle.PECTORAUX to Equipment.BARRE),
-            PAUSED_BENCH to (Muscle.PECTORAUX to Equipment.BARRE),
-            CLOSE_GRIP_BENCH to (Muscle.TRICEPS to Equipment.BARRE),
-            "Développé incliné" to (Muscle.PECTORAUX to Equipment.BARRE),
-            "Développé militaire" to (Muscle.EPAULES to Equipment.BARRE),
-            "Développé haltères" to (Muscle.PECTORAUX to Equipment.HALTERES),
-            "Écarté poulie" to (Muscle.PECTORAUX to Equipment.POULIE),
-            "Dips" to (Muscle.PECTORAUX to Equipment.CORPS),
-            "Pompes" to (Muscle.PECTORAUX to Equipment.CORPS),
-            "Tractions" to (Muscle.DOS to Equipment.CORPS),
-            "Rowing barre" to (Muscle.DOS to Equipment.BARRE),
-            "Rowing haltère" to (Muscle.DOS to Equipment.HALTERES),
-            "Tirage vertical" to (Muscle.DOS to Equipment.POULIE),
-            "Tirage horizontal" to (Muscle.DOS to Equipment.POULIE),
-            "Soulevé de terre" to (Muscle.DOS to Equipment.BARRE),
-            ROMANIAN_DEADLIFT to (Muscle.ISCHIOS to Equipment.BARRE),
-            "Squat" to (Muscle.QUADRICEPS to Equipment.BARRE),
-            "Presse à cuisses" to (Muscle.QUADRICEPS to Equipment.MACHINE),
-            "Fentes" to (Muscle.QUADRICEPS to Equipment.HALTERES),
-            "Leg extension" to (Muscle.QUADRICEPS to Equipment.MACHINE),
-            "Leg curl" to (Muscle.ISCHIOS to Equipment.MACHINE),
-            "Mollets debout" to (Muscle.MOLLETS to Equipment.MACHINE),
-            "Hip thrust" to (Muscle.FESSIERS to Equipment.BARRE),
-            "Curl barre" to (Muscle.BICEPS to Equipment.BARRE),
-            "Curl haltères" to (Muscle.BICEPS to Equipment.HALTERES),
-            HAMMER_CURL to (Muscle.BICEPS to Equipment.HALTERES),
-            CABLE_CURL to (Muscle.BICEPS to Equipment.POULIE),
-            "Extension triceps poulie" to (Muscle.TRICEPS to Equipment.POULIE),
-            "Barre au front" to (Muscle.TRICEPS to Equipment.BARRE),
-            "Élévations latérales" to (Muscle.EPAULES to Equipment.HALTERES),
-            "Oiseau" to (Muscle.EPAULES to Equipment.HALTERES),
-            "Shrug" to (Muscle.DOS to Equipment.HALTERES),
-            "Gainage" to (Muscle.ABDOS to Equipment.CORPS),
-            "Crunch" to (Muscle.ABDOS to Equipment.CORPS),
-            "Relevé de jambes" to (Muscle.ABDOS to Equipment.CORPS)
-        )
-
-        private val SEED_EXERCISES: List<String> = SEED_TAGS.map { it.first }
+    /** Le terme anglais est le plus courant en salle : il doit rester cherchable. */
+    private val HAMMER_CURL get() = Catalogue.frenchName(Catalogue.HAMMER_CURL)
 }

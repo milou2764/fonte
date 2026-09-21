@@ -53,3 +53,7 @@ fun item(
 
 /** Les libellés utilisent des espaces insécables ; on les normalise pour comparer. */
 fun String.plain(): String = replace(' ', ' ')
+
+/** Un exercice du planificateur nommé en français : la clé du catalogue s'en déduit, comme en base. */
+fun plan(id: Long, name: String, muscle: Muscle?, repsGoal: Int? = null): Prilepin.PlanExercise =
+    Prilepin.PlanExercise(id, name, muscle, repsGoal, key = Catalogue.keyForName(name))

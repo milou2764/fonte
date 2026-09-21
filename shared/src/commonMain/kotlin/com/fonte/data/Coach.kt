@@ -70,13 +70,13 @@ data class PlanItem(
             (if (amrap) S.t("derniere_au_max") else "")
 }
 
-data class CoachDay(val name: String, val items: List<PlanItem>) {
+data class CoachDay(val name: String, val items: List<PlanItem>, val light: Boolean = false) {
     /** Durée estimée, calculée sur les mêmes règles que le programme enregistré. */
     val estimatedMinutes: Int
         get() = Duration.minutes(
             items.map {
                 ProgramItem(
-                    id = 0, dayId = 0, exerciseId = it.exercise.id, exerciseName = it.exercise.name, position = 0,
+                    id = 0, dayId = 0, exerciseId = it.exercise.id, exerciseName = it.exercise.name, exerciseKey = it.exercise.key, position = 0,
                     sets = it.sets, reps = it.reps, percentOneRm = it.percent, weight = null, restSeconds = it.restSeconds
                 )
             }
@@ -102,10 +102,10 @@ object Coach {
      * mouvements, le niveau se déduit du nombre de séances.
      */
     val STANDARDS: Map<String, Standard> = mapOf(
-        "squat" to Standard(lower = true, intermediate = 1.0, advanced = 1.5),
-        "développé couché" to Standard(lower = false, intermediate = 0.75, advanced = 1.25),
-        "soulevé de terre" to Standard(lower = true, intermediate = 1.25, advanced = 1.75),
-        "développé militaire" to Standard(lower = false, intermediate = 0.5, advanced = 0.75)
+        Catalogue.SQUAT to Standard(lower = true, intermediate = 1.0, advanced = 1.5),
+        Catalogue.BENCH_PRESS to Standard(lower = false, intermediate = 0.75, advanced = 1.25),
+        Catalogue.DEADLIFT to Standard(lower = true, intermediate = 1.25, advanced = 1.75),
+        Catalogue.OVERHEAD_PRESS to Standard(lower = false, intermediate = 0.5, advanced = 0.75)
     )
 
     const val FEMALE_FACTOR = 0.7
@@ -113,8 +113,8 @@ object Coach {
     const val INTERMEDIATE_SESSIONS = 60
 
     /** Niveau d'après les standards de force seuls, ou null si l'exercice n'en a pas. */
-    fun levelFromStandards(exerciseName: String, oneRm: Double?, bodyWeight: Double?, sex: Sex?): StrengthLevel? {
-        val standard = STANDARDS[exerciseName.trim().lowercase()] ?: return null
+    fun levelFromStandards(key: String?, oneRm: Double?, bodyWeight: Double?, sex: Sex?): StrengthLevel? {
+        val standard = key?.let { STANDARDS[it] } ?: return null
         if (oneRm == null || bodyWeight == null || bodyWeight <= 0) return null
         val factor = if (sex == Sex.FEMME) FEMALE_FACTOR else 1.0
         val ratio = oneRm / bodyWeight
@@ -125,8 +125,8 @@ object Coach {
         }
     }
 
-    fun level(exerciseName: String, oneRm: Double?, bodyWeight: Double?, sex: Sex?, sessions: Int): LevelEstimate {
-        val fromStandards = levelFromStandards(exerciseName, oneRm, bodyWeight, sex)
+    fun level(key: String?, oneRm: Double?, bodyWeight: Double?, sex: Sex?, sessions: Int): LevelEstimate {
+        val fromStandards = levelFromStandards(key, oneRm, bodyWeight, sex)
         if (fromStandards != null) {
             val ratio = oneRm!! / bodyWeight!!
             return LevelEstimate(fromStandards, S.f("1rm_a_le_poids_de_corps", fmtWeight(Math.round(ratio * 100) / 100.0)))
@@ -165,14 +165,16 @@ object Coach {
         systemOffset: Double = 0.0,
         /** Avec le poids de corps, la progression ralentit à chaque palier de niveau franchi. */
         bodyWeight: Double? = null,
-        sex: Sex? = null
+        sex: Sex? = null,
+        /** Clé du catalogue du mouvement : les standards de force ne valent que pour ceux-là. */
+        key: String? = null
     ): Outlook? {
         val target = goalOneRm(goal.targetReps, goal.targetWeight?.plus(systemOffset)) ?: return null
         val rate = weeklyGainKg(level.level, lower)
         val gain = currentOneRm?.let { Math.round((target - it) * 10) / 10.0 } ?: target
         val weeksNeeded = when {
             currentOneRm == null || gain <= 0 -> 0
-            else -> weeksToReach(goal.exerciseName, currentOneRm, target, level.level, lower, bodyWeight, sex)
+            else -> weeksToReach(key, currentOneRm, target, level.level, lower, bodyWeight, sex)
         }
         val available = goal.targetDate?.let { daysBetween(today, it).toInt() / 7 }?.coerceAtLeast(1)
         val verdict = when {
@@ -204,20 +206,23 @@ object Coach {
      * est retenu, deux au plus.
      */
     val COMPLEMENTS: Map<String, List<String>> = mapOf(
-        "soulevé de terre" to listOf("Squat", "Soulevé de terre roumain", "Hip thrust", "Leg curl"),
-        "squat" to listOf("Presse à cuisses", "Fentes", "Leg extension", "Soulevé de terre roumain"),
-        "développé couché" to listOf("Développé couché avec pause", "Développé couché prise serrée (close-grip bench)", "Développé militaire", "Dips", "Développé haltères", "Extension triceps poulie"),
-        "développé militaire" to listOf("Élévations latérales", "Développé haltères", "Barre au front"),
-        "tractions" to listOf("Rowing barre", "Rowing haltère", "Tirage horizontal", "Curl haltères")
+        Catalogue.DEADLIFT to listOf(Catalogue.SQUAT, Catalogue.ROMANIAN_DEADLIFT, Catalogue.HIP_THRUST, Catalogue.LEG_CURL),
+        Catalogue.SQUAT to listOf(Catalogue.LEG_PRESS, Catalogue.LUNGES, Catalogue.LEG_EXTENSION, Catalogue.ROMANIAN_DEADLIFT),
+        Catalogue.BENCH_PRESS to listOf(Catalogue.PAUSED_BENCH_PRESS, Catalogue.CLOSE_GRIP_BENCH_PRESS, Catalogue.OVERHEAD_PRESS, Catalogue.DIPS, Catalogue.DUMBBELL_BENCH_PRESS, Catalogue.TRICEPS_PUSHDOWN),
+        Catalogue.OVERHEAD_PRESS to listOf(Catalogue.LATERAL_RAISE, Catalogue.DUMBBELL_BENCH_PRESS, Catalogue.SKULL_CRUSHER),
+        Catalogue.PULL_UPS to listOf(Catalogue.BARBELL_ROW, Catalogue.DUMBBELL_ROW, Catalogue.SEATED_ROW, Catalogue.DUMBBELL_CURL)
     )
 
     /** La variante qui remplace un mouvement son jour léger, quand il ne se récupère pas vite. */
-    val LIGHT_DAY_VARIANT: Map<String, String> = mapOf("soulevé de terre" to "Soulevé de terre roumain")
+    val LIGHT_DAY_VARIANT: Map<String, String> = mapOf(Catalogue.DEADLIFT to Catalogue.ROMANIAN_DEADLIFT)
 
-    fun isDeadlift(name: String): Boolean = name.trim().lowercase() == "soulevé de terre"
+    fun isDeadlift(key: String?): Boolean = key == Catalogue.DEADLIFT
 
     /** Un mouvement de tirage : tractions et tirages, dont le complément utile est un rowing. */
-    fun isPull(name: String): Boolean = name.trim().lowercase().let { it.startsWith("traction") || it.startsWith("tirage") }
+    fun isPull(key: String?): Boolean = key == Catalogue.PULL_UPS || key == Catalogue.LAT_PULLDOWN || key == Catalogue.SEATED_ROW
+
+    /** Un rowing : le complément qui manque à un mouvement de tirage. */
+    fun isRow(key: String?): Boolean = key == Catalogue.BARBELL_ROW || key == Catalogue.DUMBBELL_ROW
 
     /**
      * Les phases d'un programme périodisé, cycle après cycle : trois cycles de volume
@@ -266,17 +271,17 @@ object Coach {
      * Sans standard, la vitesse du niveau estimé reste constante. Plafond : dix ans.
      */
     fun weeksToReach(
-        exerciseName: String, from: Double, target: Double, level: StrengthLevel, lower: Boolean,
+        key: String?, from: Double, target: Double, level: StrengthLevel, lower: Boolean,
         bodyWeight: Double?, sex: Sex?
     ): Int {
         if (target <= from) return 0
-        if (levelFromStandards(exerciseName, from, bodyWeight, sex) == null) {
+        if (levelFromStandards(key, from, bodyWeight, sex) == null) {
             return Math.ceil((target - from) / weeklyGainKg(level, lower)).toInt()
         }
         var current = from
         var weeks = 0
         while (current < target && weeks < MAX_WEEKS) {
-            val now = levelFromStandards(exerciseName, current, bodyWeight, sex) ?: level
+            val now = levelFromStandards(key, current, bodyWeight, sex) ?: level
             current += weeklyGainKg(now, lower)
             weeks++
         }
@@ -356,8 +361,8 @@ object Coach {
             val picked = mutableListOf<Prilepin.PlanExercise>()
             members.forEach { main ->
                 val candidates = assistanceFor(main).filter { it.id !in taken }
-                val rows = candidates.filter { it.name.startsWith("Rowing", ignoreCase = true) }
-                val chosen = if (isPull(main.name) && rows.isNotEmpty()) rows.getOrNull(slot) ?: rows.first()
+                val rows = candidates.filter { isRow(it.key) }
+                val chosen = if (isPull(main.key) && rows.isNotEmpty()) rows.getOrNull(slot) ?: rows.first()
                 else candidates.getOrNull(slot) ?: candidates.firstOrNull()
                 if (chosen != null && taken.add(chosen.id)) picked += chosen
             }
@@ -368,16 +373,16 @@ object Coach {
         // jour moyen, et cède sa place à une variante en charge libre le jour léger :
         // sa référence ne dit rien du roumain, et douze séries lourdes par semaine, c'est trop.
         fun mainItems(exercise: Prilepin.PlanExercise, wave: Prilepin.TemplateDay, amrap: Boolean): List<PlanItem> {
-            val deadlift = isDeadlift(exercise.name)
-            if (deadlift && wave.name == "Léger") {
+            val deadlift = isDeadlift(exercise.key)
+            if (deadlift && wave.kind == Prilepin.DayKind.LEGER) {
                 val variant = substituteFor(exercise)
                 if (variant != null && variant.id !in mainIds) {
                     return listOf(PlanItem(variant, sets = 3, reps = 8, percent = null, restSeconds = wave.restSeconds, amrap = false))
                 }
             }
             val prescription = when {
-                deadlift && wave.name == "Lourd" -> Prilepin.lowSuggestion(wave.percent) ?: wave.prescription
-                deadlift && wave.name == "Moyen" -> Prescription(3, 4)
+                deadlift && wave.kind == Prilepin.DayKind.LOURD -> Prilepin.lowSuggestion(wave.percent) ?: wave.prescription
+                deadlift && wave.kind == Prilepin.DayKind.MOYEN -> Prescription(3, 4)
                 else -> wave.prescription
             }
             // Pas de série au max sur le soulevé de terre : trop coûteux ; sa référence
@@ -407,26 +412,27 @@ object Coach {
                 .filter { c -> c.id !in mainIds && items.none { it.exercise.id == c.id } }
             for (candidate in pool) {
                 val extra = PlanItem(candidate, ASSIST_SETS, ASSIST_REPS, null, rest, amrap = false)
-                val next = CoachDay(day.name, items + extra)
+                val next = day.copy(items = items + extra)
                 // On s'arrête quand ajouter dépasserait la cible de plus qu'on n'y manque.
-                if (next.estimatedMinutes - target > target - CoachDay(day.name, items).estimatedMinutes) break
+                if (next.estimatedMinutes - target > target - day.copy(items = items).estimatedMinutes) break
                 items = next.items
-                if (CoachDay(day.name, items).estimatedMinutes >= target) break
+                if (day.copy(items = items).estimatedMinutes >= target) break
             }
-            return CoachDay(day.name, items)
+            return day.copy(items = items)
         }
 
         val days = schedule.map { (split, pass) ->
             val members = bySplit.getValue(split)
             if (level == StrengthLevel.DEBUTANT) {
-                val mains = members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = !isDeadlift(it.name)) } + enduranceLines(members)
+                val mains = members.map { PlanItem(it, 3, 5, 75.0, 150, amrap = !isDeadlift(it.key)) } + enduranceLines(members)
                 CoachDay("${split.label} · 3 × 5", mains + assistance(members, 90, mains, slot = 0))
             } else {
                 val wave = Prilepin.waveDays(waves[split] ?: Prilepin.Wave.CLASSIQUE)[pass]
-                val heavy = wave.name == "Lourd"
+                val heavy = wave.kind == Prilepin.DayKind.LOURD
+                val light = wave.kind == Prilepin.DayKind.LEGER
                 val mains = members.flatMap { mainItems(it, wave, amrap = heavy) } +
                     (if (heavy) emptyList() else enduranceLines(members))
-                val slot = if (wave.name == "Léger") 0 else 1
+                val slot = if (light) 0 else 1
                 // Un jour lourd à un seul mouvement (soulevé de terre seul en legs) ferait
                 // dix reps et retour au vestiaire : il reçoit son complément principal en 3 × 6.
                 val extras = when {
@@ -434,10 +440,10 @@ object Coach {
                     members.size == 1 -> assistance(members, 120, mains, 0).map { it.copy(sets = 3, reps = 6) }
                     else -> emptyList()
                 }
-                fill(CoachDay("${split.label} · ${wave.name.lowercase()}", mains + extras), members, 90, light = wave.name == "Léger")
+                fill(CoachDay("${split.label} · ${wave.name.lowercase()}", mains + extras, light = light), members, 90, light = light)
             }
         }
-        val shortDays = targetMinutes?.let { t -> days.filter { !it.name.endsWith("léger") && it.estimatedMinutes < t - 10 } }.orEmpty()
+        val shortDays = targetMinutes?.let { t -> days.filter { !it.light && it.estimatedMinutes < t - 10 } }.orEmpty()
 
         val durationWarning = if (shortDays.isNotEmpty())
             S.f("pas_assez_de_complements_au_catalogue", shortDays.joinToString(", ") { it.name }, targetMinutes)

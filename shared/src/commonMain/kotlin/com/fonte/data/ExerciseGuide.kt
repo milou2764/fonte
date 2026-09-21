@@ -52,7 +52,8 @@ data class ExerciseGuide(
 
 object ExerciseGuides {
 
-    fun forName(name: String): ExerciseGuide? = GUIDES[name.trim().lowercase()]
+    /** La fiche d'un exercice du catalogue, par sa clé ; aucune pour un exercice de l'usager. */
+    fun forKey(key: String?): ExerciseGuide? = key?.let { GUIDES[it] }
 
     /**
      * Recherche YouTube ciblée sur le mouvement. Un lien vers une vidéo précise
@@ -75,7 +76,7 @@ object ExerciseGuides {
     }
 
     private val GUIDES: Map<String, ExerciseGuide> = listOf(
-        "Développé couché" to ExerciseGuide(
+        Catalogue.BENCH_PRESS to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES),
             listOf(
                 S.t("allonge_pieds_au_sol_omoplates_serrees"),
@@ -85,7 +86,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("coudes_ecartes_a_90_epaules_exposees"), S.t("rebond_sur_la_poitrine"), S.t("fesses_qui_decollent_du_banc"))
         ),
-        "Développé couché avec pause" to ExerciseGuide(
+        Catalogue.PAUSED_BENCH_PRESS to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES),
             listOf(
                 S.t("meme_installation_qu_au_developpe_couche"),
@@ -95,7 +96,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("barre_qui_s_enfonce_dans_la"), S.t("pause_raccourcie_sur_les_dernieres_reps"), S.t("rebond_apres_la_pause"))
         ),
-        "Développé couché prise serrée (close-grip bench)" to ExerciseGuide(
+        Catalogue.CLOSE_GRIP_BENCH_PRESS to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.TRICEPS), listOf(Muscle.PECTORAUX, Muscle.EPAULES),
             listOf(
                 S.t("installation_du_developpe_couche_omoplates_serrees"),
@@ -105,7 +106,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("prise_trop_serree_poignets_et_coudes"), S.t("coudes_qui_s_ecartent_en_poussant"), S.t("charge_trop_lourde_copiee_du_couche"))
         ),
-        "Développé incliné" to ExerciseGuide(
+        Catalogue.INCLINE_BENCH_PRESS to ExerciseGuide(
             Figure.INCLINE, listOf(Muscle.PECTORAUX), listOf(Muscle.EPAULES, Muscle.TRICEPS),
             listOf(
                 S.t("banc_incline_a_30_pas_plus"),
@@ -115,7 +116,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("banc_trop_redresse"), S.t("barre_descendue_sur_le_cou"))
         ),
-        "Développé militaire" to ExerciseGuide(
+        Catalogue.OVERHEAD_PRESS to ExerciseGuide(
             Figure.OVERHEAD, listOf(Muscle.EPAULES), listOf(Muscle.TRICEPS, Muscle.ABDOS),
             listOf(
                 S.t("debout_pieds_largeur_de_hanches_fessiers"),
@@ -125,7 +126,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("cambrure_lombaire_pour_finir_le_mouvement"), S.t("barre_poussee_vers_l_avant_plutot"))
         ),
-        "Développé haltères" to ExerciseGuide(
+        Catalogue.DUMBBELL_BENCH_PRESS to ExerciseGuide(
             Figure.BENCH, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES),
             listOf(
                 S.t("allonge_halteres_au_dessus_de_la"),
@@ -134,7 +135,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("amplitude_coupee_par_peur_de_l"), S.t("halteres_qui_partent_vers_l_exterieur"))
         ),
-        "Écarté poulie" to ExerciseGuide(
+        Catalogue.CABLE_FLY to ExerciseGuide(
             Figure.GENERIC, listOf(Muscle.PECTORAUX), emptyList(),
             listOf(
                 S.t("un_pied_devant_buste_legerement_penche"),
@@ -143,7 +144,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("coudes_qui_se_plient_ca_devient"), S.t("charge_trop_lourde_buste_qui_bascule"))
         ),
-        "Dips" to ExerciseGuide(
+        Catalogue.DIPS to ExerciseGuide(
             Figure.DIPS, listOf(Muscle.PECTORAUX, Muscle.TRICEPS), listOf(Muscle.EPAULES),
             listOf(
                 S.t("suspendu_bras_tendus_epaules_basses_buste"),
@@ -152,7 +153,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("descente_trop_profonde_epaules"), S.t("epaules_qui_remontent_vers_les_oreilles"))
         ),
-        "Pompes" to ExerciseGuide(
+        Catalogue.PUSH_UPS to ExerciseGuide(
             Figure.PUSHUP, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES, Muscle.ABDOS),
             listOf(
                 S.t("mains_un_peu_plus_larges_que"),
@@ -161,7 +162,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("bassin_qui_s_affaisse"), S.t("tete_qui_pique_vers_le_sol"))
         ),
-        "Tractions" to ExerciseGuide(
+        Catalogue.PULL_UPS to ExerciseGuide(
             Figure.PULLUP, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
                 S.t("suspendu_prise_pronation_un_peu_plus"),
@@ -170,7 +171,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("balancement_des_jambes"), S.t("amplitude_coupee_en_bas"), S.t("cou_tendu_pour_passer_le_menton"))
         ),
-        "Rowing barre" to ExerciseGuide(
+        Catalogue.BARBELL_ROW to ExerciseGuide(
             Figure.ROW, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
                 S.t("buste_penche_a_45_dos_plat"),
@@ -179,7 +180,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("buste_qui_se_redresse_a_chaque"), S.t("dos_rond"))
         ),
-        "Rowing haltère" to ExerciseGuide(
+        Catalogue.DUMBBELL_ROW to ExerciseGuide(
             Figure.ROW, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
                 S.t("un_genou_et_une_main_sur"),
@@ -188,7 +189,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("rotation_du_buste_pour_aider"), S.t("coude_qui_part_sur_le_cote"))
         ),
-        "Tirage vertical" to ExerciseGuide(
+        Catalogue.LAT_PULLDOWN to ExerciseGuide(
             Figure.LAT_PULL, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
                 S.t("assis_cuisses_calees_prise_large_buste"),
@@ -197,7 +198,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("barre_tiree_derriere_la_nuque"), S.t("buste_qui_s_allonge_en_arriere"))
         ),
-        "Tirage horizontal" to ExerciseGuide(
+        Catalogue.SEATED_ROW to ExerciseGuide(
             Figure.SEATED_ROW, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(
                 S.t("assis_genoux_legerement_flechis_dos_droit"),
@@ -206,7 +207,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("buste_qui_bascule_d_avant_en"), S.t("epaules_qui_montent"))
         ),
-        "Soulevé de terre" to ExerciseGuide(
+        Catalogue.DEADLIFT to ExerciseGuide(
             Figure.DEADLIFT, listOf(Muscle.DOS, Muscle.ISCHIOS, Muscle.FESSIERS), listOf(Muscle.QUADRICEPS, Muscle.ABDOS),
             listOf(
                 S.t("barre_au_dessus_du_milieu_des"),
@@ -216,7 +217,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("dos_rond_au_decollage"), S.t("barre_qui_s_eloigne_des_jambes"), S.t("hanches_qui_montent_avant_les_epaules"))
         ),
-        "Soulevé de terre roumain" to ExerciseGuide(
+        Catalogue.ROMANIAN_DEADLIFT to ExerciseGuide(
             Figure.DEADLIFT, listOf(Muscle.ISCHIOS, Muscle.FESSIERS), listOf(Muscle.DOS),
             listOf(
                 S.t("debout_barre_en_main_contre_les"),
@@ -226,7 +227,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("genoux_qui_plient_ca_devient_un"), S.t("dos_qui_s_arrondit_en_bas"))
         ),
-        "Squat" to ExerciseGuide(
+        Catalogue.SQUAT to ExerciseGuide(
             Figure.SQUAT, listOf(Muscle.QUADRICEPS, Muscle.FESSIERS), listOf(Muscle.ISCHIOS, Muscle.DOS, Muscle.ABDOS),
             listOf(
                 S.t("barre_sur_les_trapezes_pieds_largeur"),
@@ -236,7 +237,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("genoux_qui_rentrent"), S.t("talons_qui_decollent"), S.t("buste_qui_bascule_en_avant"))
         ),
-        "Presse à cuisses" to ExerciseGuide(
+        Catalogue.LEG_PRESS to ExerciseGuide(
             Figure.LEG_PRESS, listOf(Muscle.QUADRICEPS, Muscle.FESSIERS), listOf(Muscle.ISCHIOS),
             listOf(
                 S.t("dos_et_bassin_plaques_au_dossier"),
@@ -245,7 +246,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("bassin_qui_se_decolle_en_bas"), S.t("genoux_verrouilles_a_l_arrache"))
         ),
-        "Fentes" to ExerciseGuide(
+        Catalogue.LUNGES to ExerciseGuide(
             Figure.LUNGE, listOf(Muscle.QUADRICEPS, Muscle.FESSIERS), listOf(Muscle.ISCHIOS),
             listOf(
                 S.t("debout_un_grand_pas_en_avant"),
@@ -254,7 +255,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("genou_avant_qui_depasse_largement_la"), S.t("buste_penche_en_avant"))
         ),
-        "Leg extension" to ExerciseGuide(
+        Catalogue.LEG_EXTENSION to ExerciseGuide(
             Figure.LEG_MACHINE, listOf(Muscle.QUADRICEPS), emptyList(),
             listOf(
                 S.t("assis_genoux_dans_l_axe_de"),
@@ -263,7 +264,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("charge_lachee_en_descente"), S.t("fesses_qui_decollent_du_siege"))
         ),
-        "Leg curl" to ExerciseGuide(
+        Catalogue.LEG_CURL to ExerciseGuide(
             Figure.LEG_MACHINE, listOf(Muscle.ISCHIOS), listOf(Muscle.MOLLETS),
             listOf(
                 S.t("allonge_ou_assis_selon_la_machine"),
@@ -272,7 +273,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("hanches_qui_decollent"), S.t("mouvement_trop_rapide"))
         ),
-        "Mollets debout" to ExerciseGuide(
+        Catalogue.CALF_RAISE to ExerciseGuide(
             Figure.CALF, listOf(Muscle.MOLLETS), emptyList(),
             listOf(
                 S.t("pointes_des_pieds_sur_une_marche"),
@@ -281,7 +282,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("amplitude_courte_et_rebondie"), S.t("genoux_qui_plient"))
         ),
-        "Hip thrust" to ExerciseGuide(
+        Catalogue.HIP_THRUST to ExerciseGuide(
             Figure.HIP_THRUST, listOf(Muscle.FESSIERS), listOf(Muscle.ISCHIOS),
             listOf(
                 S.t("haut_du_dos_contre_un_banc"),
@@ -290,7 +291,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("cambrure_lombaire_en_haut"), S.t("pieds_trop_loin_ischios_ou_trop"))
         ),
-        "Curl barre" to ExerciseGuide(
+        Catalogue.BARBELL_CURL to ExerciseGuide(
             Figure.CURL, listOf(Muscle.BICEPS), emptyList(),
             listOf(
                 S.t("debout_barre_en_supination_coudes_colles"),
@@ -299,7 +300,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("balancement_du_buste"), S.t("coudes_qui_partent_en_avant"))
         ),
-        "Curl haltères" to ExerciseGuide(
+        Catalogue.DUMBBELL_CURL to ExerciseGuide(
             Figure.CURL, listOf(Muscle.BICEPS), emptyList(),
             listOf(
                 S.t("debout_ou_assis_halteres_le_long"),
@@ -308,7 +309,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("coudes_qui_bougent"), S.t("elan_des_epaules"))
         ),
-        "Curl marteau (hammer curl)" to ExerciseGuide(
+        Catalogue.HAMMER_CURL to ExerciseGuide(
             Figure.CURL, listOf(Muscle.BICEPS), emptyList(),
             listOf(
                 S.t("halteres_tenus_paumes_face_a_face"),
@@ -317,7 +318,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("rotation_du_poignet_en_haut"), S.t("elan_du_buste"))
         ),
-        "Curl biceps à la poulie" to ExerciseGuide(
+        Catalogue.CABLE_CURL to ExerciseGuide(
             Figure.CURL, listOf(Muscle.BICEPS), emptyList(),
             listOf(
                 S.t("face_a_la_poulie_basse_barre"),
@@ -326,7 +327,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("pas_de_repos_en_bas_pas"), S.t("buste_qui_recule"))
         ),
-        "Extension triceps poulie" to ExerciseGuide(
+        Catalogue.TRICEPS_PUSHDOWN to ExerciseGuide(
             Figure.CABLE_DOWN, listOf(Muscle.TRICEPS), emptyList(),
             listOf(
                 S.t("face_a_la_poulie_haute_coudes"),
@@ -335,7 +336,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("coudes_qui_s_ecartent"), S.t("buste_qui_se_penche_pour_pousser"))
         ),
-        "Barre au front" to ExerciseGuide(
+        Catalogue.SKULL_CRUSHER to ExerciseGuide(
             Figure.SKULL, listOf(Muscle.TRICEPS), emptyList(),
             listOf(
                 S.t("allonge_barre_tenue_au_dessus_des"),
@@ -344,7 +345,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("coudes_qui_s_ecartent"), S.t("epaules_qui_participent"))
         ),
-        "Élévations latérales" to ExerciseGuide(
+        Catalogue.LATERAL_RAISE to ExerciseGuide(
             Figure.LATERAL, listOf(Muscle.EPAULES), emptyList(),
             listOf(
                 S.t("debout_halteres_le_long_du_corps"),
@@ -353,7 +354,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("elan_des_jambes_ou_du_buste"), S.t("epaules_qui_montent_vers_les_oreilles"))
         ),
-        "Oiseau" to ExerciseGuide(
+        Catalogue.REAR_DELT_FLY to ExerciseGuide(
             Figure.ROW, listOf(Muscle.EPAULES), listOf(Muscle.DOS),
             listOf(
                 S.t("buste_penche_a_l_horizontale_dos"),
@@ -362,7 +363,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("buste_qui_se_redresse"), S.t("charge_trop_lourde_mouvement_en_elan"))
         ),
-        "Shrug" to ExerciseGuide(
+        Catalogue.SHRUG to ExerciseGuide(
             Figure.CURL, listOf(Muscle.DOS), emptyList(),
             listOf(
                 S.t("debout_barre_ou_halteres_bras_tendus"),
@@ -371,7 +372,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("rotation_des_epaules_inutile_et_risquee"), S.t("coudes_qui_se_plient"))
         ),
-        "Gainage" to ExerciseGuide(
+        Catalogue.PLANK to ExerciseGuide(
             Figure.PLANK, listOf(Muscle.ABDOS), listOf(Muscle.FESSIERS, Muscle.EPAULES),
             listOf(
                 S.t("sur_les_avant_bras_et_les"),
@@ -380,7 +381,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("bassin_qui_tombe_ou_qui_monte"), S.t("tete_qui_pend"))
         ),
-        "Crunch" to ExerciseGuide(
+        Catalogue.CRUNCH to ExerciseGuide(
             Figure.CRUNCH, listOf(Muscle.ABDOS), emptyList(),
             listOf(
                 S.t("allonge_genoux_flechis_mains_aux_tempes"),
@@ -389,7 +390,7 @@ object ExerciseGuides {
             ),
             listOf(S.t("tirer_sur_la_nuque"), S.t("mouvement_trop_ample_c_est_le"))
         ),
-        "Relevé de jambes" to ExerciseGuide(
+        Catalogue.LEG_RAISE to ExerciseGuide(
             Figure.LEG_RAISE, listOf(Muscle.ABDOS), emptyList(),
             listOf(
                 S.t("allonge_mains_sous_les_fesses_ou"),
@@ -398,5 +399,5 @@ object ExerciseGuides {
             ),
             listOf(S.t("cambrure_lombaire_en_descente"), S.t("elan_pour_monter"))
         )
-    ).associate { it.first.lowercase() to it.second }
+    ).toMap()
 }

@@ -179,7 +179,7 @@ class AmrapAndDeadliftTest {
 
     @Test
     fun `the deadlift never exceeds four reps per set in any phase`() {
-        val dl = item(exerciseId = 3, sets = 5, reps = 2, percent = 85.0, strength = strength(3, 120.0)).copy(exerciseName = "Soulevé de terre")
+        val dl = item(exerciseId = 3, sets = 5, reps = 2, percent = 85.0, strength = strength(3, 120.0)).copy(exerciseName = "Soulevé de terre", exerciseKey = Catalogue.DEADLIFT)
         assertEquals(2, dl.effectiveReps)
         assertEquals(2, dl.inPhase(Phase.VOLUME).effectiveReps)          // même reps, une série de plus
         assertEquals(6, dl.inPhase(Phase.VOLUME).effectiveSets)

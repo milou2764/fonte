@@ -29,6 +29,9 @@ object S {
     }
 
     /** Le texte de la clé, en français si la langue courante ne l'a pas. */
+    /** Toutes les traductions d'une clé, dans toutes les langues : pour reconnaître une saisie. */
+    fun allTranslations(key: String): List<String> = listOfNotNull(Fr.strings[key], En.strings[key])
+
     fun t(key: String): String = table()[key] ?: Fr.strings[key] ?: key
 
     /** Le texte avec ses paramètres remplacés. */

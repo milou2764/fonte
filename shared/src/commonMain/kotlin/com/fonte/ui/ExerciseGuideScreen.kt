@@ -38,7 +38,7 @@ import com.fonte.platform.openUrl
 fun ExerciseGuideScreen(exerciseId: Long, onBack: () -> Unit) {
     val exercise = remember(exerciseId) { Repo.exercisesByUsage().firstOrNull { it.id == exerciseId } }
     val name = exercise?.name ?: remember(exerciseId) { Repo.exerciseName(exerciseId) }
-    val guide = remember(name) { ExerciseGuides.forName(name) }
+    val guide = remember(exerciseId) { ExerciseGuides.forKey(exercise?.key ?: Repo.catalogueKey(exerciseId)) }
     val bodyColor = MaterialTheme.colorScheme.onSurface
     val gearColor = MaterialTheme.colorScheme.outline
 

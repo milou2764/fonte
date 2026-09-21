@@ -131,9 +131,9 @@ class PrilepinTest {
 
     @Test
     fun `the deadlift counts as lower body even though it is tagged back`() {
-        assertTrue(Prilepin.isLowerBody(Prilepin.PlanExercise(3, "Soulevé de terre", Muscle.DOS)))
-        assertTrue(Prilepin.isLowerBody(Prilepin.PlanExercise(1, "Squat", Muscle.QUADRICEPS)))
-        assertFalse(Prilepin.isLowerBody(Prilepin.PlanExercise(2, "Développé couché", Muscle.PECTORAUX)))
+        assertTrue(Prilepin.isLowerBody(plan(3, "Soulevé de terre", Muscle.DOS)))
+        assertTrue(Prilepin.isLowerBody(plan(1, "Squat", Muscle.QUADRICEPS)))
+        assertFalse(Prilepin.isLowerBody(plan(2, "Développé couché", Muscle.PECTORAUX)))
     }
 
 }

@@ -38,7 +38,9 @@ data class Exercise(
     val lastWeight: Double? = null,
     val lastReps: Int? = null,
     val muscle: Muscle? = null,
-    val equipment: Equipment? = null
+    val equipment: Equipment? = null,
+    /** Clé du catalogue ([Catalogue]) ; null pour un exercice créé par l'usager. */
+    val key: String? = null
 ) {
     /** « 80 kg × 5 », rappel de la dernière série faite sur cet exercice. */
     val lastSetLabel: String?
@@ -510,6 +512,8 @@ data class ProgramItem(
     val dayId: Long,
     val exerciseId: Long,
     val exerciseName: String,
+    /** Clé du catalogue de l'exercice, s'il en vient : ce que le code compare. */
+    val exerciseKey: String? = null,
     val position: Int,
     val sets: Int,
     val reps: Int,
@@ -568,7 +572,7 @@ data class ProgramItem(
     val effectiveReps: Int
         get() {
             val base = if (phase == Phase.VOLUME) volumePrescription?.reps ?: reps else reps
-            return if (Coach.isDeadlift(exerciseName)) minOf(base, DEADLIFT_MAX_REPS) else base
+            return if (Coach.isDeadlift(exerciseKey)) minOf(base, DEADLIFT_MAX_REPS) else base
         }
 
     /** Pourcentage du 1RM dans la phase : −10 points en volume, × 0,7 en décharge, au demi-point. */

@@ -5,7 +5,9 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSLocale
 import platform.Foundation.NSLock
+import platform.Foundation.preferredLanguages
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.NSDate
@@ -120,4 +122,4 @@ actual fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): (
 }
 
 actual fun systemLanguage(): String =
-    (platform.Foundation.NSLocale.preferredLanguages.firstOrNull() as? String) ?: "fr"
+    (NSLocale.preferredLanguages.firstOrNull() as? String) ?: "fr"
