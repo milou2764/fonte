@@ -48,7 +48,7 @@ private const val DateFmt = "dd/MM/yyyy"
  * Les valeurs sont enregistrées à chaque frappe, sans bouton « valider ».
  */
 @Composable
-fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Unit, onStart: () -> Unit) {
+fun ProfileScreen(onBack: (() -> Unit)?, onWeigh: () -> Unit, onNutrition: () -> Unit, onStart: () -> Unit) {
     var profile by remember { mutableStateOf(Repo.profile()) }
     var dateDigits by remember { mutableStateOf(profile.birthDate?.toDigits() ?: "") }
     var calorieText by remember { mutableStateOf(profile.calorieGoal?.toString() ?: "") }

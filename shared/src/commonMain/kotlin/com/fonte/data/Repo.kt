@@ -51,6 +51,12 @@ object Repo {
         })
     }
 
+    /** La séance du jour si elle existe, sans en ouvrir une. */
+    fun sessionFor(day: String = today()): Long? =
+        db.rawQuery("SELECT id FROM session WHERE day = ? ORDER BY id DESC LIMIT 1", arrayOf(day)).use { c ->
+            if (c.moveToFirst()) c.getLong(0) else null
+        }
+
     fun sessionSets(sessionId: Long): List<SetEntry> {
         val sql = """
             SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at

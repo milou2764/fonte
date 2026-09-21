@@ -55,7 +55,7 @@ import com.fonte.data.fmtWeight
  */
 @Composable
 fun MealsScreen(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onCreate: () -> Unit,
     onSearchFood: () -> Unit,
     onEdit: (Long) -> Unit,

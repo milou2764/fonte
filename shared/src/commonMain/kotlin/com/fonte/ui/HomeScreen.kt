@@ -1,17 +1,7 @@
 package com.fonte.ui
 
-import com.fonte.i18n.S
-
-import com.fonte.data.today
-import com.fonte.data.withDayOfMonth
-import com.fonte.data.formatFr
-import com.fonte.data.fmt0
-
-import kotlinx.datetime.LocalDate
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,15 +9,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,27 +28,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.fonte.res.Res
-import com.fonte.res.ic_bars
-import com.fonte.res.ic_calendar
-import com.fonte.res.ic_chart
-import com.fonte.res.ic_dumbbell
-import com.fonte.res.ic_meal
-import com.fonte.res.ic_person
-import com.fonte.res.ic_program
-import com.fonte.res.ic_scale
-import com.fonte.res.ic_target
-import com.fonte.res.ic_trend
 import com.fonte.data.DayTotals
 import com.fonte.data.Profile
 import com.fonte.data.Repo
 import com.fonte.data.WeightEntry
+import com.fonte.data.fmt0
 import com.fonte.data.fmtInt
 import com.fonte.data.fmtWeight
+import com.fonte.data.formatFr
+import com.fonte.data.today
+import com.fonte.i18n.S
+import com.fonte.res.Res
+import com.fonte.res.ic_program
+import com.fonte.res.ic_target
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -65,69 +50,68 @@ private data class HomeState(
     val totals: DayTotals = DayTotals(0, 0.0, 0, 0.0),
     val profile: Profile = Profile(),
     val weight: WeightEntry? = null,
-    /** Le point de 1RM le plus récent, tous exercices confondus. */
-    val oneRmLabel: String? = null,
+    /** Le programme actif, ou null. */
+    val programName: String? = null,
+    /** Le jour de programme à faire (ou en cours), son titre et sa durée. */
+    val dayTitle: String? = null,
+    val dayDetail: String? = null,
+    /** Séries faites sur le jour de programme, et séries prévues. */
+    val dayDone: Int = 0,
+    val daySets: Int = 0,
     /** « 2 en cours · 1 atteint », ou null tant qu'aucun objectif n'est fixé. */
     val goalLabel: String? = null,
-    /** « Force 4 jours · 4 jours », ou null sans programme actif. */
-    val programLabel: String? = null,
-    /** « 3 séances ce mois-ci ». */
-    val calendarLabel: String? = null,
-    /** Le jour de programme à faire, mis en avant sur le bouton de séance. */
-    val nextDayLabel: String? = null,
     /** Bilan nutrition qui conseille un ajustement, ou null. */
     val checkinHint: String? = null,
     /** « 2 étapes sur 5 · prochaine : Ton programme », ou null quand c'est fini ou masqué. */
     val startLabel: String? = null,
-    /** « Objectif 76 kg vers le 23 octobre 2026 (−3,1 kg) », si un poids est visé. */
+    /** « 76 kg vers le 23 octobre 2026 (−3,1 kg) », si un poids est visé. */
     val arrivalLabel: String? = null
 )
 
+/**
+ * L'onglet Aujourd'hui : la séance à faire, ce qui a été mangé, la pesée. Trois
+ * cartes, chacune avec son action, et en dessous ce qui guide la séance.
+ */
 @Composable
 fun HomeScreen(
-    onAddSession: () -> Unit,
-    onAddMeal: () -> Unit,
+    onSession: () -> Unit,
+    onNutrition: () -> Unit,
     onWeigh: () -> Unit,
-    onOneRm: () -> Unit,
     onGoals: () -> Unit,
     onPrograms: () -> Unit,
-    onCalendar: () -> Unit,
-    onReport: () -> Unit,
-    onStats: () -> Unit,
-    onProfile: () -> Unit,
-    onNutrition: () -> Unit,
+    onNeeds: () -> Unit,
     onStart: () -> Unit
 ) {
     val today = today()
     val state by produceState(initialValue = HomeState()) {
         value = withContext(Dispatchers.Default) {
-            val latestOneRm = Repo.oneRmSummaries().firstOrNull()
             val goals = Repo.goals()
             val program = Repo.activeProgram()
-            val month = Repo.trainingDays(today.withDayOfMonth(1).toString(), today.toString()).size
-            val nextDay = program?.let { Repo.suggestedProgramDay(it) }
+            val sessionId = Repo.sessionFor(today.toString())
+            val sets = sessionId?.let { Repo.sessionSets(it) }.orEmpty()
+            val phase = program?.let { Repo.phaseFor(it) }
+            val day = program?.let { p ->
+                (sessionId?.let { Repo.sessionProgramDayId(it) }?.let { Repo.programDay(it) } ?: Repo.suggestedProgramDay(p))
+                    ?.inPhase(phase!!)
+            }
             HomeState(
                 totals = Repo.dayTotals(today.toString()),
                 profile = Repo.profile(),
                 weight = Repo.latestWeight(),
-                oneRmLabel = latestOneRm?.let {
-                    S.f("kg_6", it.exerciseName, fmtWeight(it.latest.weight))
-                } ?: Repo.estimatedOnlyStrength().firstOrNull()?.let {
-                    S.f("estimes", it.exerciseName, it.valueLabel)
+                programName = program?.name,
+                dayTitle = day?.title,
+                dayDetail = day?.let { d ->
+                    listOf(d.durationLabel, "${d.items.size} ${S.p("exercices", d.items.size)}").joinToString(" · ")
                 },
+                dayDone = day?.items?.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } ?: 0,
+                daySets = day?.setCount ?: 0,
                 goalLabel = goalLabel(goals.count { it.reached }, goals.size),
-                programLabel = program?.let {
-                    "${it.name} · ${it.days.size} ${S.p("jours", it.days.size)}"
-                },
-                nextDayLabel = nextDay?.let { "${program.name} — ${it.title}" },
-                calendarLabel = if (month == 0) null
-                else S.f("ce_mois_ci", month, S.p("seances", month)),
                 checkinHint = Repo.checkin()?.takeIf { it.adjust }?.let {
                     S.f("bilan_nutrition_kcal_j_conseilles", if (it.suggestedDelta > 0) "+" else "", it.suggestedDelta)
                 },
                 startLabel = Repo.onboarding().takeIf { !it.complete && !Repo.profile().onboardingDismissed }
                     ?.let { S.f("prochaine", it.label, it.next?.step?.title?.lowercase()) },
-                arrivalLabel = Repo.goalWeightArrival()?.let { S.f("objectif_3", it.label) }
+                arrivalLabel = Repo.goalWeightArrival()?.label
             )
         }
     }
@@ -140,28 +124,16 @@ fun HomeScreen(
             .padding(horizontal = 20.dp)
     ) {
         Spacer(Modifier.height(20.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(S.t("fonte"), style = MaterialTheme.typography.displaySmall)
-                Text(
-                    today.formatFr("EEEE d MMMM")
-                        .replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onProfile) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_person),
-                    contentDescription = S.t("profil"),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Text(S.t("fonte"), style = MaterialTheme.typography.displaySmall)
+        Text(
+            today.formatFr("EEEE d MMMM").replaceFirstChar { it.uppercase() },
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         Spacer(Modifier.height(18.dp))
         state.startLabel?.let { label ->
-            BigAction(
+            ActionTile(
                 icon = Res.drawable.ic_target,
                 tint = MaterialTheme.colorScheme.primary,
                 title = S.t("bien_demarrer"),
@@ -170,141 +142,120 @@ fun HomeScreen(
             )
             Spacer(Modifier.height(12.dp))
         }
-        TodayCard(state)
-        state.checkinHint?.let { hint ->
-            Text(
-                S.f("voir", hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onNutrition)
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
+
+        SessionCard(state, onSession = onSession, onPrograms = onPrograms)
+        Spacer(Modifier.height(12.dp))
+        NutritionCard(state, onAdd = onNutrition, onHint = onNeeds)
+        Spacer(Modifier.height(12.dp))
+        WeightCard(state, onWeigh = onWeigh)
+
+        Spacer(Modifier.height(22.dp))
+        SectionHeading(S.t("plan"))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SmallTile(
+                icon = Res.drawable.ic_program, tint = Color(0xFF5FC9C3),
+                title = S.t("programmes"),
+                subtitle = state.programName ?: S.t("planifier_ses_seances"),
+                onClick = onPrograms, modifier = Modifier.weight(1f)
+            )
+            SmallTile(
+                icon = Res.drawable.ic_target, tint = Color(0xFF9B8CFF),
+                title = S.t("objectifs"),
+                subtitle = state.goalLabel ?: S.t("fixer_un_cap_par_exercice"),
+                onClick = onGoals, modifier = Modifier.weight(1f)
             )
         }
-
-        Spacer(Modifier.height(22.dp))
-        Text(
-            S.t("aujourd_hui"),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(10.dp))
-
-        BigAction(
-            icon = Res.drawable.ic_dumbbell,
-            tint = MaterialTheme.colorScheme.primary,
-            title = S.t("seance_du_jour"),
-            subtitle = if (state.totals.setCount > 0)
-                S.f("reprendre", state.totals.setCount) +
-                    if (state.totals.setCount > 1) S.t("series_2") else S.t("serie")
-            else state.nextDayLabel ?: S.t("demarrer_l_entrainement"),
-            onClick = onAddSession
-        )
-        Spacer(Modifier.height(10.dp))
-        BigAction(
-            icon = Res.drawable.ic_meal,
-            tint = MaterialTheme.colorScheme.secondary,
-            title = S.t("ajouter_un_plat"),
-            subtitle = S.t("calories_et_proteines_du_jour"),
-            onClick = onAddMeal
-        )
-        Spacer(Modifier.height(10.dp))
-        BigAction(
-            icon = Res.drawable.ic_scale,
-            tint = Color(0xFFE9C46A),
-            title = S.t("peser"),
-            subtitle = state.arrivalLabel
-                ?: state.weight?.let { S.f("derniere_pesee_kg", fmtWeight(it.weight)) }
-                ?: S.t("suivre_l_evolution_du_poids"),
-            onClick = onWeigh
-        )
-        Spacer(Modifier.height(22.dp))
-        Text(
-            S.t("progression_2"),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(10.dp))
-        BigAction(
-            icon = Res.drawable.ic_calendar,
-            tint = Color(0xFFE28FA8),
-            title = S.t("carnet_de_suivi"),
-            subtitle = state.calendarLabel ?: S.t("volume_et_intensite_jour_par_jour"),
-            onClick = onCalendar
-        )
-        Spacer(Modifier.height(10.dp))
-        BigAction(
-            icon = Res.drawable.ic_program,
-            // Teinte propre à la section : le bleu de « tertiary » sert déjà au suivi.
-            tint = Color(0xFF5FC9C3),
-            title = S.t("programmes"),
-            subtitle = state.programLabel ?: S.t("planifier_ses_seances"),
-            onClick = onPrograms
-        )
-        Spacer(Modifier.height(10.dp))
-        BigAction(
-            icon = Res.drawable.ic_target,
-            // Teinte propre à la section : le vert de « secondary » sert déjà aux plats.
-            tint = Color(0xFF9B8CFF),
-            title = S.t("objectifs"),
-            subtitle = state.goalLabel ?: S.t("fixer_un_cap_par_exercice"),
-            onClick = onGoals
-        )
-        Spacer(Modifier.height(10.dp))
-        BigAction(
-            icon = Res.drawable.ic_trend,
-            tint = ChartAccent,
-            title = S.t("force_maximale"),
-            subtitle = state.oneRmLabel ?: S.t("evolution_du_1rm_par_exercice"),
-            onClick = onOneRm
-        )
-        Spacer(Modifier.height(10.dp))
-        BigAction(
-            icon = Res.drawable.ic_bars,
-            tint = Color(0xFFF2B36B),
-            title = S.t("progression"),
-            subtitle = S.t("volume_par_semaine_et_par_muscle"),
-            onClick = onStats
-        )
-        Spacer(Modifier.height(10.dp))
-        BigAction(
-            icon = Res.drawable.ic_chart,
-            tint = MaterialTheme.colorScheme.tertiary,
-            title = S.t("visualiser_le_suivi"),
-            subtitle = S.t("resume_d_une_periode_a_partager"),
-            onClick = onReport
-        )
         Spacer(Modifier.height(24.dp))
     }
 }
 
-/** « 2 en cours · 1 atteint » — ce qui reste à faire avant ce qui est fait. */
-private fun goalLabel(reached: Int, total: Int): String? {
-    if (total == 0) return null
-    val pending = total - reached
-    val parts = buildList {
-        if (pending > 0) add(S.f("en_cours_2", pending))
-        if (reached > 0) add("$reached ${S.p("atteints", reached)}")
+/** La séance à faire : le jour du programme, l'avancement, et un bouton. */
+@Composable
+private fun SessionCard(state: HomeState, onSession: () -> Unit, onPrograms: () -> Unit) {
+    val started = state.totals.setCount > 0
+    val complete = state.daySets > 0 && state.dayDone >= state.daySets
+    Card {
+        Text(
+            S.t("seance_du_jour"),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.height(6.dp))
+        if (state.dayTitle != null) {
+            Text(state.dayTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                listOfNotNull(state.programName, state.dayDetail).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (started && state.daySets > 0) {
+                Spacer(Modifier.height(10.dp))
+                LinearProgressIndicator(
+                    progress = { (state.dayDone.toFloat() / state.daySets).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
+                    color = if (complete) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    S.f("sur", state.dayDone, S.p("series", state.dayDone), state.daySets),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (complete) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            Text(
+                if (started) S.f("reprendre_series", state.totals.setCount, S.p("series", state.totals.setCount))
+                else S.t("seance_libre"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                S.t("aucun_programme_actif_la_seance"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = onSession,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Text(
+                    when {
+                        complete -> S.t("revoir_la_seance")
+                        started -> S.t("reprendre_2")
+                        else -> S.t("demarrer")
+                    },
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            if (state.dayTitle == null) {
+                Spacer(Modifier.width(10.dp))
+                OutlinedButton(onClick = onPrograms, shape = RoundedCornerShape(14.dp), modifier = Modifier.height(48.dp)) {
+                    Text(S.t("programmes"))
+                }
+            }
+        }
     }
-    return parts.joinToString(" · ")
 }
 
+/** Calories et protéines du jour face aux objectifs, et le bouton pour ajouter. */
 @Composable
-private fun TodayCard(state: HomeState) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 18.dp, bottom = 14.dp, start = 8.dp, end = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
+private fun NutritionCard(state: HomeState, onAdd: () -> Unit, onHint: () -> Unit) {
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                S.t("onglet_nutrition"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Stat(
                 value = fmtInt(state.totals.calories),
                 goal = state.profile.calorieGoal?.let { fmtInt(it) },
@@ -317,28 +268,85 @@ private fun TodayCard(state: HomeState) {
                 unit = S.t("g_prot_2"),
                 color = MaterialTheme.colorScheme.tertiary
             )
-            Stat(
-                value = state.totals.setCount.toString(),
-                goal = null,
-                unit = if (state.totals.setCount > 1) S.t("series_2") else S.t("serie"),
-                color = MaterialTheme.colorScheme.primary
-            )
+            Button(
+                onClick = onAdd,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.secondary,
+                    contentColor = MaterialTheme.colorScheme.onSecondary
+                ),
+                modifier = Modifier.height(44.dp)
+            ) { Text(S.t("ajouter")) }
         }
-        if (state.totals.fat > 0 || state.totals.carbs > 0 ||
-            state.profile.fatGoal != null || state.profile.carbsGoal != null
-        ) {
+        if (state.totals.fat > 0 || state.totals.carbs > 0 || state.profile.fatGoal != null || state.profile.carbsGoal != null) {
             MacroLine(
                 fat = state.totals.fat, carbs = state.totals.carbs, missing = 0,
                 fatGoal = state.profile.fatGoal, carbsGoal = state.profile.carbsGoal
             )
         }
+        state.checkinHint?.let { hint ->
+            Spacer(Modifier.height(6.dp))
+            Text(
+                S.f("voir", hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onHint)
+                    .padding(vertical = 4.dp)
+            )
+        }
+    }
+}
+
+/** La dernière pesée, la date d'arrivée au poids visé, et le bouton pour se peser. */
+@Composable
+private fun WeightCard(state: HomeState, onWeigh: () -> Unit) {
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    S.t("poids_de_corps_3"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFFE9C46A)
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    state.weight?.let { "${fmtWeight(it.weight)} kg" } ?: S.t("aucune_pesee_enregistree"),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    state.arrivalLabel?.let { S.f("objectif_3", it) }
+                        ?: state.weight?.let { S.f("le_3", shortDate(it.day)) }
+                        ?: S.t("suivre_l_evolution_du_poids"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            OutlinedButton(onClick = onWeigh, shape = RoundedCornerShape(14.dp), modifier = Modifier.height(44.dp)) {
+                Text(S.t("peser"))
+            }
         }
     }
 }
 
 @Composable
+private fun Card(content: @Composable () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) { content() }
+    }
+}
+
+@Composable
 private fun Stat(value: String, goal: String?, unit: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(value, style = MaterialTheme.typography.headlineMedium, color = color)
             if (goal != null) {
@@ -354,52 +362,5 @@ private fun Stat(value: String, goal: String?, unit: String, color: Color) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-    }
-}
-
-@Composable
-private fun BigAction(
-    icon: DrawableResource,
-    tint: Color,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(tint.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(icon),
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(23.dp)
-                )
-            }
-            Spacer(Modifier.size(16.dp))
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
     }
 }

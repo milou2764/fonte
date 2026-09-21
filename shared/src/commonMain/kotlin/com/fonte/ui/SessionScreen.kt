@@ -1,12 +1,7 @@
 package com.fonte.ui
 
-import com.fonte.i18n.S
-
-import com.fonte.data.today
-import com.fonte.data.formatFr
-import com.fonte.data.nowMillis
-
-import kotlinx.datetime.LocalDate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,12 +15,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fonte.data.ChargeGroup
@@ -49,38 +48,44 @@ import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
 import com.fonte.data.SetEntry
-import com.fonte.data.epley
 import com.fonte.data.fmtElapsed
+import com.fonte.data.fmtLoad
 import com.fonte.data.fmtVolume
 import com.fonte.data.fmtWeight
+import com.fonte.data.formatFr
+import com.fonte.data.nowMillis
+import com.fonte.data.today
+import com.fonte.i18n.S
 import com.fonte.platform.RestTimer
 import com.fonte.platform.rememberNotificationPermissionRequest
 import kotlinx.coroutines.delay
 
 /**
- * Séance du jour. Une carte par exercice, et dans chacune une ligne par charge portant
- * un « +1 » : refaire une série ne coûte qu'un appui, au lieu des quatre écrans de
- * l'assistant. Le temps écoulé depuis la dernière série, tous exercices confondus,
- * tient lieu de chronomètre de récupération.
+ * Séance du jour. Quand un programme est actif, une carte par exercice du jour :
+ * la charge à mettre en gros, les séries en pastilles, une seule commande pour
+ * valider la série suivante, et la récupération qui défile dans la carte même.
+ * Le détail de la prescription et les séries déjà faites s'ouvrent au toucher.
  *
- * Quand un programme est actif, le jour à faire s'affiche en tête et chacune de ses
- * lignes s'enregistre aussi d'un seul appui, répétitions et charge déjà prescrites.
+ * Sans programme, la séance se compose série par série avec l'assistant, et
+ * chaque exercice fait garde son « +1 » pour refaire la dernière série.
  */
 @Composable
 fun SessionScreen(
     sessionId: Long,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onAddSet: () -> Unit,
     onTestOneRm: (Long) -> Unit,
     onPickWeight: (Long, Int) -> Unit,
     /** Série au maximum : on demande les reps faites, la masse suivra. */
     onPickReps: (Long) -> Unit,
-    onGuide: (Long) -> Unit = {}
+    onGuide: (Long) -> Unit = {},
+    onPrograms: () -> Unit = {}
 ) {
     var sets by remember { mutableStateOf(Repo.sessionSets(sessionId)) }
     var dismissedOneRm by remember { mutableStateOf(setOf<Long>()) }
     var dayId by remember { mutableStateOf(Repo.sessionProgramDayId(sessionId)) }
     var pickingDay by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(setOf<Long>()) }
 
     val program = remember { Repo.activeProgram() }
     // Cycle et phase en cours : ils modulent les lignes du jour (volume, force, décharge).
@@ -95,6 +100,10 @@ fun SessionScreen(
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
     // Force de référence par exercice de la séance, pour lire chaque charge en % du 1RM.
     val refs = remember(exercises) { exercises.associate { it.exerciseId to Repo.strengthRef(it.exerciseId) } }
+    val byExercise = remember(exercises) { exercises.associateBy { it.exerciseId } }
+    // Les exercices faits hors programme du jour : ils gardent leur carte classique.
+    val dayIds = remember(day) { day?.items?.map { it.exerciseId }?.toSet().orEmpty() }
+    val others = remember(exercises, dayIds) { exercises.filter { it.exerciseId !in dayIds } }
 
     fun reload() {
         sets = Repo.sessionSets(sessionId)
@@ -118,13 +127,24 @@ fun SessionScreen(
         val prescribed = item.resolvedWeight
         if (prescribed == null && item.loadKind == LoadKind.POURCENT) {
             // Pourcentage d'un 1RM inconnu : la charge se choisit à la main.
-            onPickWeight(item.exerciseId, item.reps)
+            onPickWeight(item.exerciseId, item.effectiveReps)
             return
         }
         val weight = prescribed ?: Repo.lastSetFor(item.exerciseId)?.weight ?: 0.0
         val rest = item.restSeconds
             ?: Repo.restSuggestions(item.exerciseId).firstOrNull()?.value?.toInt() ?: 90
-        Repo.addSet(sessionId, item.exerciseId, item.reps, weight, rest)
+        Repo.addSet(sessionId, item.exerciseId, item.effectiveReps, weight, rest)
+        reload()
+    }
+
+    fun repeat(charge: ChargeGroup) {
+        val last = charge.sets.last()
+        Repo.addSet(sessionId, charge.exerciseId, last.reps, charge.weight, last.restSeconds)
+        reload()
+    }
+
+    fun remove(charge: ChargeGroup) {
+        Repo.deleteSet(charge.setIds.last())
         reload()
     }
 
@@ -183,6 +203,19 @@ fun SessionScreen(
             ?: exercises.map { it.exerciseId }.firstOrNull { it !in dismissedOneRm && Repo.shouldProposeOneRm(it) }
     }
 
+    val remaining = restEnd?.let { it - now }?.takeIf { it > 0 }
+    val resting = if (remaining != null && lastSet != null) Resting(
+        exerciseId = lastSet.exerciseId,
+        remainingMillis = remaining,
+        totalMillis = lastSet.restSeconds * 1000L,
+        onSkip = {
+            skippedRestFor = lastSet.id
+            RestTimer.cancel()
+        }
+    ) else null
+    // La récup s'affiche dans la carte de l'exercice quand il en a une, sinon en bas.
+    val restingInCard = resting != null && resting.exerciseId in dayIds
+
     Column(
         Modifier
             .fillMaxSize()
@@ -193,81 +226,93 @@ fun SessionScreen(
             subtitle = today()
                 .formatFr("EEEE d MMMM")
                 .replaceFirstChar { it.uppercase() },
-            onBack = onBack
+            onBack = onBack,
+            actions = {
+                if (program != null) TextButton(onClick = { pickingDay = true }) { Text(S.t("changer")) }
+            }
         )
 
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (program != null && day != null) {
-                item(key = "program") {
-                    ProgramPanel(
+                item(key = "day") {
+                    DayHeader(
                         programName = program.name,
                         day = day,
                         sets = sets,
-                        cycleLabel = if (program.periodized) S.f("cycle", cycle + 1, phase.label) else null,
-                        onLog = ::logPrescribed,
-                        onGuide = onGuide,
-                        onChangeDay = { pickingDay = true }
+                        cycleLabel = if (program.periodized) S.f("cycle", cycle + 1, phase.label) else null
                     )
                 }
-            }
-
-            if (exercises.isEmpty()) {
+                items(day.items, key = { "item-${it.id}" }) { item ->
+                    val done = item.doneIn(sets)
+                    PrescriptionCard(
+                        item = item,
+                        done = done,
+                        logged = byExercise[item.exerciseId],
+                        ref = refs[item.exerciseId],
+                        expanded = item.id in expanded,
+                        resting = resting?.takeIf { it.exerciseId == item.exerciseId },
+                        onLog = { logPrescribed(item, done) },
+                        onToggle = { expanded = if (item.id in expanded) expanded - item.id else expanded + item.id },
+                        onGuide = { onGuide(item.exerciseId) },
+                        onRepeat = ::repeat,
+                        onRemove = ::remove
+                    )
+                }
+                if (day.items.isEmpty()) {
+                    item(key = "no-items") {
+                        Text(
+                            S.t("aucun_exercice_prevu_ce_jour_la"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else if (program == null && exercises.isEmpty()) {
                 item(key = "empty") {
                     Spacer(Modifier.height(24.dp))
                     Text(
-                        if (day != null) S.t("aucune_serie_enregistree_nappuie_sur_1")
-                        else S.t("aucune_serie_pour_l_instant_nappuie"),
+                        S.t("aucune_serie_pour_l_instant_nappuie"),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = onPrograms, modifier = Modifier.fillMaxWidth()) { Text(S.t("choisir_un_programme")) }
                 }
-            } else {
-                item(key = "done-label") {
-                    Spacer(Modifier.height(6.dp))
+            }
+
+            if (others.isNotEmpty()) {
+                item(key = "others-label") {
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        S.t("series_enregistrees_2"),
+                        if (day != null) S.t("autres_series") else S.t("series_enregistrees_2"),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                items(exercises, key = { it.exerciseId }) { exercise ->
+                items(others, key = { it.exerciseId }) { exercise ->
                     ExerciseCard(
                         exercise = exercise,
                         ref = refs[exercise.exerciseId],
                         onTitle = { onGuide(exercise.exerciseId) },
-                        // « +1 » refait la dernière série tenue à cette charge.
-                        onRepeat = { charge ->
-                            val last = charge.sets.last()
-                            Repo.addSet(
-                                sessionId, charge.exerciseId, last.reps, charge.weight, last.restSeconds
-                            )
-                            reload()
-                        },
-                        onRemove = { charge ->
-                            Repo.deleteSet(charge.setIds.last())
-                            reload()
-                        }
+                        onRepeat = ::repeat,
+                        onRemove = ::remove
                     )
                 }
             }
         }
 
-        val remaining = restEnd?.let { it - now }?.takeIf { it > 0 }
-        if (remaining != null && lastSet != null) {
+        if (resting != null && !restingInCard) {
             RestCountdown(
-                remainingMillis = remaining,
-                totalMillis = lastSet.restSeconds * 1000L,
-                label = lastSet.exerciseName,
-                onSkip = {
-                    skippedRestFor = lastSet.id
-                    RestTimer.cancel()
-                }
+                remainingMillis = resting.remainingMillis,
+                totalMillis = resting.totalMillis,
+                label = lastSet?.exerciseName ?: "",
+                onSkip = resting.onSkip
             )
         } else if (exercises.isNotEmpty()) {
             Row(
@@ -282,7 +327,7 @@ fun SessionScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (lastAt != null) {
+                if (lastAt != null && resting == null) {
                     Text(
                         S.f("repos", fmtElapsed(now - lastAt)),
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
@@ -293,8 +338,18 @@ fun SessionScreen(
         }
 
         Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = S.t("ajouter_une_serie"), onClick = onAddSet)
-            Spacer(Modifier.height(16.dp))
+            // Avec un programme, la commande principale est dans chaque carte : l'assistant
+            // ne sert qu'à un exercice hors programme, et reste discret.
+            if (day != null) {
+                OutlinedButton(
+                    onClick = onAddSet,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) { Text(S.t("autre_exercice")) }
+            } else {
+                PrimaryButton(text = S.t("ajouter_une_serie"), onClick = onAddSet)
+            }
+            Spacer(Modifier.height(12.dp))
         }
     }
 
@@ -336,6 +391,247 @@ fun SessionScreen(
                 onTestOneRm(oneRmCandidate)
             }
         )
+    }
+}
+
+/** La récup en cours : sur quel exercice, combien il reste, et comment la passer. */
+private class Resting(
+    val exerciseId: Long,
+    val remainingMillis: Long,
+    val totalMillis: Long,
+    val onSkip: () -> Unit
+)
+
+/** Le jour de programme en tête de séance : titre, cycle, durée, avancement. */
+@Composable
+private fun DayHeader(programName: String, day: ProgramDay, sets: List<SetEntry>, cycleLabel: String?) {
+    val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
+    val complete = day.setCount > 0 && done >= day.setCount
+    Column(Modifier.padding(top = 4.dp, bottom = 2.dp)) {
+        Text(
+            S.f("programme_2", programName),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(day.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(
+            listOfNotNull(cycleLabel, day.durationLabel.takeIf { day.items.isNotEmpty() }).joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (day.setCount > 0) {
+            Spacer(Modifier.height(10.dp))
+            LinearProgressIndicator(
+                progress = { (done.toFloat() / day.setCount).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
+                color = if (complete) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            )
+            Spacer(Modifier.height(4.dp))
+            val label = S.f("sur", done, S.p("series", done), day.setCount)
+            Text(
+                if (complete) S.f("jour_termine", label) else label,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (complete) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Un exercice du jour : la charge en gros, les séries en pastilles, un bouton.
+ * Le corps de la carte s'ouvre sur le détail de la prescription et les séries faites.
+ */
+@Composable
+private fun PrescriptionCard(
+    item: ProgramItem,
+    done: Int,
+    logged: ExerciseSets?,
+    ref: com.fonte.data.StrengthRef?,
+    expanded: Boolean,
+    resting: Resting?,
+    onLog: () -> Unit,
+    onToggle: () -> Unit,
+    onGuide: () -> Unit,
+    onRepeat: (ChargeGroup) -> Unit,
+    onRemove: (ChargeGroup) -> Unit
+) {
+    val complete = done >= item.effectiveSets
+    val lastFree = if (item.loadKind == LoadKind.LIBRE) logged?.charges?.lastOrNull()?.weight else null
+    val (load, loadHint) = when {
+        item.resolvedWeight != null -> fmtLoad(item.resolvedWeight!!) to null
+        item.loadKind == LoadKind.POURCENT -> S.t("charge_a_choisir") to S.f("pas_de_reference_pour", fmtWeight(item.effectivePercent!!))
+        lastFree != null -> fmtLoad(lastFree) to S.t("derniere_charge")
+        else -> S.t("charge_libre_2") to null
+    }
+    val nextIsMax = item.effectiveAmrap && done >= item.effectiveSets - 1 && !complete
+
+    Surface(
+        color = if (complete) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onToggle)
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
+            // Le nom ouvre la fiche : exécution, muscles et vidéo, sans quitter la séance.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    item.exerciseName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (complete) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onGuide)
+                        .padding(vertical = 2.dp)
+                )
+                if (item.phase != Phase.FORCE) Text(
+                    item.phase.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            load,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (nextIsMax) S.t("au_max") else "× ${item.effectiveReps}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 3.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SetDots(done = done, total = item.effectiveSets)
+                }
+                Spacer(Modifier.width(12.dp))
+                LogButton(onClick = onLog, complete = complete)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                listOfNotNull(
+                    loadHint,
+                    item.restLabel,
+                    if (item.loadKind == LoadKind.POURCENT && item.resolvedWeight != null)
+                        S.f("du", fmtWeight(item.effectivePercent!!), item.strength?.kindLabel ?: "1RM") else null,
+                    if (item.effectiveAmrap) S.t("derniere_au_max_2") else null
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (resting != null) {
+                Spacer(Modifier.height(10.dp))
+                InlineRest(resting)
+            }
+
+            if (expanded) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    item.prescriptionLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (logged != null) {
+                    Spacer(Modifier.height(4.dp))
+                    logged.charges.forEach { charge ->
+                        ChargeLine(
+                            charge = charge,
+                            intensity = charge.intensityLabel(ref),
+                            onRepeat = { onRepeat(charge) },
+                            onRemove = { onRemove(charge) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Les séries de la ligne : faites en plein, la prochaine cerclée, les autres en creux. */
+@Composable
+private fun SetDots(done: Int, total: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        for (i in 0 until total) {
+            val filled = i < done
+            val next = i == done
+            Box(
+                Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            filled -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        }
+                    )
+                    .then(if (next) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
+            )
+        }
+        if (done > total) Text(
+            "+${done - total}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.secondary
+        )
+    }
+}
+
+/** La seule commande de la carte : valider la série suivante. */
+@Composable
+private fun LogButton(onClick: () -> Unit, complete: Boolean) {
+    Surface(
+        color = if (complete) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primary,
+        contentColor = if (complete) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .size(width = 64.dp, height = 56.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(if (complete) "+1" else "✓", style = MaterialTheme.typography.headlineSmall)
+        }
+    }
+}
+
+/** La récup qui défile dans la carte de l'exercice qu'on vient de faire. */
+@Composable
+private fun InlineRest(resting: Resting) {
+    val fraction = (resting.remainingMillis.toFloat() / resting.totalMillis.coerceAtLeast(1)).coerceIn(0f, 1f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    S.t("recuperation"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    fmtElapsed(resting.remainingMillis + 999),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            )
+        }
+        TextButton(onClick = resting.onSkip) { Text(S.t("passer")) }
     }
 }
 
@@ -384,109 +680,6 @@ private fun RestCountdown(
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
         }
-    }
-}
-
-/** Le jour de programme à faire, chaque ligne enregistrable d'un appui. */
-@Composable
-private fun ProgramPanel(
-    programName: String,
-    day: ProgramDay,
-    sets: List<SetEntry>,
-    cycleLabel: String?,
-    onLog: (ProgramItem, Int) -> Unit,
-    onGuide: (Long) -> Unit,
-    onChangeDay: () -> Unit
-) {
-    val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
-    val complete = day.setCount > 0 && done >= day.setCount
-
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        S.f("programme_2", programName),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(day.title, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        listOfNotNull(cycleLabel, day.durationLabel.takeIf { day.items.isNotEmpty() }).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(onClick = onChangeDay) { Text(S.t("changer")) }
-            }
-
-            if (day.items.isEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    S.t("aucun_exercice_prevu_ce_jour_la"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Spacer(Modifier.height(6.dp))
-                day.items.forEach { item ->
-                    val done = item.doneIn(sets)
-                    PrescriptionRow(item = item, done = done, onLog = { onLog(item, done) }, onGuide = { onGuide(item.exerciseId) })
-                }
-                Spacer(Modifier.height(4.dp))
-                val label = S.f("sur", done, S.p("series", done), day.setCount)
-                Text(
-                    if (complete) S.f("jour_termine", label) else label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (complete) MaterialTheme.colorScheme.secondary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PrescriptionRow(item: ProgramItem, done: Int, onLog: () -> Unit, onGuide: () -> Unit) {
-    val complete = done >= item.effectiveSets
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Le nom ouvre la fiche : exécution, muscles et vidéo, sans quitter la séance.
-        Column(
-            Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onGuide)
-                .padding(vertical = 2.dp)
-        ) {
-            Text(
-                item.exerciseName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (complete) MaterialTheme.colorScheme.secondary
-                else MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                item.prescriptionLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Text(
-            "$done/${item.effectiveSets}",
-            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
-            color = if (complete) MaterialTheme.colorScheme.secondary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 10.dp)
-        )
-        SmallAction("+1", onLog, primary = !complete)
     }
 }
 
