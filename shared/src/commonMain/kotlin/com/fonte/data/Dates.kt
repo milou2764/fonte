@@ -66,18 +66,12 @@ data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> {
     }
 }
 
-private val MONTHS_FR = listOf(
-    "janvier", S.t("fevrier"), "mars", "avril", "mai", "juin",
-    "juillet", S.t("aout"), "septembre", "octobre", "novembre", S.t("decembre")
-)
-private val MONTHS_SHORT_FR = listOf(
-    S.t("janv"), S.t("fevr"), "mars", S.t("avr"), "mai", "juin",
-    S.t("juil"), S.t("aout"), S.t("sept"), S.t("oct"), S.t("nov"), S.t("dec")
-)
-private val DAYS_FR = listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+private fun months() = S.t("months").split("|")
+private fun shortMonths() = S.t("months_short").split("|")
+private fun days() = S.t("weekdays").split("|")
 
-fun Month.frenchName(): String = MONTHS_FR[number - 1]
-fun DayOfWeek.frenchName(): String = DAYS_FR[isoDayNumber - 1]
+fun Month.frenchName(): String = months()[number - 1]
+fun DayOfWeek.frenchName(): String = days()[isoDayNumber - 1]
 
 /**
  * Formatage à la française pour les motifs que Fonte emploie :
@@ -98,7 +92,7 @@ fun LocalDate.formatFr(pattern: String): String {
                     'E' -> if (n >= 4) dayOfWeek.frenchName() else dayOfWeek.frenchName().take(3)
                     'M', 'L' -> when {
                         n >= 4 -> month.frenchName()
-                        n == 3 -> MONTHS_SHORT_FR[month.number - 1]
+                        n == 3 -> shortMonths()[month.number - 1]
                         n == 2 -> month.number.toString().padStart(2, '0')
                         else -> month.number.toString()
                     }

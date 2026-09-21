@@ -354,8 +354,8 @@ private fun ObservationCard(o: Observation?, mode: MaintenanceMode, onMode: (Mai
             color = if (o.reliable) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(6.dp))
-        Line(S.f("apport_moyen_sur_renseignes", o.loggedDays, if (o.loggedDays > 1) "jours" else "jour"), S.f("kcal", fmtInt(o.avgIntake)))
-        Line(S.f("tendance_sur", o.weighIns, if (o.weighIns > 1) "pesées" else "pesée"), S.f("kg_sem", signed1(o.trendKgPerWeek)))
+        Line(S.f("apport_moyen_sur_renseignes", o.loggedDays, S.p("jours", o.loggedDays)), S.f("kcal", fmtInt(o.avgIntake)))
+        Line(S.f("tendance_sur", o.weighIns, S.p("pesees", o.weighIns)), S.f("kg_sem", signed1(o.trendKgPerWeek)))
         Spacer(Modifier.height(8.dp))
         if (o.reliable) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -427,7 +427,7 @@ private fun TargetCard(
         )
         e.weeksToGoal?.let { weeks ->
             Text(
-                S.f("poids_vise_atteint_en_vers_le", weeks, if (weeks > 1) "semaines" else "semaine") +
+                S.f("poids_vise_atteint_en_vers_le", weeks, S.p("semaines", weeks)) +
                     Nutrition.arrival(weeks).formatFr(ArrivalFmt) + ".",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -503,7 +503,7 @@ private fun TargetCard(
             if (goal == MassGoal.PERDRE && e.expectedKgPerWeek <= -0.009 * e.weightKg)
                 add(S.t("perte_rapide_au_dela_de_1"))
             if (goal == MassGoal.PERDRE && pendingGoals > 0 && e.delta <= -400)
-                add(S.f("tu_as_objectif_de_force_en", pendingGoals, if (pendingGoals > 1) "s" else ""))
+                add(S.f("tu_as_objectif_de_force_en", pendingGoals, S.p("pluriel_s", pendingGoals)))
             if (goal == MassGoal.PRENDRE && e.delta > 500)
                 add(S.t("surplus_important_au_dela_de_10"))
         }

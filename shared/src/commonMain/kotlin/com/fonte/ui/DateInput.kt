@@ -1,5 +1,6 @@
 package com.fonte.ui
 
+import com.fonte.i18n.S
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
@@ -29,7 +30,7 @@ fun DateInput(
     onDigits: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
-    placeholder: String = "JJ/MM/AAAA",
+    placeholder: String = S.t("jj_mm_aaaa"),
     supportingText: (@Composable () -> Unit)? = null,
     isError: Boolean = false,
     imeAction: ImeAction = ImeAction.Next

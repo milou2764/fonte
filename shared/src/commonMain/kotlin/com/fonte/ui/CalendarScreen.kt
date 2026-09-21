@@ -57,7 +57,7 @@ import com.fonte.data.fmtIntensity
 
 private const val MonthFmt = "LLLL yyyy"
 private const val DayFmt = "EEEE d MMMM"
-private val WeekDays = listOf("L", "M", "M", "J", "V", "S", "D")
+private val WeekDays get() = S.t("weekday_initials").split("|")
 
 /**
  * Le mois d'entraînement d'un coup d'œil : une case par jour, d'autant plus vive que
@@ -322,7 +322,7 @@ private fun DayDetail(date: LocalDate, training: TrainingDay?, exercises: List<D
     }
 
     Text(
-        "${training.setCount} ${if (training.setCount > 1) "séries" else "série"} · " +
+        "${training.setCount} ${S.p("series", training.setCount)} · " +
             S.f("kg_2", fmtInt(Math.round(training.volumeKg))) +
             S.f("intensite_2", fmtIntensity(training.intensity)),
         style = MaterialTheme.typography.bodyMedium,
@@ -341,9 +341,9 @@ private fun DayDetail(date: LocalDate, training: TrainingDay?, exercises: List<D
                     Column(Modifier.weight(1f)) {
                         Text(exercise.name, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "${exercise.setCount} ${if (exercise.setCount > 1) "séries" else "série"}" +
+                            "${exercise.setCount} ${S.p("series", exercise.setCount)}" +
                                 " · ${exercise.totalReps} " +
-                                if (exercise.totalReps > 1) "reps" else "rep",
+                                S.p("reps", exercise.totalReps),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

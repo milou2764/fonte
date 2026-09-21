@@ -226,7 +226,7 @@ private fun DayTotalsCard(
             TotalStat(
                 value = mealCount.toString(),
                 goal = null,
-                unit = if (mealCount > 1) "plats" else "plat",
+                unit = S.p("plats", mealCount),
                 color = MaterialTheme.colorScheme.primary
             )
         }

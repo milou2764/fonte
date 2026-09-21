@@ -158,7 +158,7 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
             }
 
             if (!fromGoals) {
-                Section(S.f("mouvements", selected.size, if (selected.size > 1) "choisis" else "choisi")) {
+                Section(S.f("mouvements", selected.size, S.p("choisis", selected.size))) {
                     if (goalIds.isNotEmpty()) {
                         Text(
                             S.t("tes_objectifs_en_cours_sont_coches"),
@@ -212,7 +212,7 @@ fun ProgramBuilderScreen(fromGoals: Boolean, onBack: () -> Unit, onCreated: (Lon
                 }
             }
 
-            Section(S.f("apercu", plan.days.size, if (plan.days.size > 1) "jours" else "jour")) {
+            Section(S.f("apercu", plan.days.size, S.p("jours", plan.days.size))) {
                 if (plan.days.isEmpty()) {
                     Text(S.t("choisis_au_moins_un_mouvement"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

@@ -1,6 +1,7 @@
 package com.fonte.ui
 
 import androidx.compose.foundation.clickable
+import com.fonte.i18n.S
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +52,7 @@ fun NumPad(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (allowDecimal) Key(",") { type(".") } else Spacer()
+            if (allowDecimal) Key(S.decimal.toString()) { type(".") } else Spacer()
             Key("0") { type("0") }
             Key("⌫") { type("⌫") }
         }
@@ -93,7 +94,7 @@ fun NumDisplay(value: String, unit: String, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.Bottom
     ) {
         Text(
-            value.ifEmpty { "0" }.replace('.', ','),
+            value.ifEmpty { "0" }.replace('.', S.decimal),
             style = MaterialTheme.typography.displaySmall,
             color = if (value.isEmpty()) MaterialTheme.colorScheme.outline
             else MaterialTheme.colorScheme.primary

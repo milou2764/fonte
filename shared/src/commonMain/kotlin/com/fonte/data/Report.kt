@@ -375,7 +375,7 @@ object Report {
         val tenths = Math.round(value * 10.0)
         val whole = tenths / 10
         val decimal = Math.abs(tenths % 10)
-        return fmtInt(whole) + if (decimal == 0L) "" else ",$decimal"
+        return fmtInt(whole) + if (decimal == 0L) "" else "${S.decimal}$decimal"
     }
 
     private fun signed(value: Double): String {

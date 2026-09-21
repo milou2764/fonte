@@ -28,7 +28,7 @@ object ProgramText {
         val filled = phasedDays.filter { it.items.isNotEmpty() }
         val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(
-            "${program.days.size} ${if (program.days.size > 1) "jours" else "jour"} · " +
+            "${program.days.size} ${S.p("jours", program.days.size)} · " +
                 S.f("series_par_cycle", phasedDays.sumOf { it.setCount }) +
                 (if (average > 0) S.f("par_seance", Duration.label(average)) else "") +
                 S.f("exporte_depuis_fonte_le", today.formatFr("dd/MM/yyyy"))

@@ -117,11 +117,11 @@ fun HomeScreen(
                 },
                 goalLabel = goalLabel(goals.count { it.reached }, goals.size),
                 programLabel = program?.let {
-                    "${it.name} · ${it.days.size} ${if (it.days.size > 1) "jours" else "jour"}"
+                    "${it.name} · ${it.days.size} ${S.p("jours", it.days.size)}"
                 },
                 nextDayLabel = nextDay?.let { "${program.name} — ${it.title}" },
                 calendarLabel = if (month == 0) null
-                else S.f("ce_mois_ci", month, if (month > 1) "séances" else "séance"),
+                else S.f("ce_mois_ci", month, S.p("seances", month)),
                 checkinHint = Repo.checkin()?.takeIf { it.adjust }?.let {
                     S.f("bilan_nutrition_kcal_j_conseilles", if (it.suggestedDelta > 0) "+" else "", it.suggestedDelta)
                 },
@@ -286,7 +286,7 @@ private fun goalLabel(reached: Int, total: Int): String? {
     val pending = total - reached
     val parts = buildList {
         if (pending > 0) add(S.f("en_cours_2", pending))
-        if (reached > 0) add("$reached ${if (reached > 1) "atteints" else "atteint"}")
+        if (reached > 0) add("$reached ${S.p("atteints", reached)}")
     }
     return parts.joinToString(" · ")
 }

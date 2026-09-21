@@ -136,7 +136,7 @@ object Coach {
             sessions < INTERMEDIATE_SESSIONS -> StrengthLevel.INTERMEDIAIRE
             else -> StrengthLevel.AVANCE
         }
-        return LevelEstimate(level, S.f("sur_l_exercice", sessions, if (sessions > 1) "séances" else "séance"))
+        return LevelEstimate(level, S.f("sur_l_exercice", sessions, S.p("seances", sessions)))
     }
 
     /**

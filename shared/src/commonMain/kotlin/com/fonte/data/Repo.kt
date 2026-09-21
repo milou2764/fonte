@@ -93,7 +93,7 @@ object Repo {
         }
 
     fun addSet(sessionId: Long, exerciseId: Long, reps: Int, weight: Double, restSeconds: Int): Long =
-        db.insert(S.t("set_entry"), Values().apply {
+        db.insert("set_entry", Values().apply {
             put("session_id", sessionId)
             put("exercise_id", exerciseId)
             put("reps", reps)
@@ -103,13 +103,13 @@ object Repo {
         })
 
     fun deleteSet(id: Long) {
-        db.delete(S.t("set_entry"), S.t("id"), arrayOf(id.toString()))
+        db.delete("set_entry", "id = ?", arrayOf(id.toString()))
     }
 
     /** Supprime une séance restée vide (l'usager est entré puis ressorti sans rien saisir). */
     fun deleteSessionIfEmpty(sessionId: Long) {
         val n = count("SELECT COUNT(*) FROM set_entry WHERE session_id = ?", arrayOf(sessionId.toString()))
-        if (n == 0) db.delete("session", S.t("id"), arrayOf(sessionId.toString()))
+        if (n == 0) db.delete("session", "id = ?", arrayOf(sessionId.toString()))
     }
 
     // ---------------------------------------------------------------- exercices
@@ -164,7 +164,7 @@ object Repo {
                 put("muscle", muscle?.name)
                 put("equipment", equipment?.name)
             },
-            S.t("id"), arrayOf(id.toString())
+            "id = ?", arrayOf(id.toString())
         )
     }
 
@@ -174,7 +174,7 @@ object Repo {
         }
 
     fun renameExercise(id: Long, name: String) {
-        db.update("exercise", Values().apply { put("name", name.trim()) }, S.t("id"), arrayOf(id.toString()))
+        db.update("exercise", Values().apply { put("name", name.trim()) }, "id = ?", arrayOf(id.toString()))
     }
 
     /** Vrai si un AUTRE exercice porte déjà ce nom (le nom est unique en base). */
@@ -196,7 +196,7 @@ object Repo {
      */
     fun deleteExercise(id: Long): Boolean {
         if (exerciseSetCount(id) > 0) return false
-        db.delete("exercise", S.t("id"), arrayOf(id.toString()))
+        db.delete("exercise", "id = ?", arrayOf(id.toString()))
         return true
     }
 
@@ -226,7 +226,7 @@ object Repo {
 
     private fun suggestions(sql: String, exerciseId: Long?): List<Suggestion> {
         val args = exerciseId?.let { arrayOf(it.toString()) }
-        val ordered = S.f("order_by_n_desc_last_desc", sql)
+        val ordered = "$sql ORDER BY n DESC, last DESC"
         return db.rawQuery(ordered, args).use {
             it.mapAll { c -> Suggestion(c.getDouble(0), c.getInt(1)) }
         }
@@ -346,7 +346,7 @@ object Repo {
         db.update(
             "meal",
             mealValues(name.trim(), calories, protein, refQuantity, unit, fat, carbs),
-            S.t("id"),
+            "id = ?",
             arrayOf(id.toString())
         )
 
@@ -389,7 +389,7 @@ object Repo {
     }
 
     fun deleteMeal(id: Long) {
-        db.delete("meal", S.t("id"), arrayOf(id.toString()))
+        db.delete("meal", "id = ?", arrayOf(id.toString()))
     }
 
     /**
@@ -406,14 +406,14 @@ object Repo {
         if (existing != null) {
             val (id, current) = existing
             db.update(
-                S.t("meal_entry"),
+                "meal_entry",
                 Values().apply { put("quantity", current + amount) },
-                S.t("id"),
+                "id = ?",
                 arrayOf(id.toString())
             )
             return id
         }
-        return db.insert(S.t("meal_entry"), Values().apply {
+        return db.insert("meal_entry", Values().apply {
             put("meal_id", mealId)
             put("day", day)
             put("consumed_at", nowMillis())
@@ -431,9 +431,9 @@ object Repo {
         val remaining = current - amount
         if (remaining > 0.0001) {
             db.update(
-                S.t("meal_entry"),
+                "meal_entry",
                 Values().apply { put("quantity", remaining) },
-                S.t("id"),
+                "id = ?",
                 arrayOf(entryId.toString())
             )
         } else {
@@ -463,7 +463,7 @@ object Repo {
         ).use { it.mapAll { c -> c.getDouble(0) } }
 
     fun deleteMealEntry(id: Long) {
-        db.delete(S.t("meal_entry"), S.t("id"), arrayOf(id.toString()))
+        db.delete("meal_entry", "id = ?", arrayOf(id.toString()))
     }
 
     // ------------------------------------------------------------------- suivi
@@ -700,7 +700,7 @@ object Repo {
     // ------------------------------------------------------------------ pesées
 
     fun addWeight(weight: Double, day: String = today()): Long =
-        db.insert(S.t("weight_entry"), Values().apply {
+        db.insert("weight_entry", Values().apply {
             put("day", day)
             put("measured_at", nowMillis())
             put("weight", weight)
@@ -726,13 +726,13 @@ object Repo {
         ).use { it.mapAll(::readWeight) }
 
     fun deleteWeight(id: Long) {
-        db.delete(S.t("weight_entry"), S.t("id"), arrayOf(id.toString()))
+        db.delete("weight_entry", "id = ?", arrayOf(id.toString()))
     }
 
     // --------------------------------------------------------------------- 1RM
 
     fun addOneRm(exerciseId: Long, weight: Double, estimated: Boolean, day: String = today()): Long =
-        db.insert(S.t("one_rm"), Values().apply {
+        db.insert("one_rm", Values().apply {
             put("exercise_id", exerciseId)
             put("day", day)
             put("recorded_at", nowMillis())
@@ -764,7 +764,7 @@ object Repo {
     }
 
     fun deleteOneRm(id: Long) {
-        db.delete(S.t("one_rm"), S.t("id"), arrayOf(id.toString()))
+        db.delete("one_rm", "id = ?", arrayOf(id.toString()))
     }
 
     /**
@@ -850,16 +850,16 @@ object Repo {
         }
         // Mise à jour plutôt que remplacement : la date de création est ce qui dit
         // depuis quand le cap est visé, elle ne doit pas repartir à zéro à chaque retouche.
-        val updated = db.update(S.t("exercise_goal"), values, S.t("exercise_id"), arrayOf(exerciseId.toString()))
+        val updated = db.update("exercise_goal", values, "exercise_id = ?", arrayOf(exerciseId.toString()))
         if (updated == 0) {
             values.put("exercise_id", exerciseId)
             values.put("created_at", nowMillis())
-            db.insert(S.t("exercise_goal"), values)
+            db.insert("exercise_goal", values)
         }
     }
 
     fun deleteGoal(exerciseId: Long) {
-        db.delete(S.t("exercise_goal"), S.t("exercise_id"), arrayOf(exerciseId.toString()))
+        db.delete("exercise_goal", "exercise_id = ?", arrayOf(exerciseId.toString()))
     }
 
     private class GoalTarget(
@@ -990,9 +990,9 @@ object Repo {
         // Les cibles sortent de la base, jamais d'une saisie brute : les écrire dans le
         // SQL évite de faire porter un calcul à un paramètre lié sous forme de texte.
         val repsRatio =
-            if (targetReps != null && targetReps > 0) S.f("min_1_0_s_reps_1", targetReps) else "1.0"
+            if (targetReps != null && targetReps > 0) "MIN(1.0, s.reps * 1.0 / $targetReps)" else "1.0"
         val weightRatio =
-            if (targetWeight != null && targetWeight > 0) S.f("min_1_0_s_weight", targetWeight) else "1.0"
+            if (targetWeight != null && targetWeight > 0) "MIN(1.0, s.weight / $targetWeight)" else "1.0"
         val sql = """
             SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
@@ -1037,7 +1037,7 @@ object Repo {
         })
 
     fun deleteVamevalTest(id: Long) {
-        db.delete("vameval", S.t("id"), arrayOf(id.toString()))
+        db.delete("vameval", "id = ?", arrayOf(id.toString()))
     }
 
     /** L'objectif de palier, avec l'état des tests qui disent où on en est. */
@@ -1058,7 +1058,7 @@ object Repo {
     }
 
     fun saveVamevalGoal(targetStage: Double) {
-        db.insertOrReplace(S.t("vameval_goal"), Values().apply {
+        db.insertOrReplace("vameval_goal", Values().apply {
                 put("id", 1)
                 put("target_stage", targetStage)
                 put("created_at", nowMillis())
@@ -1066,7 +1066,7 @@ object Repo {
     }
 
     fun deleteVamevalGoal() {
-        db.delete(S.t("vameval_goal"), S.t("id_1"), emptyArray())
+        db.delete("vameval_goal", "id = 1", emptyArray())
     }
 
     private fun readVameval(c: Rows) = VamevalTest(
@@ -1224,7 +1224,7 @@ object Repo {
     }
 
     private fun strengthRefs(only: Long? = null): Map<Long, StrengthRef> {
-        val filter = only?.let { S.f("and_s_exercise_id", it) } ?: ""
+        val filter = only?.let { "AND s.exercise_id = $it" } ?: ""
         val bodyweightIds = bodyweightExerciseIds()
         val bodyWeight = latestWeight()?.weight
         val out = mutableMapOf<Long, StrengthRef>()
@@ -1326,7 +1326,7 @@ object Repo {
         }?.let { it.copy(days = programDays(it.id)) }
 
     fun setPeriodized(id: Long, periodized: Boolean) {
-        db.update("program", Values().apply { put("periodized", if (periodized) 1 else 0) }, S.t("id"), arrayOf(id.toString()))
+        db.update("program", Values().apply { put("periodized", if (periodized) 1 else 0) }, "id = ?", arrayOf(id.toString()))
     }
 
     /** Instants de début des séances qui ont suivi ce programme, dans l'ordre. */
@@ -1551,7 +1551,7 @@ object Repo {
         }
 
     fun renameProgram(id: Long, name: String) {
-        db.update("program", Values().apply { put("name", name.trim()) }, S.t("id"), arrayOf(id.toString()))
+        db.update("program", Values().apply { put("name", name.trim()) }, "id = ?", arrayOf(id.toString()))
     }
 
     fun setActiveProgram(id: Long) {
@@ -1560,7 +1560,7 @@ object Repo {
     }
 
     fun deleteProgram(id: Long) {
-        db.delete("program", S.t("id"), arrayOf(id.toString()))
+        db.delete("program", "id = ?", arrayOf(id.toString()))
     }
 
     fun addProgramDay(programId: Long, name: String? = null): Long {
@@ -1568,7 +1568,7 @@ object Repo {
             "SELECT COALESCE(MAX(position), 0) FROM program_day WHERE program_id = ?",
             arrayOf(programId.toString())
         ) + 1
-        return db.insert(S.t("program_day"), Values().apply {
+        return db.insert("program_day", Values().apply {
             put("program_id", programId)
             put("position", next)
             put("name", name?.trim()?.takeIf { it.isNotEmpty() })
@@ -1577,9 +1577,9 @@ object Repo {
 
     fun renameProgramDay(dayId: Long, name: String?) {
         db.update(
-            S.t("program_day"),
+            "program_day",
             Values().apply { put("name", name?.trim()?.takeIf { it.isNotEmpty() }) },
-            S.t("id"),
+            "id = ?",
             arrayOf(dayId.toString())
         )
     }
@@ -1591,7 +1591,7 @@ object Repo {
             arrayOf(dayId.toString())
         ).use { c -> if (c.moveToFirst()) c.getLong(0) else return }
 
-        db.delete(S.t("program_day"), S.t("id"), arrayOf(dayId.toString()))
+        db.delete("program_day", "id = ?", arrayOf(dayId.toString()))
         renumberDays(programId)
     }
 
@@ -1674,7 +1674,7 @@ object Repo {
         restSeconds: Int? = null,
         amrap: Boolean = false
     ): Long {
-        require(percent == null || weight == null) { S.t("charge_prescrite_deux_fois") }
+        require(percent == null || weight == null) { "charge prescrite deux fois" }
         val values = Values().apply {
             put("exercise_id", exerciseId)
             put("sets", sets)
@@ -1685,7 +1685,7 @@ object Repo {
             put("amrap", if (amrap) 1 else 0)
         }
         if (itemId != null) {
-            db.update(S.t("program_item"), values, S.t("id"), arrayOf(itemId.toString()))
+            db.update("program_item", values, "id = ?", arrayOf(itemId.toString()))
             return itemId
         }
         val next = count(
@@ -1694,11 +1694,11 @@ object Repo {
         ) + 1
         values.put("day_id", dayId)
         values.put("position", next)
-        return db.insert(S.t("program_item"), values)
+        return db.insert("program_item", values)
     }
 
     fun deleteProgramItem(id: Long) {
-        db.delete(S.t("program_item"), S.t("id"), arrayOf(id.toString()))
+        db.delete("program_item", "id = ?", arrayOf(id.toString()))
     }
 
     /**
@@ -1788,8 +1788,8 @@ object Repo {
 
     fun setSessionProgramDay(sessionId: Long, dayId: Long?) {
         val values = Values()
-        if (dayId == null) values.putNull(S.t("program_day_id")) else values.put("program_day_id", dayId)
-        db.update("session", values, S.t("id"), arrayOf(sessionId.toString()))
+        if (dayId == null) values.putNull("program_day_id") else values.put("program_day_id", dayId)
+        db.update("session", values, "id = ?", arrayOf(sessionId.toString()))
     }
 
     /** « Jour 2 · Tirage » de la séance, pour le rapport. */

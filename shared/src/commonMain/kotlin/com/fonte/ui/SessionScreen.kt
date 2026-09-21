@@ -277,7 +277,7 @@ fun SessionScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    "$setCount ${if (setCount > 1) "séries" else "série"}" +
+                    "$setCount ${S.p("series", setCount)}" +
                         if (volume > 0) S.f("kg_5", fmtVolume(volume)) else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -438,7 +438,7 @@ private fun ProgramPanel(
                     PrescriptionRow(item = item, done = done, onLog = { onLog(item, done) }, onGuide = { onGuide(item.exerciseId) })
                 }
                 Spacer(Modifier.height(4.dp))
-                val label = S.f("sur", done, if (done > 1) "séries" else "série", day.setCount)
+                val label = S.f("sur", done, S.p("series", done), day.setCount)
                 Text(
                     if (complete) S.f("jour_termine", label) else label,
                     style = MaterialTheme.typography.bodyMedium,
@@ -517,7 +517,7 @@ private fun ExerciseCard(
                         .padding(vertical = 2.dp)
                 )
                 Text(
-                    "${exercise.setCount} ${if (exercise.setCount > 1) "séries" else "série"}" +
+                    "${exercise.setCount} ${S.p("series", exercise.setCount)}" +
                         if (exercise.volumeKg > 0) S.f("kg_5", fmtVolume(exercise.volumeKg)) else "",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

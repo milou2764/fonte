@@ -46,6 +46,7 @@ import com.fonte.data.OneRmSummary
 import com.fonte.data.Repo
 import com.fonte.data.StrengthRef
 import com.fonte.data.epley
+import com.fonte.data.fmtLoad
 import com.fonte.data.fmtWeight
 
 private const val LongDateFmt = "d MMMM yyyy"
@@ -138,11 +139,18 @@ private fun EstimatedRow(ref: StrengthRef, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                ref.valueLabel,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    if (ref.systemBased) fmtLoad(ref.addedLoad) else "${fmtWeight(ref.weight)} kg",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (ref.systemBased) Text(
+                    S.f("kg_corps_compris_court", fmtWeight(ref.weight)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -165,7 +173,7 @@ private fun SummaryRow(summary: OneRmSummary, onClick: () -> Unit) {
                 Text(summary.exerciseName, style = MaterialTheme.typography.titleMedium)
                 Text(
                     S.f("le", kindLabel(summary.latest), shortDate(summary.latest.day)) +
-                        "${summary.pointCount} ${if (summary.pointCount > 1) "points" else "point"}",
+                        "${summary.pointCount} ${S.p("points", summary.pointCount)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -190,7 +198,7 @@ private fun DeltaText(delta: Double?) {
         text = when {
             rounded > 0 -> S.f("kg_3", fmtWeight(rounded))
             rounded < 0 -> "${fmtWeight(rounded)} kg"
-            else -> "stable"
+            else -> S.t("stable_min")
         },
         style = MaterialTheme.typography.bodyMedium,
         color = when {

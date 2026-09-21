@@ -53,7 +53,7 @@ data class FoodProduct(
 object OpenFoodFacts {
 
     private const val BASE = "https://world.openfoodfacts.org"
-    private const val FIELDS = "code,product_name,product_name_fr,brands,quantity,nutriments"
+    private val FIELDS get() = "code,product_name,product_name_${S.lang.code},brands,quantity,nutriments"
     private const val USER_AGENT = "Fonte/1.0 (Android/iOS; suivi musculation)"
 
     class LookupException(message: String) : Exception(message)
@@ -64,8 +64,8 @@ object OpenFoodFacts {
     suspend fun search(query: String): List<FoodProduct> {
         val q = query.trim()
         val encoded = q.encodeURLParameter()
-        val url = S.f("cgi_search_pl_search_terms_search", BASE, encoded) +
-            S.f("json_1_page_size_25_lc", FIELDS)
+        val url = "$BASE/cgi/search.pl?search_terms=$encoded&search_simple=1&action=process" +
+            "&json=1&page_size=25&lc=${S.lang.code}&fields=$FIELDS"
         return rank(parseSearch(get(url)).filter { it.kcalPer100 != null }, q)
     }
 
@@ -84,7 +84,7 @@ object OpenFoodFacts {
     suspend fun byBarcode(code: String): FoodProduct? {
         val clean = code.filter { it.isDigit() }
         if (clean.isEmpty()) return null
-        return parseProduct(get(S.f("api_v2_product_fields", BASE, clean, FIELDS)))
+        return parseProduct(get("$BASE/api/v2/product/$clean?fields=$FIELDS"))
     }
 
     private suspend fun get(url: String): String {
@@ -116,17 +116,17 @@ object OpenFoodFacts {
     }
 
     private fun productOf(p: JsonObject): FoodProduct? {
-        val name = listOf(S.t("product_name_fr"), S.t("product_name"))
+        val name = listOf("product_name_${S.lang.code}", "product_name")
             .map { p.string(it).trim() }
             .firstOrNull { it.isNotEmpty() } ?: return null
         val nutriments = p["nutriments"] as? JsonObject ?: JsonObject(emptyMap())
 
-        val kcal = nutriments.double(S.t("energy_kcal_100g"))
+        val kcal = nutriments.double("energy-kcal_100g")
             // À défaut, l'énergie en kJ : 1 kcal = 4,184 kJ.
-            ?: nutriments.double(S.t("energy_100g"))?.let { it / 4.184 }
-        val protein = nutriments.double(S.t("proteins_100g"))
-        val fat = nutriments.double(S.t("fat_100g"))
-        val carbs = nutriments.double(S.t("carbohydrates_100g"))
+            ?: nutriments.double("energy_100g")?.let { it / 4.184 }
+        val protein = nutriments.double("proteins_100g")
+        val fat = nutriments.double("fat_100g")
+        val carbs = nutriments.double("carbohydrates_100g")
 
         return FoodProduct(
             code = p.string("code").takeIf { it.isNotBlank() },

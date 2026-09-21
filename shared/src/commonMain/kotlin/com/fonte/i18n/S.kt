@@ -17,6 +17,12 @@ enum class Lang(val code: String) { FR("fr"), EN("en");
 object S {
     var lang: Lang = Lang.FR
 
+    /** Séparateur décimal : virgule en français, point en anglais. */
+    val decimal: Char get() = if (lang == Lang.FR) ',' else '.'
+
+    /** Séparateur des milliers : espace en français, virgule en anglais. */
+    val thousands: String get() = if (lang == Lang.FR) " " else ","
+
     private fun table(): Map<String, String> = when (lang) {
         Lang.FR -> Fr.strings
         Lang.EN -> En.strings
@@ -36,5 +42,12 @@ object S {
      * Singulier ou pluriel : la clé `key_one` sous 2, `key_other` sinon, avec `{0}`
      * pour le nombre. Le français et l'anglais partagent ce seuil.
      */
-    fun p(key: String, n: Int): String = f(if (n > 1 || n < -1) "${key}_other" else "${key}_one", n)
+    /** Pluriel : le français garde le singulier pour 0 et 1, l'anglais pour 1 seulement. */
+    fun p(key: String, n: Int): String {
+        val plural = when (lang) {
+            Lang.FR -> n > 1 || n < -1
+            Lang.EN -> n != 1 && n != -1
+        }
+        return f(if (plural) "${key}_other" else "${key}_one", n)
+    }
 }

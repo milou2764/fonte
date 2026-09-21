@@ -129,7 +129,7 @@ data class ChargeGroup(
             val reps = sets.map { it.reps }
             val total = totalReps
             val first = reps.first()
-            val word = if (total > 1) "reps" else "rep"
+            val word = S.p("reps", total)
             return when {
                 reps.any { it != first } -> "${reps.joinToString("+")} = ${"$total $word".nb()}"
                 count == 1 -> "$total $word".nb()
@@ -167,7 +167,7 @@ enum class MealUnit(val label: String, val short: String, val defaultRef: Double
 
 /** « 30 cl », « 150 g », « 2 unités ». */
 fun fmtAmount(amount: Double, unit: MealUnit): String = when (unit) {
-    MealUnit.UNITE -> "${fmtWeight(amount)} ${if (amount > 1) "unités" else "unité"}"
+    MealUnit.UNITE -> "${fmtWeight(amount)} ${S.p("unites", if (amount > 1) 2 else 1)}"
     else -> "${fmtWeight(amount)} ${unit.short}"
 }
 
@@ -343,7 +343,7 @@ data class ExerciseGoal(
         get() = when {
             targetWeight != null && targetReps != null -> S.f("kg_7", fmtWeight(targetWeight), targetReps)
             targetWeight != null -> "${fmtWeight(targetWeight)} kg"
-            targetReps != null -> "$targetReps ${if (targetReps > 1) "répétitions" else "répétition"}"
+            targetReps != null -> "$targetReps ${S.p("repetitions", targetReps)}"
             else -> "—"
         }
 
@@ -737,7 +737,7 @@ data class Program(
         val filled = days.filter { it.items.isNotEmpty() }
         val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(
-            "${days.size} ${if (days.size > 1) "jours" else "jour"} · " +
+            "${days.size} ${S.p("jours", days.size)} · " +
                 S.f("series_par_cycle", days.sumOf { it.setCount }) +
                 (if (average > 0) S.f("par_seance", Duration.label(average)) else "") +
                 S.t("exporte_depuis_fonte")
@@ -797,7 +797,7 @@ data class StrengthRef(
     /** « 1RM enregistré », « estimé d'après 70 kg × 8 ». */
     val originLabel: String
         get() = if (measured) S.t("1rm_enregistre")
-        else S.f("estime_d_apres", fromSet?.label ?: "tes séries") + (if (systemBased) S.t("corps_compris_2") else "")
+        else S.f("estime_d_apres", fromSet?.label ?: S.t("tes_series")) + (if (systemBased) S.t("corps_compris_2") else "")
 }
 
 /** « 80 kg », « poids du corps », « assistance 12 kg » : une charge sur un exercice. */
@@ -838,7 +838,7 @@ const val ONE_RM_SESSION_THRESHOLD = 11
 /** Affichage à la française : « 60 », « 62,5 » — jamais « 62.5 » ni « 35,400000001 ». */
 fun fmtWeight(w: Double): String {
     val r = Math.round(w * 100) / 100.0
-    return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString().replace('.', ',')
+    return if (r == r.toLong().toDouble()) r.toLong().toString() else r.toString().replace('.', S.decimal)
 }
 
 /**
@@ -848,7 +848,7 @@ fun fmtWeight(w: Double): String {
 fun fmtInt(value: Number): String {
     val n = value.toLong()
     val digits = kotlin.math.abs(n).toString()
-    val grouped = digits.reversed().chunked(3).joinToString(" ").reversed()
+    val grouped = digits.reversed().chunked(3).joinToString(S.thousands).reversed()
     return if (n < 0) "-$grouped" else grouped
 }
 
@@ -859,7 +859,7 @@ fun fmtInt(value: Number): String {
 fun fmtVolume(kg: Double): String {
     val tenths = Math.round(kg * 10)
     val decimal = tenths % 10
-    return fmtInt(tenths / 10) + if (decimal == 0L) "" else ",$decimal"
+    return fmtInt(tenths / 10) + if (decimal == 0L) "" else "${S.decimal}$decimal"
 }
 
 /** Rend la chaîne insécable : les espaces deviennent des espaces insécables. */

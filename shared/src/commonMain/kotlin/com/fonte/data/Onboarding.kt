@@ -42,7 +42,7 @@ data class OnboardingState(val steps: List<StepState>) {
     val complete: Boolean get() = steps.all { it.done }
     /** La première étape restante — c'est elle que le bouton principal propose. */
     val next: StepState? get() = steps.firstOrNull { !it.done }
-    val label: String get() = S.f("etape_sur", doneCount, if (doneCount > 1) "s" else "", steps.size)
+    val label: String get() = S.f("etape_sur", doneCount, S.p("pluriel_s", doneCount), steps.size)
 }
 
 object Onboarding {
@@ -67,7 +67,7 @@ object Onboarding {
                 ),
                 StepState(
                     OnboardingStep.OBJECTIFS, goalCount > 0,
-                    if (goalCount > 0) S.f("objectif_en_place", goalCount, if (goalCount > 1) "s" else "") else null
+                    if (goalCount > 0) S.f("objectif_en_place", goalCount, S.p("pluriel_s", goalCount)) else null
                 ),
                 StepState(
                     OnboardingStep.PROGRAMME, hasActiveProgram,

@@ -220,8 +220,8 @@ private fun ProgramRow(program: Program, onClick: () -> Unit, onMenu: () -> Unit
                 val days = program.days.size
                 val items = program.days.sumOf { it.items.size }
                 Text(
-                    "$days ${if (days > 1) "jours" else "jour"} · " +
-                        "$items ${if (items > 1) "exercices" else "exercice"}",
+                    "$days ${S.p("jours", days)} · " +
+                        "$items ${S.p("exercices", items)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -333,7 +333,7 @@ fun ProgramDetailScreen(
                             Text(day.title, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 if (day.items.isEmpty()) S.t("aucun_exercice")
-                                else "${day.setCount} ${if (day.setCount > 1) "séries" else "série"} · ${day.durationLabel}" +
+                                else "${day.setCount} ${S.p("series", day.setCount)} · ${day.durationLabel}" +
                                     prilepinSummary(day),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -344,7 +344,7 @@ fun ProgramDetailScreen(
                     Spacer(Modifier.height(8.dp))
                 }
 
-                items(day.items, key = { S.f("item", it.id) }) { item ->
+                items(day.items, key = { "item-${it.id}" }) { item ->
                     ItemRow(
                         item = item,
                         onClick = { onEditItem(item) },
@@ -565,7 +565,7 @@ private fun prilepinSummary(day: ProgramDay): String {
     val good = verdicts.count { it.good }
     val bad = verdicts.size - good
     val parts = buildList {
-        if (good > 0) add(S.f("dans_la_zone", good, if (good > 1) "lignes" else "ligne"))
+        if (good > 0) add(S.f("dans_la_zone", good, S.p("lignes", good)))
         if (bad > 0) add(S.f("a_revoir", bad))
     }
     return S.t("prilepin") + parts.joinToString(", ")
