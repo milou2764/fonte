@@ -302,56 +302,6 @@ fun PrAttemptScreen(
     }
 }
 
-/** Une phase de l'échauffement : titre, durée, et ses étapes à cocher. */
-@Composable
-private fun WarmupCard(phase: WarmupPhase, done: Set<String>, keyPrefix: String, onToggle: (String) -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(16.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(start = 6.dp, end = 14.dp, top = 10.dp, bottom = 8.dp)) {
-            Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(phase.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(
-                    "~${phase.minutes} min",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            phase.note?.let {
-                Text(
-                    it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 10.dp, top = 2.dp, bottom = 4.dp)
-                )
-            }
-            phase.steps.forEachIndexed { i, text ->
-                val key = "$keyPrefix$i"
-                val checked = key in done
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { onToggle(key) }
-                        .padding(vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(checked = checked, onCheckedChange = { onToggle(key) })
-                    Text(
-                        text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                        textDecoration = if (checked) TextDecoration.LineThrough else null,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-    }
-}
-
 /**
  * La proposition d'adapter le programme actif après une tentative manquée : chaque
  * ligne dit quel jour, ce qui est remplacé, par quoi. Appliquer ou passer.
@@ -402,6 +352,7 @@ private fun RemedyDialog(proposal: RemedyProposal, onApply: () -> Unit, onSkip: 
         dismissButton = { TextButton(onClick = onSkip) { Text(S.t("pas_maintenant")) } }
     )
 }
+
 
 private fun numText(v: Double): String = if (v == 0.0) "0" else fmtWeight(v).replace(',', '.')
 

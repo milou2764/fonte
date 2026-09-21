@@ -3,6 +3,14 @@ package com.fonte.i18n
 /** Textes en français — la langue de référence. Généré depuis le code, puis entretenu à la main. */
 object Fr {
     val strings: Map<String, String> = mapOf(
+        "ech_approche_sur" to "Séries d'approche · {0}",
+        "ech_approche_seance_note" to "En fractions de la charge de travail du jour, jamais à l'échec. Récup 1 min 30 entre les marches, 2 min avant la première série de travail.",
+        "ech_approche_libre" to "{0} × {1} · {2}, exécution parfaite.",
+        "charge_legere" to "charge légère",
+        "ech_approche_barre_vide" to "Barre à vide × 8, tempo lent en descente.",
+        "ech_approche_seance" to "{0} × {1} ({2} % de la charge de travail).",
+        "echauffement_seance_resume" to "~{0} min · {1} étapes",
+        "echauffement_fait" to "Échauffement fait ✓",
         "criteres_d_une_rep_valable" to "CRITÈRES D'UNE REP VALABLE",
         "crit_generic_1" to "Amplitude complète, la même à chaque rep.",
         "crit_generic_2" to "Sans élan ni aide extérieure.",

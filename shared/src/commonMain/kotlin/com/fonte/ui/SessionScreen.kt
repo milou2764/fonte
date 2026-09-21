@@ -55,6 +55,7 @@ import com.fonte.data.fmtWeight
 import com.fonte.data.formatFr
 import com.fonte.data.nowMillis
 import com.fonte.data.today
+import com.fonte.data.Warmup
 import com.fonte.i18n.S
 import com.fonte.platform.RestTimer
 import com.fonte.platform.rememberNotificationPermissionRequest
@@ -100,6 +101,10 @@ fun SessionScreen(
     val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
     val expiredRemedies = remember(program) { program?.let { Repo.expiredRemedies(it) }.orEmpty() }
     val bodyweightIds = remember { Repo.bodyweightExerciseIds() }
+    // L'échauffement du jour : replié une fois fait, ou dès que la séance a commencé.
+    val warmup = remember(day) { day?.let { d -> Warmup.forDay(d, Repo.exercisesByUsage().associateBy { it.id }) }.orEmpty() }
+    var warmupDone by remember(sessionId) { mutableStateOf(setOf<String>()) }
+    var warmupExpanded by remember(sessionId) { mutableStateOf(sets.isEmpty()) }
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
     // Force de référence par exercice de la séance, pour lire chaque charge en % du 1RM.
     val refs = remember(exercises) { exercises.associate { it.exerciseId to Repo.strengthRef(it.exerciseId) } }
@@ -254,6 +259,21 @@ fun SessionScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                }
+                if (warmup.isNotEmpty()) {
+                    item(key = "warmup") {
+                        SessionWarmup(
+                            phases = warmup,
+                            done = warmupDone,
+                            expanded = warmupExpanded,
+                            onToggleExpanded = { warmupExpanded = !warmupExpanded },
+                            onToggle = { key ->
+                                warmupDone = if (key in warmupDone) warmupDone - key else warmupDone + key
+                                val total = warmup.sumOf { it.steps.size }
+                                if (warmupDone.size >= total) warmupExpanded = false
+                            }
                         )
                     }
                 }

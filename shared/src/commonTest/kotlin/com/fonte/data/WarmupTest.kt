@@ -45,3 +45,47 @@ class WarmupTest {
         assertTrue(plan[1].steps.any { it.contains("Suspension") })
     }
 }
+
+class SessionWarmupTest {
+    private val squat = Exercise(1, "Squat", muscle = Muscle.QUADRICEPS, equipment = Equipment.BARRE, key = Catalogue.SQUAT)
+    private val lunges = Exercise(2, "Fentes", muscle = Muscle.QUADRICEPS, equipment = Equipment.HALTERES, key = Catalogue.LUNGES)
+    private val pullUps = Exercise(3, "Tractions", muscle = Muscle.DOS, equipment = Equipment.CORPS, key = Catalogue.PULL_UPS)
+    private val all = listOf(squat, lunges, pullUps).associateBy { it.id }
+    private val ref = StrengthRef(1, "Squat", 100.0, measured = true, fromSet = null, at = 0L)
+
+    @Test
+    fun `a heavy squat day ramps in three steps towards the working load, after the empty bar`() {
+        val day = ProgramDay(1, 1, 1, "Legs lourd", listOf(
+            ProgramItem(1, 1, 1, "Squat", Catalogue.SQUAT, 1, 5, 3, 85.0, null, strength = ref),
+            ProgramItem(2, 1, 2, "Fentes", Catalogue.LUNGES, 2, 3, 10, null, null)
+        ))
+        val phases = Warmup.forDay(day, all)
+        assertEquals(4, phases.size)
+        val approach = phases[3]
+        assertTrue(approach.title.contains("Squat"), approach.title)
+        // 85 % de 100 kg = 85 kg de travail : 42,5 / 60 / 72,5 kg. La barre à vide est
+        // déjà dans l'activation propre au squat.
+        assertEquals(3, approach.steps.size)
+        assertTrue(approach.steps[0].startsWith("42,5 kg × 5 (50 %"), approach.steps[0])
+        assertTrue(approach.steps[2].startsWith("72,5 kg × 1 (85 %"), approach.steps[2])
+        // La mobilité est celle du squat, pas de la famille jambes en général.
+        assertTrue(phases[1].steps.any { it.contains("fente basse") }, phases[1].steps.toString())
+    }
+
+    @Test
+    fun `a light day needs fewer steps, a bodyweight line two short sets`() {
+        val light = ProgramDay(1, 1, 1, "Legs léger", listOf(ProgramItem(1, 1, 1, "Squat", Catalogue.SQUAT, 1, 4, 6, 65.0, null, strength = ref)))
+        val steps = Warmup.forDay(light, all)[3].steps
+        assertEquals(listOf("40"), steps.map { it.substringBefore(" kg") })  // 60 % de 65 kg, arrondi aux 2,5 kg
+        val pull = ProgramDay(2, 1, 2, "Pull", listOf(ProgramItem(3, 2, 3, "Tractions", Catalogue.PULL_UPS, 1, 3, 8, null, 0.0)))
+        val bw = Warmup.forDay(pull, all)[3].steps
+        assertEquals(2, bw.size)
+        assertTrue(bw[0].contains("poids du corps"), bw[0])
+        assertTrue(bw[0].startsWith("1 × 4"), bw[0])
+    }
+
+    @Test
+    fun `an empty day has no warm-up`() {
+        assertTrue(Warmup.forDay(ProgramDay(1, 1, 1, null, emptyList()), all).isEmpty())
+    }
+}

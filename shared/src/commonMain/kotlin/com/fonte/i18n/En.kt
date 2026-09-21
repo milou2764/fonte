@@ -3,6 +3,14 @@ package com.fonte.i18n
 /** English texts. Keys missing here fall back to French. */
 object En {
     val strings: Map<String, String> = mapOf(
+        "ech_approche_sur" to "Approach sets · {0}",
+        "ech_approche_seance_note" to "As fractions of today's working load, never to failure. Rest 1 min 30 between steps, 2 min before the first working set.",
+        "ech_approche_libre" to "{0} × {1} · {2}, perfect form.",
+        "charge_legere" to "light load",
+        "ech_approche_barre_vide" to "Empty bar × 8, slow descent.",
+        "ech_approche_seance" to "{0} × {1} ({2} % of the working load).",
+        "echauffement_seance_resume" to "~{0} min · {1} steps",
+        "echauffement_fait" to "Warm-up done ✓",
         "criteres_d_une_rep_valable" to "WHAT MAKES A REP COUNT",
         "crit_generic_1" to "Full range of motion, the same on every rep.",
         "crit_generic_2" to "No momentum and no outside help.",
