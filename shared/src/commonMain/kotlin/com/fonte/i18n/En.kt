@@ -3,6 +3,10 @@ package com.fonte.i18n
 /** English texts. Keys missing here fall back to French. */
 object En {
     val strings: Map<String, String> = mapOf(
+        "chercher_un_plat_ou_un_aliment" to "Search a meal or a food",
+        "scanner" to "Scan",
+        "chercher_dans_open_food_facts" to "Search \"{0}\" in Open Food Facts",
+        "creer_un_plat_a_la_main" to "Create a meal by hand",
         "cree_le" to "created {0}",
         "prilepin_ok" to " · Prilepin ✓",
         "compris" to "Got it",

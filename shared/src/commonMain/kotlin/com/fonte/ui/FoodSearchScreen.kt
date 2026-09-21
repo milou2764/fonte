@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import com.fonte.data.FoodProduct
 import com.fonte.data.OpenFoodFacts
 import com.fonte.data.fmtWeight
@@ -56,10 +57,17 @@ private sealed interface SearchState {
  * pour le vrac et les cas où le code est inconnu de la base.
  */
 @Composable
-fun FoodSearchScreen(onBack: () -> Unit, onPick: (FoodProduct) -> Unit) {
+fun FoodSearchScreen(
+    onBack: () -> Unit,
+    onPick: (FoodProduct) -> Unit,
+    /** Ce qui était déjà tapé dans l'onglet Nutrition : la recherche part tout de suite. */
+    initialQuery: String = "",
+    /** Ouvrir le lecteur de code-barres dès l'arrivée. */
+    scanOnOpen: Boolean = false
+) {
     val scope = rememberCoroutineScope()
 
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialQuery) }
     var state by remember { mutableStateOf<SearchState>(SearchState.Idle) }
     var job by remember { mutableStateOf<Job?>(null) }
 
@@ -97,6 +105,10 @@ fun FoodSearchScreen(onBack: () -> Unit, onPick: (FoodProduct) -> Unit) {
 
     fun scan() {
         scanBarcode(onResult = { lookup(it) }, onError = { state = SearchState.Error(it) })
+    }
+
+    LaunchedEffect(Unit) {
+        if (scanOnOpen) scan() else if (initialQuery.trim().length >= 2) search()
     }
 
     Column(

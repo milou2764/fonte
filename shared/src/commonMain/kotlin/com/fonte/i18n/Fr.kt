@@ -3,6 +3,10 @@ package com.fonte.i18n
 /** Textes en français — la langue de référence. Généré depuis le code, puis entretenu à la main. */
 object Fr {
     val strings: Map<String, String> = mapOf(
+        "chercher_un_plat_ou_un_aliment" to "Chercher un plat ou un aliment",
+        "scanner" to "Scanner",
+        "chercher_dans_open_food_facts" to "Chercher « {0} » dans Open Food Facts",
+        "creer_un_plat_a_la_main" to "Créer un plat à la main",
         "cree_le" to "créé le {0}",
         "prilepin_ok" to " · Prilepin ✓",
         "compris" to "Compris",

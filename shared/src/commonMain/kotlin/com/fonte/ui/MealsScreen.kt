@@ -39,6 +39,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
 import com.fonte.data.Meal
 import com.fonte.data.MealEntry
 import com.fonte.data.MealUnit
@@ -57,7 +62,9 @@ import com.fonte.data.fmtWeight
 fun MealsScreen(
     onBack: (() -> Unit)?,
     onCreate: () -> Unit,
-    onSearchFood: () -> Unit,
+    /** Recherche dans Open Food Facts, avec ce qui est déjà tapé. */
+    onSearchFood: (String) -> Unit,
+    onScan: () -> Unit,
     onEdit: (Long) -> Unit,
     onAmount: (Long) -> Unit
 ) {
@@ -66,6 +73,7 @@ fun MealsScreen(
     var meals by remember { mutableStateOf(Repo.mealsByUsage()) }
     var entries by remember { mutableStateOf(Repo.mealEntries(today)) }
     var menuFor by remember { mutableStateOf<Meal?>(null) }
+    var query by remember { mutableStateOf("") }
 
     fun reload() {
         meals = Repo.mealsByUsage()
@@ -84,6 +92,10 @@ fun MealsScreen(
     val carbs = entries.sumOf { it.totalCarbs ?: 0.0 }
     // Combien de plats du jour taisent leurs macros : le total est alors une borne basse.
     val missingMacros = entries.count { it.fat == null || it.carbs == null }
+    val filtered = remember(meals, query) {
+        val q = query.trim()
+        if (q.isEmpty()) meals else meals.filter { it.name.contains(q, ignoreCase = true) }
+    }
 
     Column(
         Modifier
@@ -91,41 +103,80 @@ fun MealsScreen(
             .systemBarsPadding()
     ) {
         TopBar(
-            title = S.t("plats"),
+            title = S.t("onglet_nutrition"),
             subtitle = S.t("un_appui_ajoute_une_portion_pour"),
             onBack = onBack
         )
+
+        // La recherche en tête : c'est le geste le plus fréquent, un plat connu ou un
+        // aliment à trouver. Le lecteur de code-barres est à portée du même champ.
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text(S.t("chercher_un_plat_ou_un_aliment")) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { if (query.trim().length >= 2) onSearchFood(query.trim()) }),
+                trailingIcon = {
+                    TextButton(onClick = onScan) { Text(S.t("scanner")) }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
+        }
 
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item {
-                DayTotalsCard(
-                    calories = calories, protein = protein, fat = fat, carbs = carbs,
-                    mealCount = entries.size, missingMacros = missingMacros
-                )
-            }
-
-            if (entries.isNotEmpty()) {
-                item { SectionLabel(S.t("mange_aujourd_hui")) }
-                items(entries, key = { "e${it.id}" }) { entry ->
-                    EntryRow(
-                        entry = entry,
-                        onRemove = {
-                            // Retire une portion de référence, pas toute la ligne :
-                            // symétrique du « + » qui en ajoute une.
-                            Repo.removeMealAmount(entry.id, entry.refQuantity)
-                            reload()
-                        }
+            if (query.trim().length >= 2) {
+                item(key = "off") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onSearchFood(query.trim()) }
+                    ) {
+                        Text(
+                            S.f("chercher_dans_open_food_facts", query.trim()),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        )
+                    }
+                }
+            } else {
+                item(key = "totals") {
+                    DayTotalsCard(
+                        calories = calories, protein = protein, fat = fat, carbs = carbs,
+                        mealCount = entries.size, missingMacros = missingMacros
                     )
+                }
+
+                if (entries.isNotEmpty()) {
+                    item(key = "today-label") { SectionHeading(S.t("mange_aujourd_hui"), modifier = Modifier.padding(top = 8.dp)) }
+                    items(entries, key = { "e${it.id}" }) { entry ->
+                        EntryRow(
+                            entry = entry,
+                            onRemove = {
+                                // Retire une portion de référence, pas toute la ligne :
+                                // symétrique du « + » qui en ajoute une.
+                                Repo.removeMealAmount(entry.id, entry.refQuantity)
+                                reload()
+                            }
+                        )
+                    }
                 }
             }
 
-            item { SectionLabel(if (meals.isEmpty()) S.t("aucun_plat_enregistre") else S.t("mes_plats")) }
+            item(key = "meals-label") { SectionHeading(modifier = Modifier.padding(top = 8.dp), text = if (meals.isEmpty()) S.t("aucun_plat_enregistre") else S.t("mes_plats")) }
 
-            items(meals, key = { "m${it.id}" }) { meal ->
+            items(filtered, key = { "m${it.id}" }) { meal ->
                 MealRow(
                     meal = meal,
                     onClick = { log(meal) },
@@ -134,7 +185,7 @@ fun MealsScreen(
             }
 
             if (meals.isEmpty()) {
-                item {
+                item(key = "empty") {
                     Text(
                         S.t("cree_ton_premier_plat_une_description"),
                         style = MaterialTheme.typography.bodyMedium,
@@ -146,14 +197,11 @@ fun MealsScreen(
                     )
                 }
             }
-        }
 
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            PrimaryButton(text = S.t("creer_un_plat"), onClick = onCreate)
-            TextButton(onClick = onSearchFood, modifier = Modifier.fillMaxWidth()) {
-                Text(S.t("scanner_ou_chercher_un_aliment_open"))
+            item(key = "create") {
+                TextButton(onClick = onCreate, modifier = Modifier.fillMaxWidth()) { Text(S.t("creer_un_plat_a_la_main")) }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -180,16 +228,6 @@ fun MealsScreen(
 }
 
 @Composable
-private fun SectionLabel(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
-    )
-}
-
-@Composable
 private fun DayTotalsCard(
     calories: Double,
     protein: Double,
@@ -204,39 +242,65 @@ private fun DayTotalsCard(
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 16.dp, bottom = 12.dp, start = 8.dp, end = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            TotalStat(
-                value = fmtInt(calories.toLong()),
-                goal = profile.calorieGoal?.let { fmtInt(it) },
-                unit = "kcal",
-                color = MaterialTheme.colorScheme.secondary
-            )
-            TotalStat(
-                value = fmt0(protein),
-                goal = profile.proteinGoal?.let { fmt0(it) },
-                unit = S.t("g_prot_2"),
-                color = MaterialTheme.colorScheme.tertiary
-            )
-            TotalStat(
-                value = mealCount.toString(),
-                goal = null,
-                unit = S.p("plats", mealCount),
-                color = MaterialTheme.colorScheme.primary
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    fmtInt(calories.toLong()),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Text(
+                    (profile.calorieGoal?.let { " / ${fmtInt(it)}" } ?: "") + " kcal",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 3.dp)
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "$mealCount ${S.p("plats", mealCount)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 3.dp)
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            MacroBar(S.t("proteines"), protein, profile.proteinGoal, ProteinColor)
+            Spacer(Modifier.height(8.dp))
+            MacroBar(S.t("lipides"), fat, profile.fatGoal, FatColor)
+            Spacer(Modifier.height(8.dp))
+            MacroBar(S.t("glucides"), carbs, profile.carbsGoal, CarbsColor)
+            if (missingMacros > 0) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    (if (missingMacros == 1) S.t("1_plat_sans_ces_valeurs") else S.f("plats_sans_ces_valeurs", missingMacros)).trim(' ', '·'),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** Une barre par macro : les grammes du jour face à l'objectif, la barre pleine à l'objectif. */
+@Composable
+private fun MacroBar(label: String, value: Double, goal: Double?, color: Color) {
+    Column {
+        Row {
+            Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(
+                fmt0(value) + (goal?.let { " / ${fmt0(it)}" } ?: "") + " g",
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        if (mealCount > 0 || profile.fatGoal != null || profile.carbsGoal != null) {
-            MacroLine(
-                fat = fat, carbs = carbs, missing = missingMacros,
-                fatGoal = profile.fatGoal, carbsGoal = profile.carbsGoal
-            )
-        }
-        }
+        Spacer(Modifier.height(4.dp))
+        LinearProgressIndicator(
+            progress = { if (goal == null || goal <= 0) 0f else (value / goal).toFloat().coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+            color = color,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            drawStopIndicator = {}
+        )
     }
 }
 

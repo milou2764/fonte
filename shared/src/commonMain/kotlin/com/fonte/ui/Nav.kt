@@ -25,7 +25,7 @@ sealed interface Screen {
     /** [prefill] : un produit Open Food Facts dont on part pour créer le plat. */
     data class EditMeal(val mealId: Long?, val prefill: FoodProduct? = null) : Screen
     /** Recherche d'un aliment dans Open Food Facts, par nom ou code-barres. */
-    data object FoodSearch : Screen
+    data class FoodSearch(val query: String = "", val scan: Boolean = false) : Screen
     data class MealAmount(val mealId: Long) : Screen
     data object Report : Screen
     /** Courbes de volume, de répartition musculaire et de poids de corps. */

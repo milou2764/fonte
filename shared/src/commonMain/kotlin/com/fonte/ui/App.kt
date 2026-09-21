@@ -114,7 +114,8 @@ private fun AppRoot() {
                     Tab.NUTRITION -> MealsScreen(
                         onBack = null,
                         onCreate = { nav.push(Screen.EditMeal(null)) },
-                        onSearchFood = { nav.push(Screen.FoodSearch) },
+                        onSearchFood = { query -> nav.push(Screen.FoodSearch(query)) },
+                        onScan = { nav.push(Screen.FoodSearch(scan = true)) },
                         onEdit = { mealId -> nav.push(Screen.EditMeal(mealId)) },
                         onAmount = { mealId -> nav.push(Screen.MealAmount(mealId)) }
                     )
@@ -285,9 +286,11 @@ private fun AppRoot() {
                     }
                 )
 
-                Screen.FoodSearch -> FoodSearchScreen(
+                is Screen.FoodSearch -> FoodSearchScreen(
                     onBack = { nav.pop() },
-                    onPick = { product -> nav.push(Screen.EditMeal(null, product)) }
+                    onPick = { product -> nav.push(Screen.EditMeal(null, product)) },
+                    initialQuery = screen.query,
+                    scanOnOpen = screen.scan
                 )
 
                 is Screen.MealAmount -> MealAmountScreen(
