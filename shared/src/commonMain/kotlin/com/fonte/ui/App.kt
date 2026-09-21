@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.backhandler.BackHandler
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -35,10 +36,12 @@ import com.fonte.res.ic_home
 import com.fonte.res.ic_meal
 import com.fonte.res.ic_person
 import com.fonte.ui.theme.FonteTheme
+import com.fonte.ui.theme.Look
 
 /** La racine de l'app, la même sur Android et iOS. */
 @Composable
 fun FonteApp() {
+    remember { Look.load() }
     FonteTheme {
         Surface(
             color = MaterialTheme.colorScheme.background,
@@ -340,7 +343,7 @@ private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit) {
                 selected = tab == current,
                 onClick = { onSelect(tab) },
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(tab.label, maxLines = 1) },
+                label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onPrimary,
                     indicatorColor = MaterialTheme.colorScheme.primary,

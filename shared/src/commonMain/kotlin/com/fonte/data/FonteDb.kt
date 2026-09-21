@@ -123,7 +123,9 @@ object Schema {
                 maintenance_mode TEXT,
                 target_updated_at TEXT,
                 macro_split TEXT,
-                onboarding_dismissed INTEGER NOT NULL DEFAULT 0
+                onboarding_dismissed INTEGER NOT NULL DEFAULT 0,
+                appearance TEXT,
+                dynamic_colors INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -189,6 +191,10 @@ object Schema {
         if (oldVersion < 17) addPausedBench(db)
         if (oldVersion < 18) addCloseGripBench(db)
         if (oldVersion < 19) addExerciseKeys(db)
+        if (oldVersion < 20) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN appearance TEXT")
+            db.execSQL("ALTER TABLE profile ADD COLUMN dynamic_colors INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     /**
@@ -465,7 +471,7 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 19
+    private const val VERSION = 20
 
     private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
     private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)

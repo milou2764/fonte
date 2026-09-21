@@ -255,8 +255,13 @@ private fun GoalCard(goal: ExerciseGoal, outlook: Outlook?, onClick: () -> Unit)
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
                 )
+                // Sans série, « 0 % » ne dit rien : le verdict de l'objectif, lui, oriente.
                 Text(
-                    if (goal.reached) S.t("atteint") else "${Math.round(goal.progress * 100)} %",
+                    when {
+                        goal.reached -> S.t("atteint")
+                        goal.bestSet == null -> outlook?.verdict?.label ?: "—"
+                        else -> "${Math.round(goal.progress * 100)} %"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = accent
                 )

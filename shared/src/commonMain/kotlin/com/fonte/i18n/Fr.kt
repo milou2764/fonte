@@ -3,6 +3,12 @@ package com.fonte.i18n
 /** Textes en français — la langue de référence. Généré depuis le code, puis entretenu à la main. */
 object Fr {
     val strings: Map<String, String> = mapOf(
+        "comme_le_systeme" to "Comme le système",
+        "sombre" to "Sombre",
+        "clair" to "Clair",
+        "apparence" to "APPARENCE",
+        "couleurs_du_telephone" to "Couleurs du téléphone",
+        "palette_tiree_du_fond_d_ecran" to "Palette tirée du fond d'écran, à la place de l'orange",
         "chercher_un_plat_ou_un_aliment" to "Chercher un plat ou un aliment",
         "scanner" to "Scanner",
         "chercher_dans_open_food_facts" to "Chercher « {0} » dans Open Food Facts",
@@ -20,10 +26,10 @@ object Fr {
         "tableau_de_prilepin_2" to "Tableau de Prilepin",
         "recherche_youtube" to "Recherche YouTube, toujours à jour",
         "besoins_caloriques_court" to "Maintenance, objectif de masse et macros, calculés depuis ton profil.",
-        "onglet_aujourd_hui" to "Aujourd'hui",
+        "onglet_aujourd_hui" to "Accueil",
         "onglet_seance" to "Séance",
         "onglet_nutrition" to "Nutrition",
-        "onglet_progression" to "Progression",
+        "onglet_progression" to "Progrès",
         "onglet_profil" to "Profil",
         "ce_qui_a_ete_fait_et" to "Ce qui a été fait, et le plan qui guide la suite",
         "suivi_2" to "SUIVI",

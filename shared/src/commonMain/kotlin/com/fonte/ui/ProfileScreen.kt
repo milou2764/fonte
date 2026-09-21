@@ -34,6 +34,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import com.fonte.ui.theme.Look
+import com.fonte.platform.supportsDynamicColors
+import com.fonte.data.Appearance
+import androidx.compose.material3.Switch
 import com.fonte.data.ActivityLevel
 import com.fonte.data.Profile
 import com.fonte.data.Repo
@@ -278,6 +283,48 @@ fun ProfileScreen(onBack: (() -> Unit)?, onWeigh: () -> Unit, onNutrition: () ->
                     }
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton(text = S.t("peser"), onClick = onWeigh)
+                }
+            }
+
+            // L'apparence se change ici et s'applique tout de suite, écran compris.
+            Column {
+                Text(
+                    S.t("apparence"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Appearance.entries.forEach { choice ->
+                        FilterChip(
+                            selected = profile.appearance == choice,
+                            onClick = {
+                                save(profile.copy(appearance = choice))
+                                Look.appearance = choice
+                            },
+                            label = { Text(choice.label) }
+                        )
+                    }
+                }
+                if (supportsDynamicColors) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(S.t("couleurs_du_telephone"), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                S.t("palette_tiree_du_fond_d_ecran"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = profile.dynamicColors,
+                            onCheckedChange = {
+                                save(profile.copy(dynamicColors = it))
+                                Look.dynamicColors = it
+                            }
+                        )
+                    }
                 }
             }
 

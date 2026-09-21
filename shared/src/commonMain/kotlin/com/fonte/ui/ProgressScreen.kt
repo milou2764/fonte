@@ -71,7 +71,7 @@ fun ProgressScreen(
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
     ) {
-        TopBar(title = S.t("onglet_progression"), subtitle = S.t("ce_qui_a_ete_fait_et"))
+        TopBar(title = S.t("progression_2").lowercase().replaceFirstChar { it.uppercase() }, subtitle = S.t("ce_qui_a_ete_fait_et"))
         Column(Modifier.padding(horizontal = 20.dp)) {
             Spacer(Modifier.height(10.dp))
             SectionHeading(S.t("suivi_2"))

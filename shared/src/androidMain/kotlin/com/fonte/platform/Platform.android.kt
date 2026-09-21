@@ -80,3 +80,24 @@ actual fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): (
 }
 
 actual fun systemLanguage(): String = java.util.Locale.getDefault().language
+
+actual val supportsDynamicColors: Boolean get() = android.os.Build.VERSION.SDK_INT >= 31
+
+@androidx.compose.runtime.Composable
+actual fun dynamicColorScheme(dark: Boolean): androidx.compose.material3.ColorScheme? {
+    if (android.os.Build.VERSION.SDK_INT < 31) return null
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return if (dark) androidx.compose.material3.dynamicDarkColorScheme(context)
+    else androidx.compose.material3.dynamicLightColorScheme(context)
+}
+
+@androidx.compose.runtime.Composable
+actual fun applySystemBars(dark: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.LaunchedEffect(dark) {
+        val window = (view.context as? android.app.Activity)?.window ?: return@LaunchedEffect
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
+    }
+}

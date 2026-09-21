@@ -672,7 +672,8 @@ object Repo {
             """
             SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
                    height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight,
-                   maintenance_mode, target_updated_at, macro_split, onboarding_dismissed
+                   maintenance_mode, target_updated_at, macro_split, onboarding_dismissed,
+                   appearance, dynamic_colors
             FROM profile WHERE id = 1
             """.trimIndent(),
             null
@@ -695,7 +696,9 @@ object Repo {
                 maintenanceMode = c.getStringOrNull(13)?.let { name -> MaintenanceMode.entries.firstOrNull { it.name == name } },
                 targetUpdatedAt = c.getStringOrNull(14)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 macroSplit = c.getStringOrNull(15)?.let { name -> MacroSplit.entries.firstOrNull { it.name == name } },
-                onboardingDismissed = c.getInt(16) == 1
+                onboardingDismissed = c.getInt(16) == 1,
+                appearance = c.getStringOrNull(17)?.let { name -> Appearance.entries.firstOrNull { it.name == name } } ?: Appearance.SYSTEME,
+                dynamicColors = c.getInt(18) == 1
             )
         }
 
@@ -719,6 +722,8 @@ object Repo {
             put("target_updated_at", profile.targetUpdatedAt?.toString())
             put("macro_split", profile.macroSplit?.name)
             put("onboarding_dismissed", if (profile.onboardingDismissed) 1 else 0)
+            put("appearance", profile.appearance.name)
+            put("dynamic_colors", if (profile.dynamicColors) 1 else 0)
         }
         db.insertOrReplace("profile", values)
     }

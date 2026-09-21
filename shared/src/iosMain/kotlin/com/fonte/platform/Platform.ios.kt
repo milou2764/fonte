@@ -123,3 +123,13 @@ actual fun rememberNotificationPermissionRequest(onResult: (Boolean) -> Unit): (
 
 actual fun systemLanguage(): String =
     (NSLocale.preferredLanguages.firstOrNull() as? String) ?: "fr"
+
+actual val supportsDynamicColors: Boolean get() = false
+
+@androidx.compose.runtime.Composable
+actual fun dynamicColorScheme(dark: Boolean): androidx.compose.material3.ColorScheme? = null
+
+@androidx.compose.runtime.Composable
+actual fun applySystemBars(dark: Boolean) {
+    // La barre d'état iOS suit la couleur de fond de la vue Compose ; rien à forcer.
+}

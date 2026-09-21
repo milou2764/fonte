@@ -3,6 +3,12 @@ package com.fonte.i18n
 /** English texts. Keys missing here fall back to French. */
 object En {
     val strings: Map<String, String> = mapOf(
+        "comme_le_systeme" to "Follow the system",
+        "sombre" to "Dark",
+        "clair" to "Light",
+        "apparence" to "APPEARANCE",
+        "couleurs_du_telephone" to "Phone colours",
+        "palette_tiree_du_fond_d_ecran" to "Palette taken from the wallpaper, instead of the orange",
         "chercher_un_plat_ou_un_aliment" to "Search a meal or a food",
         "scanner" to "Scan",
         "chercher_dans_open_food_facts" to "Search \"{0}\" in Open Food Facts",
@@ -20,7 +26,7 @@ object En {
         "tableau_de_prilepin_2" to "Prilepin's table",
         "recherche_youtube" to "YouTube search, always up to date",
         "besoins_caloriques_court" to "Maintenance, weight goal and macros, computed from your profile.",
-        "onglet_aujourd_hui" to "Today",
+        "onglet_aujourd_hui" to "Home",
         "onglet_seance" to "Session",
         "onglet_nutrition" to "Nutrition",
         "onglet_progression" to "Progress",

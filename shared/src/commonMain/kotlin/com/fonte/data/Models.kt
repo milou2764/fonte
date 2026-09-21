@@ -256,6 +256,13 @@ enum class Sex(val label: String) {
     AUTRE(S.t("autre"))
 }
 
+/** Le thème choisi par l'usager. */
+enum class Appearance(val label: String) {
+    SYSTEME(S.t("comme_le_systeme")),
+    SOMBRE(S.t("sombre")),
+    CLAIR(S.t("clair"))
+}
+
 data class Profile(
     val birthDate: LocalDate? = null,
     val sex: Sex? = null,
@@ -280,7 +287,11 @@ data class Profile(
     /** Répartition choisie ; null = celle recommandée pour l'objectif. */
     val macroSplit: MacroSplit? = null,
     /** L'usager a demandé à ne plus voir la carte « Bien démarrer » sur l'accueil. */
-    val onboardingDismissed: Boolean = false
+    val onboardingDismissed: Boolean = false,
+    /** Sombre, clair, ou comme le système. */
+    val appearance: Appearance = Appearance.SYSTEME,
+    /** Couleurs tirées du fond d'écran (Android 12+), à la place de l'orange de Fonte. */
+    val dynamicColors: Boolean = false
 ) {
     val age: Int?
         get() = birthDate?.let { yearsBetween(it, today()) }
