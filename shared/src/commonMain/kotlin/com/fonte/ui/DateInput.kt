@@ -49,9 +49,17 @@ fun DateInput(
     )
 }
 
-/** « 14051996 » → date, ou null tant que les huit chiffres ne font pas une date. */
-fun dateFromDigits(digits: String): LocalDate? =
-    if (digits.length != 8) null else parseFrDate("${digits.substring(0, 2)}/${digits.substring(2, 4)}/${digits.substring(4)}")
+/**
+ * « 14051996 » → date, ou null tant que les huit chiffres ne font pas une date
+ * plausible : entre 1900 et cent ans après aujourd'hui, pour qu'une frappe au
+ * milieu du champ ne fabrique pas un âge de −3 000 ans.
+ */
+fun dateFromDigits(digits: String): LocalDate? {
+    if (digits.length != 8) return null
+    val year = digits.substring(4).toIntOrNull() ?: return null
+    if (year < 1900 || year > com.fonte.data.today().year + 100) return null
+    return parseFrDate("${digits.substring(0, 2)}/${digits.substring(2, 4)}/${digits.substring(4)}")
+}
 
 fun LocalDate.toDigits(): String = formatFr("ddMMyyyy")
 

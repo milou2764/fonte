@@ -87,7 +87,14 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                     if (parsed != null || digits.isEmpty()) save(profile.copy(birthDate = parsed))
                 },
                 label = "Date de naissance",
-                supportingText = { profile.age?.let { Text("$it ans") } },
+                supportingText = {
+                    val parsed = dateFromDigits(dateDigits)
+                    when {
+                        parsed != null -> profile.age?.let { Text("$it ans") }
+                        dateDigits.length == 8 -> Text("Cette date n'est pas valable.")
+                        else -> null
+                    }
+                },
                 isError = dateDigits.length == 8 && dateFromDigits(dateDigits) == null,
                 modifier = Modifier.fillMaxWidth()
             )

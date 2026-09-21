@@ -12,5 +12,6 @@ class DateInputTest {
         assertEquals(LocalDate(1996, 5, 14), dateFromDigits("14051996"))
         assertNull(dateFromDigits("1405199"))          // incomplet
         assertNull(dateFromDigits("31021996"))         // 31 février
+        assertNull(dateFromDigits("14095199"))         // année absurde
     }
 }
