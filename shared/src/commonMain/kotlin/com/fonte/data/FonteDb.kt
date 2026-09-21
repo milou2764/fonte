@@ -198,15 +198,16 @@ object Schema {
         }
         if (oldVersion < 21) createPrAttempts(db)
         if (oldVersion < 22) {
-            addRemedyExercises(db)
+            addRemedyExercises(db, listOf(Catalogue.DEAD_HANG, Catalogue.PAUSED_PULL_UP, Catalogue.NEGATIVE_PULL_UP, Catalogue.FACE_PULL))
             db.execSQL("ALTER TABLE program_item ADD COLUMN remedy TEXT")
             db.execSQL("ALTER TABLE program_item ADD COLUMN remedy_until INTEGER")
         }
+        if (oldVersion < 23) addRemedyExercises(db, listOf(Catalogue.PAUSED_SQUAT, Catalogue.PAUSED_DEADLIFT, Catalogue.RACK_PULL, Catalogue.PAUSED_PUSH_UP))
     }
 
-    /** v21 → v22 : les exercices qui servent de remède après une tentative de record manquée. */
-    private fun addRemedyExercises(db: Db) {
-        for (key in listOf(Catalogue.DEAD_HANG, Catalogue.PAUSED_PULL_UP, Catalogue.NEGATIVE_PULL_UP, Catalogue.FACE_PULL)) {
+    /** v21 → v22 puis v23 : les exercices qui servent de remède après une tentative de record manquée. */
+    private fun addRemedyExercises(db: Db, keys: List<String>) {
+        for (key in keys) {
             val entry = Catalogue.entry(key)!!
             // Un exercice déjà créé par l'usager sous ce nom est adopté, comme au passage en v19.
             db.execSQL(
@@ -518,7 +519,7 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 22
+    private const val VERSION = 23
 
     private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
     private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)

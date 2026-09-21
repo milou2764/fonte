@@ -53,6 +53,10 @@ object Catalogue {
     const val PAUSED_PULL_UP = "paused_pull_up"
     const val NEGATIVE_PULL_UP = "negative_pull_up"
     const val FACE_PULL = "face_pull"
+    const val PAUSED_SQUAT = "paused_squat"
+    const val PAUSED_DEADLIFT = "paused_deadlift"
+    const val RACK_PULL = "rack_pull"
+    const val PAUSED_PUSH_UP = "paused_push_up"
 
     val ENTRIES: List<Entry> = listOf(
         Entry(BENCH_PRESS, Muscle.PECTORAUX, Equipment.BARRE),
@@ -93,7 +97,11 @@ object Catalogue {
         Entry(DEAD_HANG, Muscle.DOS, Equipment.CORPS),
         Entry(PAUSED_PULL_UP, Muscle.DOS, Equipment.CORPS),
         Entry(NEGATIVE_PULL_UP, Muscle.DOS, Equipment.CORPS),
-        Entry(FACE_PULL, Muscle.EPAULES, Equipment.POULIE)
+        Entry(FACE_PULL, Muscle.EPAULES, Equipment.POULIE),
+        Entry(PAUSED_SQUAT, Muscle.QUADRICEPS, Equipment.BARRE),
+        Entry(PAUSED_DEADLIFT, Muscle.DOS, Equipment.BARRE),
+        Entry(RACK_PULL, Muscle.DOS, Equipment.BARRE),
+        Entry(PAUSED_PUSH_UP, Muscle.PECTORAUX, Equipment.CORPS)
     )
 
     /** Les exercices dont la « répétition » est une seconde de tenue. */

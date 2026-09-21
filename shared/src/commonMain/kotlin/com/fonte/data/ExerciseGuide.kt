@@ -191,6 +191,26 @@ object ExerciseGuides {
             listOf(S.t("g_face_pull_1"), S.t("g_face_pull_2"), S.t("g_face_pull_3")),
             listOf(S.t("g_face_pull_e1"), S.t("g_face_pull_e2"))
         ),
+        Catalogue.PAUSED_SQUAT to ExerciseGuide(
+            Figure.SQUAT, listOf(Muscle.QUADRICEPS, Muscle.FESSIERS), listOf(Muscle.ISCHIOS, Muscle.DOS, Muscle.ABDOS),
+            listOf(S.t("g_paused_squat_1"), S.t("g_paused_squat_2"), S.t("g_paused_squat_3")),
+            listOf(S.t("g_paused_squat_e1"), S.t("g_paused_squat_e2"))
+        ),
+        Catalogue.PAUSED_DEADLIFT to ExerciseGuide(
+            Figure.DEADLIFT, listOf(Muscle.DOS, Muscle.ISCHIOS, Muscle.FESSIERS), listOf(Muscle.QUADRICEPS, Muscle.ABDOS),
+            listOf(S.t("g_paused_dl_1"), S.t("g_paused_dl_2"), S.t("g_paused_dl_3")),
+            listOf(S.t("g_paused_dl_e1"), S.t("g_paused_dl_e2"))
+        ),
+        Catalogue.RACK_PULL to ExerciseGuide(
+            Figure.DEADLIFT, listOf(Muscle.DOS, Muscle.FESSIERS), listOf(Muscle.ISCHIOS),
+            listOf(S.t("g_rack_pull_1"), S.t("g_rack_pull_2"), S.t("g_rack_pull_3")),
+            listOf(S.t("g_rack_pull_e1"), S.t("g_rack_pull_e2"))
+        ),
+        Catalogue.PAUSED_PUSH_UP to ExerciseGuide(
+            Figure.PUSHUP, listOf(Muscle.PECTORAUX), listOf(Muscle.TRICEPS, Muscle.EPAULES, Muscle.ABDOS),
+            listOf(S.t("g_paused_pu_1"), S.t("g_paused_pu_2"), S.t("g_paused_pu_3")),
+            listOf(S.t("g_paused_pu_e1"), S.t("g_paused_pu_e2"))
+        ),
         Catalogue.BARBELL_ROW to ExerciseGuide(
             Figure.ROW, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(

@@ -54,7 +54,7 @@ object Remedy {
      * répétitions se travaille en fractions de la cible ; un record de charge en
      * fractions de la charge.
      */
-    fun lines(failure: FailureType, family: Warmup.Family, targetReps: Int, targetWeight: Double, repsRecord: Boolean): List<RemedyLine> {
+    fun lines(failure: FailureType, family: Warmup.Family, targetReps: Int, targetWeight: Double, repsRecord: Boolean, key: String? = null): List<RemedyLine> {
         fun target(fraction: Double, sets: Int, reps: Int, rest: Int = 120): RemedyLine =
             if (repsRecord) RemedyLine(null, true, sets, maxOf(3, Math.round(targetReps * fraction).toInt()), targetWeight.takeIf { it > 0 }, rest)
             else RemedyLine(null, true, sets, reps, plateRound(targetWeight * fraction), rest)
@@ -62,6 +62,56 @@ object Remedy {
 
         val hang = ex(Catalogue.DEAD_HANG, 3, 30, rest = 90)
         val plank = ex(Catalogue.PLANK, 3, 40, rest = 60)
+
+        // Les mouvements de référence ont leurs remèdes propres ; le reste suit la famille.
+        val specific: List<RemedyLine>? = when (key) {
+            Catalogue.BENCH_PRESS -> when (failure) {
+                FailureType.MUSCLE_PRINCIPAL -> listOf(target(0.75, 5, 5), ex(Catalogue.DUMBBELL_BENCH_PRESS, 3, 10))
+                FailureType.MAILLON_FAIBLE -> listOf(ex(Catalogue.CLOSE_GRIP_BENCH_PRESS, 3, 8, rest = 120), ex(Catalogue.OVERHEAD_PRESS, 3, 8, rest = 120))
+                FailureType.PREHENSION -> listOf(ex(Catalogue.CLOSE_GRIP_BENCH_PRESS, 3, 8, rest = 120), hang)
+                FailureType.BLOCAGE -> listOf(ex(Catalogue.PAUSED_BENCH_PRESS, 4, 3, rest = 150), ex(Catalogue.CLOSE_GRIP_BENCH_PRESS, 3, 6, rest = 120))
+                FailureType.AMPLITUDE -> listOf(ex(Catalogue.PAUSED_BENCH_PRESS, 4, 4, rest = 150), ex(Catalogue.DUMBBELL_BENCH_PRESS, 3, 10))
+                FailureType.TECHNIQUE -> listOf(ex(Catalogue.PAUSED_BENCH_PRESS, 3, 5, rest = 120), plank)
+                FailureType.SOUFFLE -> listOf(target(0.65, 3, 8, rest = 60))
+                FailureType.NERVEUX -> listOf(target(0.9, 2, 2, rest = 180))
+                else -> emptyList()
+            }
+            Catalogue.SQUAT -> when (failure) {
+                FailureType.MUSCLE_PRINCIPAL -> listOf(target(0.75, 5, 5, rest = 150), ex(Catalogue.LEG_PRESS, 3, 10))
+                FailureType.MAILLON_FAIBLE -> listOf(ex(Catalogue.ROMANIAN_DEADLIFT, 3, 8, rest = 120), plank)
+                FailureType.PREHENSION -> listOf(ex(Catalogue.PAUSED_SQUAT, 3, 3, rest = 150), plank)
+                FailureType.BLOCAGE -> listOf(ex(Catalogue.PAUSED_SQUAT, 4, 3, rest = 150), ex(Catalogue.LEG_PRESS, 3, 8))
+                FailureType.AMPLITUDE -> listOf(ex(Catalogue.PAUSED_SQUAT, 4, 4, rest = 150), ex(Catalogue.LUNGES, 3, 8))
+                FailureType.TECHNIQUE -> listOf(ex(Catalogue.PAUSED_SQUAT, 3, 5, rest = 150), ex(Catalogue.HIP_THRUST, 3, 8))
+                FailureType.SOUFFLE -> listOf(target(0.65, 3, 8, rest = 60))
+                FailureType.NERVEUX -> listOf(target(0.9, 2, 2, rest = 180))
+                else -> emptyList()
+            }
+            Catalogue.DEADLIFT -> when (failure) {
+                FailureType.MUSCLE_PRINCIPAL -> listOf(target(0.7, 4, 4, rest = 150), ex(Catalogue.ROMANIAN_DEADLIFT, 3, 8, rest = 120))
+                FailureType.MAILLON_FAIBLE -> listOf(ex(Catalogue.ROMANIAN_DEADLIFT, 3, 8, rest = 120), plank)
+                FailureType.PREHENSION -> listOf(hang, ex(Catalogue.DUMBBELL_ROW, 3, 8))
+                FailureType.BLOCAGE -> listOf(ex(Catalogue.PAUSED_DEADLIFT, 4, 3, rest = 150), ex(Catalogue.RACK_PULL, 3, 3, rest = 150))
+                FailureType.AMPLITUDE -> listOf(ex(Catalogue.RACK_PULL, 3, 3, rest = 150), ex(Catalogue.HIP_THRUST, 3, 8))
+                FailureType.TECHNIQUE -> listOf(ex(Catalogue.PAUSED_DEADLIFT, 3, 3, rest = 150), plank)
+                FailureType.SOUFFLE -> listOf(target(0.6, 3, 5, rest = 90))
+                FailureType.NERVEUX -> listOf(target(0.85, 2, 1, rest = 180))
+                else -> emptyList()
+            }
+            Catalogue.PUSH_UPS -> when (failure) {
+                FailureType.MUSCLE_PRINCIPAL -> listOf(target(0.6, 5, 5), ex(Catalogue.DUMBBELL_BENCH_PRESS, 3, 10))
+                FailureType.MAILLON_FAIBLE -> listOf(plank, ex(Catalogue.TRICEPS_PUSHDOWN, 3, 12))
+                FailureType.PREHENSION -> listOf(ex(Catalogue.PAUSED_PUSH_UP, 3, 5), plank)
+                FailureType.BLOCAGE -> listOf(ex(Catalogue.PAUSED_PUSH_UP, 4, 5), ex(Catalogue.CLOSE_GRIP_BENCH_PRESS, 3, 8, rest = 120))
+                FailureType.AMPLITUDE -> listOf(ex(Catalogue.PAUSED_PUSH_UP, 4, 5), ex(Catalogue.DUMBBELL_BENCH_PRESS, 3, 10))
+                FailureType.TECHNIQUE -> listOf(plank, ex(Catalogue.PAUSED_PUSH_UP, 3, 5))
+                FailureType.SOUFFLE -> listOf(target(0.7, 3, 8, rest = 60))
+                FailureType.NERVEUX -> listOf(target(0.85, 2, 2, rest = 180))
+                else -> emptyList()
+            }
+            else -> null
+        }
+        if (specific != null) return specific
         return when (family) {
             Warmup.Family.PULL -> when (failure) {
                 FailureType.MUSCLE_PRINCIPAL -> listOf(target(0.6, 5, 5), ex(Catalogue.LAT_PULLDOWN, 3, 10))
@@ -144,7 +194,7 @@ object Remedy {
         if (!applies(failure)) return null
         val family = Warmup.familyOf(target.key, target.muscle)
         val repsRecord = targetReps >= 6 && (target.equipment == Equipment.CORPS || targetWeight <= 0.0)
-        val lines = lines(failure, family, targetReps, targetWeight, repsRecord)
+        val lines = lines(failure, family, targetReps, targetWeight, repsRecord, target.key)
         if (lines.isEmpty()) return null
 
         val familyDays = program.days.filter { familyOfDay(it, exercises) == family }

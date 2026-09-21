@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.fonte.data.RemedyProposal
+import com.fonte.data.Lifts
 import com.fonte.data.Remedy
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
@@ -70,6 +71,7 @@ fun PrAttemptScreen(
     val best = remember(exerciseId) { Repo.bestSetForOneRm(exerciseId) }
     val last = remember(exerciseId) { Repo.lastPrAttempt(exerciseId) }
     val bodyweight = remember(exerciseId) { Repo.isBodyweight(exerciseId) }
+    val exerciseKey = remember(exerciseId) { Repo.catalogueKey(exerciseId) }
     val family = remember(exerciseId) {
         val exercise = Repo.exercisesByUsage().firstOrNull { it.id == exerciseId }
         Warmup.familyOf(exercise?.key, exercise?.muscle)
@@ -152,7 +154,7 @@ fun PrAttemptScreen(
                 }
 
                 Step.WARMUP -> {
-                    val phases = remember(family, tReps, tWeight) { Warmup.plan(family, bodyweight, tReps ?: 0, tWeight ?: 0.0) }
+                    val phases = remember(family, tReps, tWeight) { Warmup.plan(family, bodyweight, tReps ?: 0, tWeight ?: 0.0, exerciseKey) }
                     SectionHeading(
                         S.t("echauffement"),
                         info = S.t("a_eviter") + "\n\n" + Warmup.avoid()
@@ -190,6 +192,15 @@ fun PrAttemptScreen(
                             Text(S.t("fais_ta_serie"), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
+                    // Les critères d'une rep valable, propres au mouvement : c'est eux qui
+                    // décident où la série s'arrête, pas la fatigue.
+                    SectionHeading(S.t("criteres_d_une_rep_valable"))
+                    Lifts.criteria(exerciseKey).forEach { criterion ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text("✓", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(end = 10.dp))
+                            Text(criterion, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                 }
 
                 Step.RESULT -> {
@@ -216,7 +227,7 @@ fun PrAttemptScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     FailureType.entries.forEach { type ->
-                        FailureRow(type, selected = failure == type, onClick = { failure = type })
+                        FailureRow(type, detail = Lifts.failureDetail(type, exerciseKey), selected = failure == type, onClick = { failure = type })
                     }
                     OutlinedTextField(
                         value = note,
@@ -443,7 +454,7 @@ private fun OutcomeBanner(outcome: AttemptOutcome) {
 }
 
 @Composable
-private fun FailureRow(type: FailureType, selected: Boolean, onClick: () -> Unit) {
+private fun FailureRow(type: FailureType, detail: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(14.dp),
@@ -457,7 +468,7 @@ private fun FailureRow(type: FailureType, selected: Boolean, onClick: () -> Unit
             Column {
                 Text(type.label, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    type.detail,
+                    detail,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
