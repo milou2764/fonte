@@ -82,7 +82,7 @@ fun CalendarScreen(onBack: () -> Unit) {
             .systemBarsPadding()
     ) {
         TopBar(
-            title = "Calendrier",
+            title = "Carnet de suivi",
             subtitle = "Jours d'entraînement, volume et intensité",
             onBack = onBack
         )

@@ -228,7 +228,7 @@ fun HomeScreen(
         BigAction(
             icon = Res.drawable.ic_calendar,
             tint = Color(0xFFE28FA8),
-            title = "Calendrier",
+            title = "Carnet de suivi",
             subtitle = state.calendarLabel ?: "Volume et intensité, jour par jour",
             onClick = onCalendar
         )
