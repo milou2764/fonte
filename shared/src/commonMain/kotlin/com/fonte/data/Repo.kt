@@ -531,6 +531,28 @@ object Repo {
     }
 
     /**
+     * Quand le poids visé sera atteint si la cible calorique est tenue chaque jour :
+     * depuis la dernière pesée, à la vitesse choisie (vitesse en % ou écart libre).
+     * Null sans poids visé, sans pesée, ou si la cible ne va pas dans le bon sens.
+     */
+    fun goalWeightArrival(): GoalWeightArrival? {
+        val profile = profile()
+        val goal = profile.goalWeight ?: return null
+        val latest = latestWeight() ?: return null
+        val kgPerWeek = when {
+            profile.massGoal == MassGoal.MAINTENIR || profile.massGoal == null -> return null
+            profile.customDelta != null -> profile.customDelta * 7.0 / Nutrition.KCAL_PER_KG
+            profile.ratePct != null -> latest.weight * profile.ratePct / 100.0
+            else -> return null
+        }
+        val remaining = goal - latest.weight
+        if (kgPerWeek == 0.0 || Math.signum(remaining) != Math.signum(kgPerWeek)) return null
+        val weeks = Math.ceil(Math.abs(remaining) / Math.abs(kgPerWeek)).toInt()
+        val from = parseIsoDate(latest.day) ?: localToday()
+        return GoalWeightArrival(goalKg = goal, currentKg = latest.weight, weeks = weeks, date = from.plusWeeks(weeks.toLong()))
+    }
+
+    /**
      * Bilan des [Nutrition.CHECKIN_DAYS] derniers jours, seulement sous objectif de
      * masse avec une cible calorique : sans cible, il n'y a rien à ajuster.
      */

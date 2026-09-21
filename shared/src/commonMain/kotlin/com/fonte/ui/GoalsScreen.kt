@@ -347,9 +347,9 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
 
     var weightText by remember { mutableStateOf(existing?.targetWeight?.let { fmtWeight(it) } ?: "") }
     var repsText by remember { mutableStateOf(existing?.targetReps?.toString() ?: "") }
-    var dateText by remember { mutableStateOf(existing?.targetDate?.formatFr(GoalDateFmt) ?: "") }
+    var dateDigits by remember { mutableStateOf(existing?.targetDate?.toDigits() ?: "") }
     var confirmDelete by remember { mutableStateOf(false) }
-    val targetDate = runCatching { parseFrDate(dateText) }.getOrNull()
+    val targetDate = dateFromDigits(dateDigits)
 
     val weight = weightText.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
     val reps = repsText.toIntOrNull()?.takeIf { it > 0 }
@@ -443,29 +443,19 @@ fun EditGoalScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(20.dp))
-            OutlinedTextField(
-                value = dateText,
-                onValueChange = { raw ->
-                    val digits = raw.filter { it.isDigit() }.take(8)
-                    dateText = buildString {
-                        digits.forEachIndexed { i, c ->
-                            if (i == 2 || i == 4) append('/')
-                            append(c)
-                        }
-                    }
-                },
-                label = { Text("Date cible") },
-                placeholder = { Text("JJ/MM/AAAA · facultatif") },
+            DateInput(
+                digits = dateDigits,
+                onDigits = { dateDigits = it },
+                label = "Date cible",
+                placeholder = "JJ/MM/AAAA · facultatif",
                 supportingText = {
                     Text(
                         if (targetDate != null) "L'app jugera si c'est réaliste à ton niveau."
                         else "Sans date, l'app estime combien de semaines il faudrait."
                     )
                 },
-                isError = dateText.length == 10 && targetDate == null,
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                isError = dateDigits.length == 8 && targetDate == null,
+                imeAction = ImeAction.Done,
                 modifier = Modifier.fillMaxWidth()
             )
             val repChips = remember(longest) { repTargets(longest?.reps) }

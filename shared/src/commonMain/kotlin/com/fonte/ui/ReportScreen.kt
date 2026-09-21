@@ -169,24 +169,15 @@ private fun DateField(
     modifier: Modifier = Modifier,
     onDate: (LocalDate) -> Unit
 ) {
-    var text by remember(date) { mutableStateOf(date.formatFr(DateFmt)) }
+    var digits by remember(date) { mutableStateOf(date.toDigits()) }
 
-    OutlinedTextField(
-        value = text,
-        onValueChange = { raw ->
-            val digits = raw.filter { it.isDigit() }.take(8)
-            text = buildString {
-                digits.forEachIndexed { index, c ->
-                    if (index == 2 || index == 4) append('/')
-                    append(c)
-                }
-            }
-            runCatching { parseFrDate(text) }.getOrNull()?.let(onDate)
+    DateInput(
+        digits = digits,
+        onDigits = { d ->
+            digits = d
+            dateFromDigits(d)?.let(onDate)
         },
-        label = { Text(label) },
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        label = label,
         modifier = modifier
     )
 }

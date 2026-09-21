@@ -33,6 +33,16 @@ data class Checkin(
     val adjust: Boolean get() = suggestedDelta != 0
 }
 
+/** Le poids visé, ce qu'il reste à faire, et la date d'arrivée si la cible est tenue. */
+data class GoalWeightArrival(val goalKg: Double, val currentKg: Double, val weeks: Int, val date: kotlinx.datetime.LocalDate) {
+    val remainingKg: Double get() = Math.round((goalKg - currentKg) * 10) / 10.0
+
+    /** « 76 kg vers le 23 octobre 2026 (−3,1 kg) » */
+    val label: String
+        get() = "${fmtWeight(goalKg)} kg vers le ${date.formatFr("d MMMM yyyy")} " +
+            "(${if (remainingKg > 0) "+" else ""}${fmtWeight(remainingKg)} kg)"
+}
+
 /** Ce qui alimente la maintenance : la formule, ou l'observation quand elle est fiable. */
 enum class MaintenanceMode(val label: String) { FORMULE("Formule"), OBSERVEE("Observée") }
 

@@ -48,7 +48,7 @@ private const val DateFmt = "dd/MM/yyyy"
 @Composable
 fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Unit, onStart: () -> Unit) {
     var profile by remember { mutableStateOf(Repo.profile()) }
-    var dateText by remember { mutableStateOf(profile.birthDate?.formatFr(DateFmt) ?: "") }
+    var dateDigits by remember { mutableStateOf(profile.birthDate?.toDigits() ?: "") }
     var calorieText by remember { mutableStateOf(profile.calorieGoal?.toString() ?: "") }
     var proteinText by remember { mutableStateOf(profile.proteinGoal?.let { fmtWeight(it) } ?: "") }
     var fatText by remember { mutableStateOf(profile.fatGoal?.let { fmtWeight(it) } ?: "") }
@@ -56,6 +56,7 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
     var heightText by remember { mutableStateOf(profile.heightCm?.let { fmtWeight(it) } ?: "") }
     var bodyFatText by remember { mutableStateOf(profile.bodyFat?.let { fmtWeight(it) } ?: "") }
     val latestWeight = remember { Repo.latestWeight() }
+    val arrival = remember { Repo.goalWeightArrival() }
 
     fun save(updated: Profile) {
         profile = updated
@@ -78,25 +79,16 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
         ) {
             Spacer(Modifier.height(2.dp))
 
-            OutlinedTextField(
-                value = dateText,
-                onValueChange = { raw ->
-                    val digits = raw.filter { it.isDigit() }.take(8)
-                    dateText = buildString {
-                        digits.forEachIndexed { i, c ->
-                            if (i == 2 || i == 4) append('/')
-                            append(c)
-                        }
-                    }
-                    val parsed = runCatching { parseFrDate(dateText) }.getOrNull()
-                    if (parsed != null || dateText.isEmpty()) save(profile.copy(birthDate = parsed))
+            DateInput(
+                digits = dateDigits,
+                onDigits = { digits ->
+                    dateDigits = digits
+                    val parsed = dateFromDigits(digits)
+                    if (parsed != null || digits.isEmpty()) save(profile.copy(birthDate = parsed))
                 },
-                label = { Text("Date de naissance") },
-                placeholder = { Text("JJ/MM/AAAA") },
+                label = "Date de naissance",
                 supportingText = { profile.age?.let { Text("$it ans") } },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                isError = dateDigits.length == 8 && dateFromDigits(dateDigits) == null,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -271,6 +263,13 @@ fun ProfileScreen(onBack: () -> Unit, onWeigh: () -> Unit, onNutrition: () -> Un
                             ?: "Aucune pesée enregistrée",
                         style = MaterialTheme.typography.bodyLarge
                     )
+                    arrival?.let {
+                        Text(
+                            "Objectif ${it.label}, si la cible calorique est tenue chaque jour.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     PrimaryButton(text = "Peser", onClick = onWeigh)
                 }

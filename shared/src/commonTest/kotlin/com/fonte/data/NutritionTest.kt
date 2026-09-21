@@ -251,3 +251,14 @@ class MacroSplitTest {
         assertTrue(m.proteinPct + m.fatPct + m.carbsPct in 98..102)
     }
 }
+
+class GoalWeightArrivalTest {
+    @Test
+    fun `arrival label reads the goal, the date and what remains`() {
+        val a = GoalWeightArrival(goalKg = 76.0, currentKg = 79.1, weeks = 6, date = LocalDate(2026, 10, 23))
+        assertEquals(-3.1, a.remainingKg, 1e-9)
+        assertEquals("76 kg vers le 23 octobre 2026 (-3,1 kg)", a.label)
+        val up = GoalWeightArrival(goalKg = 84.0, currentKg = 80.0, weeks = 20, date = LocalDate(2027, 2, 8))
+        assertEquals("84 kg vers le 8 février 2027 (+4 kg)", up.label)
+    }
+}

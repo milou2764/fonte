@@ -76,7 +76,9 @@ private data class HomeState(
     /** Bilan nutrition qui conseille un ajustement, ou null. */
     val checkinHint: String? = null,
     /** « 2 étapes sur 5 · prochaine : Ton programme », ou null quand c'est fini ou masqué. */
-    val startLabel: String? = null
+    val startLabel: String? = null,
+    /** « Objectif 76 kg vers le 23 octobre 2026 (−3,1 kg) », si un poids est visé. */
+    val arrivalLabel: String? = null
 )
 
 @Composable
@@ -122,7 +124,8 @@ fun HomeScreen(
                     "Bilan nutrition : ${if (it.suggestedDelta > 0) "+" else ""}${it.suggestedDelta} kcal/j conseillés"
                 },
                 startLabel = Repo.onboarding().takeIf { !it.complete && !Repo.profile().onboardingDismissed }
-                    ?.let { "${it.label} · prochaine : ${it.next?.step?.title?.lowercase()}" }
+                    ?.let { "${it.label} · prochaine : ${it.next?.step?.title?.lowercase()}" },
+                arrivalLabel = Repo.goalWeightArrival()?.let { "Objectif ${it.label}" }
             )
         }
     }
@@ -210,7 +213,8 @@ fun HomeScreen(
             icon = Res.drawable.ic_scale,
             tint = Color(0xFFE9C46A),
             title = "Peser",
-            subtitle = state.weight?.let { "Dernière pesée : ${fmtWeight(it.weight)} kg" }
+            subtitle = state.arrivalLabel
+                ?: state.weight?.let { "Dernière pesée : ${fmtWeight(it.weight)} kg" }
                 ?: "Suivre l'évolution du poids",
             onClick = onWeigh
         )
