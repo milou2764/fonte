@@ -197,6 +197,27 @@ object Schema {
             db.execSQL("ALTER TABLE profile ADD COLUMN dynamic_colors INTEGER NOT NULL DEFAULT 0")
         }
         if (oldVersion < 21) createPrAttempts(db)
+        if (oldVersion < 22) {
+            addRemedyExercises(db)
+            db.execSQL("ALTER TABLE program_item ADD COLUMN remedy TEXT")
+            db.execSQL("ALTER TABLE program_item ADD COLUMN remedy_until INTEGER")
+        }
+    }
+
+    /** v21 → v22 : les exercices qui servent de remède après une tentative de record manquée. */
+    private fun addRemedyExercises(db: Db) {
+        for (key in listOf(Catalogue.DEAD_HANG, Catalogue.PAUSED_PULL_UP, Catalogue.NEGATIVE_PULL_UP, Catalogue.FACE_PULL)) {
+            val entry = Catalogue.entry(key)!!
+            // Un exercice déjà créé par l'usager sous ce nom est adopté, comme au passage en v19.
+            db.execSQL(
+                "UPDATE exercise SET catalogue_key = ?, muscle = COALESCE(muscle, ?), equipment = COALESCE(equipment, ?) WHERE catalogue_key IS NULL AND name = ? COLLATE NOCASE",
+                arrayOf(key, entry.muscle.name, entry.equipment.name, Catalogue.frenchName(key))
+            )
+            db.execSQL(
+                "INSERT OR IGNORE INTO exercise (name, muscle, equipment, catalogue_key) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM exercise WHERE catalogue_key = ?)",
+                arrayOf(Catalogue.frenchName(key), entry.muscle.name, entry.equipment.name, key, key)
+            )
+        }
     }
 
     /** v20 → v21 : les tentatives de record, avec leur cause d'arrêt. */
@@ -438,6 +459,8 @@ object Schema {
                 weight      REAL,
                 rest_seconds INTEGER,
                 amrap       INTEGER NOT NULL DEFAULT 0,
+                remedy      TEXT,
+                remedy_until INTEGER,
                 CHECK (percent_1rm IS NULL OR weight IS NULL)
             )
             """.trimIndent()
@@ -495,7 +518,7 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 21
+    private const val VERSION = 22
 
     private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
     private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)

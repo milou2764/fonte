@@ -536,9 +536,17 @@ data class ProgramItem(
     /** Dernière série au maximum de répétitions propres. */
     val amrap: Boolean = false,
     /** Phase du cycle en cours ; elle module séries, reps et charge sans toucher la ligne stockée. */
-    val phase: Phase = Phase.FORCE
+    val phase: Phase = Phase.FORCE,
+    /** Ligne posée en remède après une tentative de record : « cause|exercice visé ». */
+    val remedy: String? = null,
+    /** Cycle (index) à partir duquel le remède arrive à terme. */
+    val remedyUntil: Int? = null
 ) {
     fun inPhase(phase: Phase): ProgramItem = copy(phase = phase)
+
+    val isRemedy: Boolean get() = remedy != null
+    val remedyFailure: FailureType? get() = remedy?.substringBefore('|')?.let { FailureType.fromKey(it) }
+    val remedyTargetId: Long? get() = remedy?.substringAfter('|', "")?.toLongOrNull()
 
     /**
      * La série au max n'a de sens que sur une charge qui compte : sous 70 % du 1RM,
@@ -569,11 +577,18 @@ data class ProgramItem(
      * charge libre — la récupération va aux mouvements visés.
      */
     val effectiveSets: Int
-        get() = when (phase) {
+        get() = when {
+            // Un remède se fait tel quel : sa dose est celle qui soigne la cause.
+            isRemedy -> sets
+            else -> when (phase) {
             Phase.FORCE -> sets
             Phase.VOLUME -> volumePrescription?.sets ?: if (loadKind == LoadKind.LIBRE && !amrap) maxOf(2, sets - 1) else sets
             Phase.DECHARGE -> maxOf(1, (sets * 2 + 2) / 3)
+            }
         }
+
+    /** Vrai si la « répétition » est une seconde de tenue (suspension, gainage). */
+    val timed: Boolean get() = exerciseKey in Catalogue.TIMED
 
     /**
      * Répétitions par série dans la phase : celles de la dose de la zone en volume,
@@ -606,7 +621,7 @@ data class ProgramItem(
 
     /** « 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min · dernière au max » */
     val prescriptionLabel: String
-        get() = (if (phase != Phase.FORCE) "${phase.label} · " else "") +
+        get() = (if (phase != Phase.FORCE && !isRemedy) "${phase.label} · " else "") +
             "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
             (if (effectiveAmrap) S.t("derniere_au_max_rir_12") else "") +
             (if (loadKind == LoadKind.POURCENT && strength?.systemBased == true) S.t("corps_compris_suit_tes_pesees") else "")
@@ -618,8 +633,8 @@ data class ProgramItem(
             else -> LoadKind.LIBRE
         }
 
-    /** « 5 × 4 », dans la phase en cours. */
-    val volumeLabel: String get() = "$effectiveSets × $effectiveReps"
+    /** « 5 × 4 », dans la phase en cours ; « 3 × 30 s » pour une tenue. */
+    val volumeLabel: String get() = "$effectiveSets × $effectiveReps" + if (timed) " s" else ""
 
     /** La masse à charger, quand elle est connue (négative = assistance, 0 = poids du corps). */
     val resolvedWeight: Double?

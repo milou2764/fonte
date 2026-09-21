@@ -30,6 +30,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.fonte.data.RemedyProposal
+import com.fonte.data.Remedy
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import com.fonte.data.WarmupPhase
 import com.fonte.data.Warmup
 import androidx.compose.ui.text.style.TextDecoration
@@ -72,6 +76,9 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
     var resultReps by remember { mutableStateOf("") }
     var failure by remember { mutableStateOf<FailureType?>(null) }
     var note by remember { mutableStateOf("") }
+    // Après l'enregistrement : la proposition d'adapter le programme actif, s'il y en a une.
+    var proposal by remember { mutableStateOf<RemedyProposal?>(null) }
+    var painNotice by remember { mutableStateOf(false) }
 
     val tWeight = targetWeight.replace(',', '.').toDoubleOrNull()
     val tReps = targetReps.toIntOrNull()
@@ -230,12 +237,45 @@ fun PrAttemptScreen(exerciseId: Long, onBack: () -> Unit, onDone: () -> Unit) {
                     onClick = {
                         Repo.addPrAttempt(exerciseId, tReps!!, tWeight!!, rReps!!, rWeight!!, failure, note)
                         toast(S.t("tentative_enregistree"))
-                        onDone()
+                        val missed = outcome != AttemptOutcome.BATTU
+                        when {
+                            missed && failure == FailureType.DOULEUR && Repo.activeProgram() != null -> painNotice = true
+                            missed -> {
+                                val p = Repo.remedyProposal(exerciseId, failure, tReps, tWeight)
+                                if (p != null) proposal = p else onDone()
+                            }
+                            else -> onDone()
+                        }
                     }
                 )
             }
             Spacer(Modifier.height(12.dp))
         }
+    }
+
+    proposal?.let { p ->
+        RemedyDialog(
+            proposal = p,
+            onApply = {
+                Repo.applyRemedy(p)
+                toast(S.t("programme_adapte"))
+                proposal = null
+                onDone()
+            },
+            onSkip = {
+                proposal = null
+                onDone()
+            }
+        )
+    }
+
+    if (painNotice) {
+        AlertDialog(
+            onDismissRequest = { painNotice = false; onDone() },
+            title = { Text(S.t("echec_douleur")) },
+            text = { Text(S.t("remede_douleur")) },
+            confirmButton = { TextButton(onClick = { painNotice = false; onDone() }) { Text(S.t("compris")) } }
+        )
     }
 }
 
@@ -287,6 +327,57 @@ private fun WarmupCard(phase: WarmupPhase, done: Set<String>, keyPrefix: String,
             }
         }
     }
+}
+
+/**
+ * La proposition d'adapter le programme actif après une tentative manquée : chaque
+ * ligne dit quel jour, ce qui est remplacé, par quoi. Appliquer ou passer.
+ */
+@Composable
+private fun RemedyDialog(proposal: RemedyProposal, onApply: () -> Unit, onSkip: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onSkip,
+        title = { Text(S.t("adapter_le_programme")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    S.f("remede_intro", proposal.targetName, proposal.failure.label.lowercase(), Repo.activeProgram()?.name ?: "", Remedy.CYCLES),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                proposal.changes.forEach { change ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(
+                                change.day.title + " · " + (if (change.replaced != null) S.t("remplace") else S.t("ajoute")),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            change.replaced?.let {
+                                Text(
+                                    it.exerciseName + " · " + it.volumeLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textDecoration = TextDecoration.LineThrough
+                                )
+                            }
+                            Text(Remedy.lineLabel(change), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+                Text(
+                    proposal.why,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onApply) { Text(S.t("appliquer")) } },
+        dismissButton = { TextButton(onClick = onSkip) { Text(S.t("pas_maintenant")) } }
+    )
 }
 
 private fun numText(v: Double): String = if (v == 0.0) "0" else fmtWeight(v).replace(',', '.')

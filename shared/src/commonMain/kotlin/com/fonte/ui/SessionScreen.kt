@@ -98,6 +98,8 @@ fun SessionScreen(
     }
     // Après une décharge, les mouvements en % dont la référence date d'avant : à retester.
     val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
+    val expiredRemedies = remember(program) { program?.let { Repo.expiredRemedies(it) }.orEmpty() }
+    val bodyweightIds = remember { Repo.bodyweightExerciseIds() }
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
     // Force de référence par exercice de la séance, pour lire chaque charge en % du 1RM.
     val refs = remember(exercises) { exercises.associate { it.exerciseId to Repo.strengthRef(it.exerciseId) } }
@@ -246,6 +248,14 @@ fun SessionScreen(
                         sets = sets,
                         cycleLabel = if (program.periodized) S.f("cycle", cycle + 1, phase.label) else null
                     )
+                    if (expiredRemedies.isNotEmpty()) {
+                        Text(
+                            S.t("remedes_a_terme"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
                 }
                 items(day.items, key = { "item-${it.id}" }) { item ->
                     val done = item.doneIn(sets)
@@ -256,6 +266,7 @@ fun SessionScreen(
                         ref = refs[item.exerciseId],
                         expanded = item.id in expanded,
                         resting = resting?.takeIf { it.exerciseId == item.exerciseId },
+                        bodyweight = item.exerciseId in bodyweightIds,
                         onLog = { logPrescribed(item, done) },
                         onToggle = { expanded = if (item.id in expanded) expanded - item.id else expanded + item.id },
                         onGuide = { onGuide(item.exerciseId) },
@@ -459,6 +470,7 @@ private fun PrescriptionCard(
     ref: com.fonte.data.StrengthRef?,
     expanded: Boolean,
     resting: Resting?,
+    bodyweight: Boolean,
     onLog: () -> Unit,
     onToggle: () -> Unit,
     onGuide: () -> Unit,
@@ -471,6 +483,7 @@ private fun PrescriptionCard(
         item.resolvedWeight != null -> fmtLoad(item.resolvedWeight!!) to null
         item.loadKind == LoadKind.POURCENT -> S.t("charge_a_choisir") to S.f("pas_de_reference_pour", fmtWeight(item.effectivePercent!!))
         lastFree != null -> fmtLoad(lastFree) to S.t("derniere_charge")
+        bodyweight -> S.t("poids_du_corps") to null
         else -> S.t("charge_libre_2") to null
     }
     val nextIsMax = item.effectiveAmrap && done >= item.effectiveSets - 1 && !complete
@@ -496,7 +509,11 @@ private fun PrescriptionCard(
                         .clickable(onClick = onGuide)
                         .padding(vertical = 2.dp)
                 )
-                if (item.phase != Phase.FORCE) Text(
+                if (item.isRemedy) Text(
+                    S.t("remede"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary
+                ) else if (item.phase != Phase.FORCE) Text(
                     item.phase.label,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -514,7 +531,7 @@ private fun PrescriptionCard(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (nextIsMax) S.t("au_max") else "× ${item.effectiveReps}",
+                            if (nextIsMax) S.t("au_max") else "× ${item.effectiveReps}" + (if (item.timed) " s" else ""),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 3.dp)

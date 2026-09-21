@@ -149,6 +149,43 @@ object Repo {
 
     fun prAttempts(day: String): List<PrAttempt> = prAttemptsBetween(day, day)
 
+    /** La proposition de remède pour le programme actif, ou null s'il n'y a rien à changer. */
+    fun remedyProposal(exerciseId: Long, failure: FailureType?, targetReps: Int, targetWeight: Double): RemedyProposal? {
+        if (!Remedy.applies(failure)) return null
+        val program = activeProgram() ?: return null
+        val exercises = exercisesByUsage().associateBy { it.id }
+        val target = exercises[exerciseId] ?: return null
+        return Remedy.propose(program, target, failure!!, targetReps, targetWeight, exercises, ::exerciseIdByKey)
+    }
+
+    /** Applique la proposition : remplacements et ajouts, marqués remède pour [Remedy.CYCLES] cycles. */
+    fun applyRemedy(proposal: RemedyProposal) {
+        val program = activeProgram() ?: return
+        val until = cycleIndex(program) + Remedy.CYCLES
+        val marker = "${proposal.failure.key}|${proposal.targetExerciseId}"
+        for (change in proposal.changes) {
+            saveProgramItem(
+                dayId = change.day.id,
+                itemId = change.replaced?.id,
+                exerciseId = change.exerciseId,
+                sets = change.line.sets,
+                reps = change.line.reps,
+                percent = null,
+                weight = change.line.weight,
+                restSeconds = change.line.restSeconds,
+                amrap = false,
+                remedy = marker,
+                remedyUntil = until
+            )
+        }
+    }
+
+    /** Les remèdes du programme arrivés à terme au cycle en cours. */
+    fun expiredRemedies(program: Program): List<ProgramItem> {
+        val cycle = cycleIndex(program)
+        return program.days.flatMap { it.items }.filter { it.isRemedy && (it.remedyUntil ?: Int.MAX_VALUE) <= cycle }
+    }
+
     fun prAttemptsBetween(from: String, to: String): List<PrAttempt> =
         db.rawQuery(
             """
@@ -1782,7 +1819,7 @@ object Repo {
     private fun programItems(dayId: Long, refs: Map<Long, StrengthRef>): List<ProgramItem> {
         val sql = """
             SELECT i.id, i.day_id, i.exercise_id, e.name, i.position, i.sets, i.reps, i.percent_1rm, i.weight,
-                   i.rest_seconds, i.amrap
+                   i.rest_seconds, i.amrap, i.remedy, i.remedy_until
             FROM program_item i JOIN exercise e ON e.id = i.exercise_id
             WHERE i.day_id = ? ORDER BY i.position ASC
         """.trimIndent()
@@ -1802,7 +1839,9 @@ object Repo {
                     weight = if (c.isNull(8)) null else c.getDouble(8),
                     strength = refs[exerciseId],
                     restSeconds = if (c.isNull(9)) null else c.getInt(9),
-                    amrap = c.getInt(10) == 1
+                    amrap = c.getInt(10) == 1,
+                    remedy = c.getStringOrNull(11),
+                    remedyUntil = if (c.isNull(12)) null else c.getInt(12)
                 )
             }
         }
@@ -1828,7 +1867,9 @@ object Repo {
         percent: Double?,
         weight: Double?,
         restSeconds: Int? = null,
-        amrap: Boolean = false
+        amrap: Boolean = false,
+        remedy: String? = null,
+        remedyUntil: Int? = null
     ): Long {
         require(percent == null || weight == null) { "charge prescrite deux fois" }
         val values = Values().apply {
@@ -1839,6 +1880,8 @@ object Repo {
             put("weight", weight)
             put("rest_seconds", restSeconds?.takeIf { it > 0 })
             put("amrap", if (amrap) 1 else 0)
+            put("remedy", remedy)
+            put("remedy_until", remedyUntil)
         }
         if (itemId != null) {
             db.update("program_item", values, "id = ?", arrayOf(itemId.toString()))

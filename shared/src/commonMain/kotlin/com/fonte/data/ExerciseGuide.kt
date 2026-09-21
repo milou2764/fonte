@@ -171,6 +171,26 @@ object ExerciseGuides {
             ),
             listOf(S.t("balancement_des_jambes"), S.t("amplitude_coupee_en_bas"), S.t("cou_tendu_pour_passer_le_menton"))
         ),
+        Catalogue.DEAD_HANG to ExerciseGuide(
+            Figure.PULLUP, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
+            listOf(S.t("g_dead_hang_1"), S.t("g_dead_hang_2"), S.t("g_dead_hang_3")),
+            listOf(S.t("g_dead_hang_e1"), S.t("g_dead_hang_e2"))
+        ),
+        Catalogue.PAUSED_PULL_UP to ExerciseGuide(
+            Figure.PULLUP, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
+            listOf(S.t("g_paused_pull_1"), S.t("g_paused_pull_2"), S.t("g_paused_pull_3")),
+            listOf(S.t("g_paused_pull_e1"), S.t("g_paused_pull_e2"))
+        ),
+        Catalogue.NEGATIVE_PULL_UP to ExerciseGuide(
+            Figure.PULLUP, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
+            listOf(S.t("g_negative_pull_1"), S.t("g_negative_pull_2"), S.t("g_negative_pull_3")),
+            listOf(S.t("g_negative_pull_e1"), S.t("g_negative_pull_e2"))
+        ),
+        Catalogue.FACE_PULL to ExerciseGuide(
+            Figure.SEATED_ROW, listOf(Muscle.EPAULES), listOf(Muscle.DOS),
+            listOf(S.t("g_face_pull_1"), S.t("g_face_pull_2"), S.t("g_face_pull_3")),
+            listOf(S.t("g_face_pull_e1"), S.t("g_face_pull_e2"))
+        ),
         Catalogue.BARBELL_ROW to ExerciseGuide(
             Figure.ROW, listOf(Muscle.DOS), listOf(Muscle.BICEPS),
             listOf(

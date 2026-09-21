@@ -49,6 +49,10 @@ object Catalogue {
     const val PLANK = "plank"
     const val CRUNCH = "crunch"
     const val LEG_RAISE = "leg_raise"
+    const val DEAD_HANG = "dead_hang"
+    const val PAUSED_PULL_UP = "paused_pull_up"
+    const val NEGATIVE_PULL_UP = "negative_pull_up"
+    const val FACE_PULL = "face_pull"
 
     val ENTRIES: List<Entry> = listOf(
         Entry(BENCH_PRESS, Muscle.PECTORAUX, Equipment.BARRE),
@@ -85,8 +89,15 @@ object Catalogue {
         Entry(SHRUG, Muscle.DOS, Equipment.HALTERES),
         Entry(PLANK, Muscle.ABDOS, Equipment.CORPS),
         Entry(CRUNCH, Muscle.ABDOS, Equipment.CORPS),
-        Entry(LEG_RAISE, Muscle.ABDOS, Equipment.CORPS)
+        Entry(LEG_RAISE, Muscle.ABDOS, Equipment.CORPS),
+        Entry(DEAD_HANG, Muscle.DOS, Equipment.CORPS),
+        Entry(PAUSED_PULL_UP, Muscle.DOS, Equipment.CORPS),
+        Entry(NEGATIVE_PULL_UP, Muscle.DOS, Equipment.CORPS),
+        Entry(FACE_PULL, Muscle.EPAULES, Equipment.POULIE)
     )
+
+    /** Les exercices dont la « répétition » est une seconde de tenue. */
+    val TIMED: Set<String> = setOf(DEAD_HANG, PLANK)
 
     val KEYS: Set<String> = ENTRIES.map { it.key }.toSet()
 

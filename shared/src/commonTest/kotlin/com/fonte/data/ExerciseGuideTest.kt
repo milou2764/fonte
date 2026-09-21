@@ -28,7 +28,7 @@ class ExerciseGuideTest {
     @Test
     fun `user exercises have no guide`() {
         assertNull(ExerciseGuides.forKey(null))
-        assertNull(ExerciseGuides.forKey("face_pull"))
+        assertNull(ExerciseGuides.forKey("pistol_squat"))
         assertEquals("Quadriceps, Fessiers · secondaires : ischios, dos, abdos", ExerciseGuides.forKey(Catalogue.SQUAT)!!.musclesLabel)
     }
 }
@@ -61,7 +61,7 @@ class CatalogueTest {
         assertEquals(Catalogue.BENCH_PRESS, Catalogue.keyForName("développé couché"))
         assertEquals(Catalogue.BENCH_PRESS, Catalogue.keyForName("Bench press"))
         assertEquals(Catalogue.HAMMER_CURL, Catalogue.keyForName("Hammer curl"))
-        assertNull(Catalogue.keyForName("Face pull"))
+        assertNull(Catalogue.keyForName("Pistol squat"))
         assertNull(Catalogue.keyForName("  "))
     }
 }

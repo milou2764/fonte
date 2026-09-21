@@ -622,6 +622,14 @@ private fun ItemRow(item: ProgramItem, onClick: () -> Unit, onMenu: () -> Unit) 
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
+                if (item.isRemedy) {
+                    Text(
+                        (item.remedyUntil?.let { S.f("remede_jusqu_au_cycle", it + 1) } ?: S.t("remede")).uppercase() +
+                            (item.remedyFailure?.let { " · " + it.label } ?: ""),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
                 Text(item.exerciseName, style = MaterialTheme.typography.titleMedium)
                 Text(
                     item.prescriptionLabel,
