@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.border
 import com.fonte.data.Exercise
 import com.fonte.data.Phase
 import com.fonte.data.Prilepin
@@ -48,6 +50,8 @@ import com.fonte.data.Program
 import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
+import com.fonte.data.formatFr
+import com.fonte.data.localDateOf
 import com.fonte.data.fmtWeight
 import com.fonte.platform.copyToClipboard
 import com.fonte.platform.toast
@@ -193,14 +197,16 @@ fun ProgramsScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, onBuild: () -> Un
     }
 }
 
+/** Le programme actif se distingue : cadre coloré et mention, en tête de liste. */
 @Composable
 private fun ProgramRow(program: Program, onClick: () -> Unit, onMenu: () -> Unit) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = if (program.active) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
+            .then(if (program.active) Modifier.border(1.5.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(16.dp)) else Modifier)
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -208,21 +214,19 @@ private fun ProgramRow(program: Program, onClick: () -> Unit, onMenu: () -> Unit
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(program.name, style = MaterialTheme.typography.titleMedium)
-                    if (program.active) {
-                        Text(
-                            S.t("actif"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
+                if (program.active) {
+                    Text(
+                        S.t("programme_actif").uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 }
+                Text(program.name, style = MaterialTheme.typography.titleMedium)
                 val days = program.days.size
                 val items = program.days.sumOf { it.items.size }
                 Text(
-                    "$days ${S.p("jours", days)} · " +
-                        "$items ${S.p("exercices", items)}",
+                    "$days ${S.p("jours", days)} · $items ${S.p("exercices", items)} · " +
+                        S.f("cree_le", localDateOf(program.createdAt).formatFr("d MMM")),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -247,6 +251,17 @@ fun ProgramDetailScreen(
     var dayMenu by remember { mutableStateOf<ProgramDay?>(null) }
     var renamingDay by remember { mutableStateOf<ProgramDay?>(null) }
     var itemMenu by remember { mutableStateOf<ProgramItem?>(null) }
+    var programMenu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    // Les jours repliés : par défaut tout sauf le jour à faire (ou le premier).
+    var collapsed by remember {
+        mutableStateOf(
+            Repo.program(programId)?.let { p ->
+                val open = (if (p.active) Repo.suggestedProgramDay(p)?.id else null) ?: p.days.firstOrNull()?.id
+                p.days.map { it.id }.filter { it != open }.toSet()
+            }.orEmpty()
+        )
+    }
 
     fun reload() {
         program = Repo.program(programId)
@@ -280,12 +295,7 @@ fun ProgramDetailScreen(
             title = current.name,
             subtitle = if (current.active) S.t("programme_actif") else S.t("programme_inactif"),
             onBack = onBack,
-            actions = {
-                TextButton(onClick = {
-                    copyToClipboard(current.name, Repo.programText(current))
-                    toast(S.t("programme_copie"))
-                }) { Text(S.t("copier")) }
-            }
+            actions = { RowMenuButton(onClick = { programMenu = true }) }
         )
 
         val cycle = remember(current) { Repo.cycleIndex(current) }
@@ -332,17 +342,35 @@ fun ProgramDetailScreen(
             }
 
             current.days.map { it.inPhase(phase) }.forEach { day ->
+                val open = day.id !in collapsed
                 item(key = "day-${day.id}") {
                     Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { collapsed = if (open) collapsed + day.id else collapsed - day.id }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                if (open) "⌄" else "›",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Column(Modifier.weight(1f)) {
                             Text(day.title, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 if (day.items.isEmpty()) S.t("aucun_exercice")
-                                else "${day.setCount} ${S.p("series", day.setCount)} · ${day.durationLabel}" +
+                                else (if (open) "" else day.items.joinToString(", ") { it.exerciseName } + " · ") +
+                                    "${day.setCount} ${S.p("series", day.setCount)} · ${day.durationLabel}" +
                                     prilepinSummary(day),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         RowMenuButton(onClick = { dayMenu = day })
@@ -350,23 +378,25 @@ fun ProgramDetailScreen(
                     Spacer(Modifier.height(8.dp))
                 }
 
-                items(day.items, key = { "item-${it.id}" }) { item ->
-                    ItemRow(
-                        item = item,
-                        onClick = { onEditItem(item) },
-                        onMenu = { itemMenu = item }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-
-                item(key = "add-${day.id}") {
-                    TextButton(
-                        onClick = { onAddExercise(day.id) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(S.f("ajouter_un_exercice_au_jour", day.position))
+                if (open) {
+                    items(day.items, key = { "item-${it.id}" }) { item ->
+                        ItemRow(
+                            item = item,
+                            onClick = { onEditItem(item) },
+                            onMenu = { itemMenu = item }
+                        )
+                        Spacer(Modifier.height(8.dp))
                     }
-                    Spacer(Modifier.height(10.dp))
+
+                    item(key = "add-${day.id}") {
+                        TextButton(
+                            onClick = { onAddExercise(day.id) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(S.f("ajouter_un_exercice_au_jour", day.position))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
                 }
             }
 
@@ -399,6 +429,58 @@ fun ProgramDetailScreen(
         } else {
             Spacer(Modifier.height(12.dp))
         }
+    }
+
+    if (programMenu) {
+        AlertDialog(
+            onDismissRequest = { programMenu = false },
+            title = { Text(current.name) },
+            text = {
+                Column {
+                    if (!current.active) {
+                        MenuAction(S.t("rendre_actif"), {
+                            Repo.setActiveProgram(programId)
+                            reload()
+                            programMenu = false
+                        })
+                    }
+                    MenuAction(S.t("renommer"), {
+                        programMenu = false
+                        renaming = true
+                    })
+                    MenuAction(S.t("copier_dans_le_presse_papier"), {
+                        copyToClipboard(current.name, Repo.programText(current))
+                        toast(S.t("programme_copie"))
+                        programMenu = false
+                    })
+                    MenuAction(
+                        S.t("supprimer_le_programme"),
+                        {
+                            Repo.deleteProgram(programId)
+                            programMenu = false
+                            onBack()
+                        },
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { programMenu = false }) { Text(S.t("annuler")) } }
+        )
+    }
+
+    if (renaming) {
+        NameDialog(
+            title = S.t("renommer"),
+            label = S.t("nom_du_programme"),
+            initial = current.name,
+            onDismiss = { renaming = false },
+            onConfirm = { name ->
+                Repo.renameProgram(programId, name)
+                reload()
+                renaming = false
+            }
+        )
     }
 
     dayMenu?.let { day ->
@@ -546,7 +628,9 @@ private fun ItemRow(item: ProgramItem, onClick: () -> Unit, onMenu: () -> Unit) 
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Prilepin.assess(item)?.let { verdict ->
+                // Le verdict Prilepin ne s'affiche que quand il y a quelque chose à revoir ;
+                // le jour dit déjà que le reste est dans la zone.
+                Prilepin.assess(item)?.takeIf { !it.good }?.let { verdict ->
                     Text(
                         verdict.label,
                         style = MaterialTheme.typography.bodyMedium,
@@ -568,13 +652,8 @@ fun verdictColor(verdict: PrilepinVerdict) =
 private fun prilepinSummary(day: ProgramDay): String {
     val verdicts = day.items.mapNotNull { Prilepin.assess(it) }
     if (verdicts.isEmpty()) return ""
-    val good = verdicts.count { it.good }
-    val bad = verdicts.size - good
-    val parts = buildList {
-        if (good > 0) add(S.f("dans_la_zone", good, S.p("lignes", good)))
-        if (bad > 0) add(S.f("a_revoir", bad))
-    }
-    return S.t("prilepin") + parts.joinToString(", ")
+    val bad = verdicts.count { !it.good }
+    return if (bad == 0) S.t("prilepin_ok") else S.t("prilepin") + S.f("a_revoir", bad)
 }
 
 /** Petite boîte de saisie d'un nom, partagée par les programmes et leurs jours. */

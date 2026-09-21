@@ -3,6 +3,8 @@ package com.fonte.i18n
 /** Textes en français — la langue de référence. Généré depuis le code, puis entretenu à la main. */
 object Fr {
     val strings: Map<String, String> = mapOf(
+        "cree_le" to "créé le {0}",
+        "prilepin_ok" to " · Prilepin ✓",
         "compris" to "Compris",
         "methodes_et_sources_2" to "Méthodes et sources",
         "pas_encore_de_mesure_enregistre" to "Pas encore de mesure : enregistre tes plats et pèse-toi.",

@@ -3,6 +3,8 @@ package com.fonte.i18n
 /** English texts. Keys missing here fall back to French. */
 object En {
     val strings: Map<String, String> = mapOf(
+        "cree_le" to "created {0}",
+        "prilepin_ok" to " · Prilepin ✓",
         "compris" to "Got it",
         "methodes_et_sources_2" to "Methods and sources",
         "pas_encore_de_mesure_enregistre" to "No measurement yet: log your meals and weigh yourself.",

@@ -1467,8 +1467,22 @@ object Repo {
 
     fun createPrilepinProgram(
         exerciseIds: List<Long>, layout: List<Prilepin.Split> = emptyList(), targetMinutes: Int? = null,
-        waves: Map<Prilepin.Split, Prilepin.Wave> = emptyMap(), name: String = S.t("force_prilepin")
-    ): Long = saveCoachPlan(prilepinPreview(exerciseIds, layout, targetMinutes, waves), name)
+        waves: Map<Prilepin.Split, Prilepin.Wave> = emptyMap(), name: String? = null
+    ): Long = prilepinPreview(exerciseIds, layout, targetMinutes, waves).let { saveCoachPlan(it, name ?: autoName(it)) }
+
+    /**
+     * Le nom d'un programme généré : ses mouvements principaux et la date, pour que
+     * deux programmes de la même famille se distinguent dans la liste.
+     */
+    fun autoName(plan: CoachPlan): String {
+        val mains = plan.days.flatMap { d -> d.items.filter { it.percent != null || it.bodyweightOnly }.map { it.exercise.name } }.distinct()
+        val lifts = when {
+            mains.isEmpty() -> S.t("force_prilepin")
+            mains.size <= 3 -> mains.joinToString(", ")
+            else -> mains.take(2).joinToString(", ") + " +${mains.size - 2}"
+        }
+        return "$lifts · ${localToday().formatFr("d MMM")}"
+    }
 
     /**
      * Compléments d'un mouvement : la table des mouvements de force quand elle le
@@ -1571,8 +1585,8 @@ object Repo {
         phase = phaseFor(program)
     )
 
-    fun createGoalProgram(plan: CoachPlan, name: String = S.f("objectifs_3", plan.level.label.lowercase())): Long =
-        saveCoachPlan(plan, name)
+    fun createGoalProgram(plan: CoachPlan, name: String? = null): Long =
+        saveCoachPlan(plan, name ?: autoName(plan))
 
     private fun saveCoachPlan(plan: CoachPlan, name: String): Long {
         val id = createProgram(name, periodized = true)
