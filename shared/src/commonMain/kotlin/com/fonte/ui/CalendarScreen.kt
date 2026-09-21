@@ -47,6 +47,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fonte.data.label
+import com.fonte.data.AttemptOutcome
+import com.fonte.data.PrAttempt
 import com.fonte.data.DayExercise
 import com.fonte.data.ChargeGroup
 import com.fonte.data.HEAVY_INTENSITY
@@ -76,6 +79,8 @@ fun CalendarScreen(onBack: () -> Unit) {
     val detail = remember(selected) {
         selected?.let { Repo.dayExercises(it.toString()) }.orEmpty()
     }
+    val attempts = remember(selected) { selected?.let { Repo.prAttempts(it.toString()) }.orEmpty() }
+    val attemptDays = remember(month) { Repo.prAttemptDays(month.atDay(1).toString(), month.atEndOfMonth().toString()) }
     val maxVolume = days.values.maxOfOrNull { it.volumeKg } ?: 0.0
 
     Column(
@@ -92,7 +97,7 @@ fun CalendarScreen(onBack: () -> Unit) {
                     title = S.t("carnet_de_suivi"),
                     text = S.t("plus_la_case_est_vive_plus") +
                         S.f("le_point_signale_une_journee_lourde", Math.round(HEAVY_INTENSITY * 100)) +
-                        S.t("du_maximum_ou_plus_en_moyenne")
+                        S.t("du_maximum_ou_plus_en_moyenne") + " " + S.t("l_etoile_marque_une_tentative")
                 )
             }
         )
@@ -140,7 +145,8 @@ fun CalendarScreen(onBack: () -> Unit) {
                 maxVolume = maxVolume,
                 today = today,
                 selected = selected,
-                onSelect = { selected = it }
+                onSelect = { selected = it },
+                attemptDays = attemptDays
             )
 
             Spacer(Modifier.height(14.dp))
@@ -148,7 +154,7 @@ fun CalendarScreen(onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
             selected?.let { date ->
-                DayDetail(date = date, training = days[date.toString()], exercises = detail)
+                DayDetail(date = date, training = days[date.toString()], exercises = detail, attempts = attempts)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -162,7 +168,8 @@ private fun MonthGrid(
     maxVolume: Double,
     today: LocalDate,
     selected: LocalDate?,
-    onSelect: (LocalDate) -> Unit
+    onSelect: (LocalDate) -> Unit,
+    attemptDays: Set<String> = emptySet()
 ) {
     val length = month.lengthOfMonth()
     // Lundi en première colonne : DayOfWeek va de 1 (lundi) à 7 (dimanche).
@@ -187,6 +194,7 @@ private fun MonthGrid(
                                 maxVolume = maxVolume,
                                 isToday = date == today,
                                 isSelected = date == selected,
+                                hasAttempt = date.toString() in attemptDays,
                                 onClick = { onSelect(date) }
                             )
                         }
@@ -205,6 +213,7 @@ private fun DayCell(
     maxVolume: Double,
     isToday: Boolean,
     isSelected: Boolean,
+    hasAttempt: Boolean = false,
     onClick: () -> Unit
 ) {
     val empty = MaterialTheme.colorScheme.surfaceContainer
@@ -249,13 +258,18 @@ private fun DayCell(
                 color = content
             )
             val heavy = training?.intensity?.let { it >= HEAVY_INTENSITY } == true
-            Box(
-                Modifier
-                    .padding(top = 2.dp)
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .background(if (heavy) content else Color.Transparent)
-            )
+            // Une étoile signale une tentative de record ; sinon le point d'une journée lourde.
+            if (hasAttempt) {
+                Text("★", style = MaterialTheme.typography.labelMedium, color = content, modifier = Modifier.padding(top = 0.dp))
+            } else {
+                Box(
+                    Modifier
+                        .padding(top = 2.dp)
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(if (heavy) content else Color.Transparent)
+                )
+            }
         }
     }
 }
@@ -304,12 +318,17 @@ private fun SummaryStat(value: String, label: String, color: Color) {
 }
 
 @Composable
-private fun DayDetail(date: LocalDate, training: TrainingDay?, exercises: List<DayExercise>) {
+private fun DayDetail(date: LocalDate, training: TrainingDay?, exercises: List<DayExercise>, attempts: List<PrAttempt> = emptyList()) {
     Text(
         date.formatFr(DayFmt).replaceFirstChar { it.uppercase() },
         style = MaterialTheme.typography.titleMedium
     )
     Spacer(Modifier.height(4.dp))
+
+    attempts.forEach { attempt ->
+        AttemptCard(attempt)
+        Spacer(Modifier.height(8.dp))
+    }
 
     if (training == null || exercises.isEmpty()) {
         Text(
@@ -392,5 +411,47 @@ private fun ChargeLine(charge: ChargeGroup) {
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+/** Une tentative de record du jour : visé, fait, verdict, et ce qui a arrêté. */
+@Composable
+private fun AttemptCard(attempt: PrAttempt) {
+    val accent = when (attempt.outcome) {
+        AttemptOutcome.BATTU -> MaterialTheme.colorScheme.secondary
+        AttemptOutcome.EGALE -> MaterialTheme.colorScheme.tertiary
+        AttemptOutcome.MANQUE -> MaterialTheme.colorScheme.primary
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(
+                "★ " + S.t("tentative_de_record") + " · " + attempt.exerciseName,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    S.f("vise_fait", attempt.targetLabel, attempt.resultLabel).replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(attempt.outcome.label, style = MaterialTheme.typography.bodyLarge, color = accent)
+            }
+            attempt.failure?.let {
+                Text(
+                    S.f("echec_2", it.label.lowercase()),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            attempt.note?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }

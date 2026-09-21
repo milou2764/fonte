@@ -30,6 +30,7 @@ object Report {
         appendMuscles(sb, from, to)
         appendOneRm(sb)
         appendGoals(sb)
+        appendPrAttempts(sb, from, to)
         appendProgram(sb)
         appendDetail(sb, days)
 
@@ -252,6 +253,17 @@ object Report {
      * Les objectifs disent où l'usager veut aller : sans eux, une IA qui lit le
      * rapport ne peut commenter que le chemin parcouru, pas la direction prise.
      */
+    private fun appendPrAttempts(sb: StringBuilder, from: LocalDate, to: LocalDate) {
+        val attempts = Repo.prAttemptsBetween(from.toString(), to.toString())
+        if (attempts.isEmpty()) return
+        sb.appendLine(S.t("tentatives_de_record"))
+        for (a in attempts) {
+            val cause = a.failure?.let { " · ${it.label.lowercase()}" } ?: ""
+            sb.appendLine("- ${LocalDate.parse(a.day).formatFr(ShortDayFmt)} · ${a.exerciseName} : ${S.f("vise_fait", a.targetLabel, a.resultLabel)} — ${a.outcome.label.lowercase()}$cause")
+        }
+        sb.appendLine()
+    }
+
     private fun appendGoals(sb: StringBuilder) {
         val goals = Repo.goals()
         val vameval = Repo.vamevalGoal()

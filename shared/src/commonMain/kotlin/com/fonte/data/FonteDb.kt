@@ -164,6 +164,7 @@ object Schema {
         createPrograms(db)
         db.execSQL("ALTER TABLE session ADD COLUMN program_day_id INTEGER REFERENCES program_day(id) ON DELETE SET NULL")
         seedExercises(db)
+        createPrAttempts(db)
     }
 
     private fun onUpgrade(db: Db, oldVersion: Int, newVersion: Int) {
@@ -195,6 +196,29 @@ object Schema {
             db.execSQL("ALTER TABLE profile ADD COLUMN appearance TEXT")
             db.execSQL("ALTER TABLE profile ADD COLUMN dynamic_colors INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 21) createPrAttempts(db)
+    }
+
+    /** v20 → v21 : les tentatives de record, avec leur cause d'arrêt. */
+    private fun createPrAttempts(db: Db) {
+        db.execSQL(
+            """
+            CREATE TABLE pr_attempt (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                exercise_id   INTEGER NOT NULL REFERENCES exercise(id) ON DELETE CASCADE,
+                day           TEXT NOT NULL,
+                performed_at  INTEGER NOT NULL,
+                target_reps   INTEGER NOT NULL,
+                target_weight REAL NOT NULL,
+                result_reps   INTEGER NOT NULL,
+                result_weight REAL NOT NULL,
+                failure       TEXT,
+                note          TEXT,
+                set_id        INTEGER REFERENCES set_entry(id) ON DELETE SET NULL
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS pr_attempt_day ON pr_attempt(day)")
     }
 
     /**
@@ -471,7 +495,7 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 20
+    private const val VERSION = 21
 
     private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
     private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)

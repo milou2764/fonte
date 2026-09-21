@@ -79,7 +79,8 @@ fun SessionScreen(
     /** Série au maximum : on demande les reps faites, la masse suivra. */
     onPickReps: (Long) -> Unit,
     onGuide: (Long) -> Unit = {},
-    onPrograms: () -> Unit = {}
+    onPrograms: () -> Unit = {},
+    onBeatRecord: () -> Unit = {}
 ) {
     var sets by remember { mutableStateOf(Repo.sessionSets(sessionId)) }
     var dismissedOneRm by remember { mutableStateOf(setOf<Long>()) }
@@ -341,13 +342,21 @@ fun SessionScreen(
             // Avec un programme, la commande principale est dans chaque carte : l'assistant
             // ne sert qu'à un exercice hors programme, et reste discret.
             if (day != null) {
-                OutlinedButton(
-                    onClick = onAddSet,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) { Text(S.t("autre_exercice")) }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onAddSet,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text(S.t("autre_exercice")) }
+                    OutlinedButton(
+                        onClick = onBeatRecord,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) { Text(S.t("battre_un_record")) }
+                }
             } else {
                 PrimaryButton(text = S.t("ajouter_une_serie"), onClick = onAddSet)
+                TextButton(onClick = onBeatRecord, modifier = Modifier.fillMaxWidth()) { Text(S.t("battre_un_record")) }
             }
             Spacer(Modifier.height(12.dp))
         }

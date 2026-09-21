@@ -118,6 +118,89 @@ object Repo {
         if (n == 0) db.delete("session", "id = ?", arrayOf(sessionId.toString()))
     }
 
+    // ------------------------------------------------------- tentatives de record
+
+    /**
+     * Enregistre une tentative de record. La série faite est aussi versée à la séance
+     * du jour : elle compte dans le volume, le carnet et l'estimation de force.
+     */
+    fun addPrAttempt(
+        exerciseId: Long, targetReps: Int, targetWeight: Double,
+        resultReps: Int, resultWeight: Double, failure: FailureType?, note: String? = null
+    ): Long {
+        val day = localToday().toString()
+        val setId = if (resultReps > 0) {
+            val rest = restSuggestions(exerciseId).firstOrNull()?.value?.toInt() ?: 180
+            addSet(openSessionFor(day), exerciseId, resultReps, resultWeight, rest)
+        } else null
+        return db.insert("pr_attempt", Values().apply {
+            put("exercise_id", exerciseId)
+            put("day", day)
+            put("performed_at", nowMillis())
+            put("target_reps", targetReps)
+            put("target_weight", targetWeight)
+            put("result_reps", resultReps)
+            put("result_weight", resultWeight)
+            put("failure", failure?.key)
+            put("note", note?.takeIf { it.isNotBlank() })
+            put("set_id", setId)
+        })
+    }
+
+    fun prAttempts(day: String): List<PrAttempt> = prAttemptsBetween(day, day)
+
+    fun prAttemptsBetween(from: String, to: String): List<PrAttempt> =
+        db.rawQuery(
+            """
+            SELECT p.id, p.exercise_id, e.name, p.day, p.performed_at, p.target_reps, p.target_weight,
+                   p.result_reps, p.result_weight, p.failure, p.note
+            FROM pr_attempt p JOIN exercise e ON e.id = p.exercise_id
+            WHERE p.day BETWEEN ? AND ?
+            ORDER BY p.performed_at ASC
+            """.trimIndent(),
+            arrayOf(from, to)
+        ).use {
+            it.mapAll { c ->
+                PrAttempt(
+                    id = c.getLong(0),
+                    exerciseId = c.getLong(1),
+                    exerciseName = shownName(c.getLong(1), c.getString(2)),
+                    day = c.getString(3),
+                    performedAt = c.getLong(4),
+                    targetReps = c.getInt(5),
+                    targetWeight = c.getDouble(6),
+                    resultReps = c.getInt(7),
+                    resultWeight = c.getDouble(8),
+                    failure = FailureType.fromKey(c.getStringOrNull(9)),
+                    note = c.getStringOrNull(10)
+                )
+            }
+        }
+
+    /** Les jours de la période où une tentative de record a eu lieu. */
+    fun prAttemptDays(from: String, to: String): Set<String> =
+        db.rawQuery("SELECT DISTINCT day FROM pr_attempt WHERE day BETWEEN ? AND ?", arrayOf(from, to))
+            .use { c -> c.mapAll { it.getString(0) }.toSet() }
+
+    /** La dernière tentative sur l'exercice : de quoi pré-remplir la prochaine. */
+    fun lastPrAttempt(exerciseId: Long): PrAttempt? =
+        db.rawQuery(
+            """
+            SELECT p.id, p.exercise_id, e.name, p.day, p.performed_at, p.target_reps, p.target_weight,
+                   p.result_reps, p.result_weight, p.failure, p.note
+            FROM pr_attempt p JOIN exercise e ON e.id = p.exercise_id
+            WHERE p.exercise_id = ? ORDER BY p.performed_at DESC LIMIT 1
+            """.trimIndent(),
+            arrayOf(exerciseId.toString())
+        ).use { c ->
+            if (!c.moveToFirst()) null else PrAttempt(
+                id = c.getLong(0), exerciseId = c.getLong(1), exerciseName = shownName(c.getLong(1), c.getString(2)),
+                day = c.getString(3), performedAt = c.getLong(4), targetReps = c.getInt(5), targetWeight = c.getDouble(6),
+                resultReps = c.getInt(7), resultWeight = c.getDouble(8), failure = FailureType.fromKey(c.getStringOrNull(9)),
+                note = c.getStringOrNull(10)
+            )
+        }
+
     // ---------------------------------------------------------------- exercices
 
     /**
