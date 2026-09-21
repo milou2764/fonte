@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Fonte</string>
+    <!-- app_name vient du build (resValue) : « Fonte », ou « Fonte démo » pour le paquet de démonstration. -->
 </resources>

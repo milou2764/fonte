@@ -14,11 +14,21 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        resValue("string", "app_name", "Fonte")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+        }
+        // « Fonte démo » : la même app sous un autre identifiant, installée à côté de la
+        // vraie. On peut en vider le stockage pour montrer la première ouverture sans
+        // toucher à ses propres données.
+        create("demo") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".demo"
+            resValue("string", "app_name", "Fonte démo")
+            matchingFallbacks += listOf("debug")
         }
     }
 
@@ -29,6 +39,7 @@ android {
 
     buildFeatures {
         compose = true
+        resValues = true
     }
 }
 
