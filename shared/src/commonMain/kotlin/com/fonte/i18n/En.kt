@@ -1530,5 +1530,16 @@ object En {
         "vol_zone_utile" to "within the useful range",
         "vol_zone_haut" to "beyond what most people recover from",
         "pq_volume" to "{0}: {1} hard sets in the last 7 days, this session adds {2}, making {3}: {4} ({5} to {6} per week).",
+        "ov_titre" to "Progressive overload",
+        "ov_bilan" to "References raised: {0} of {1}",
+        "ov_marge" to "({0} left)",
+        "ov_premiere" to "First reference: {0}, from {1}.",
+        "ov_relevee" to "Reference raised from {0} to {1} thanks to {2}. The program's loads follow.",
+        "ov_manquee" to "No raise. Best set {0}, estimated at {1}; it needed {2} (+2.5%).",
+        "ov_il_fallait" to "At {1}, that took {0} reps, margin included.",
+        "ov_plus_lourd" to "Even 12 reps at that load weren't enough: the reference is raised heavier.",
+        "ov_legere" to "Sets too light to raise the reference (more than 12 reps, margin included): it is raised on the heavy sets.",
+        "ov_aide" to "A lift's reference strength (its 1RM, estimated or measured) sets all its loads.\n\nAfter each set, Fonte estimates your 1RM with the Epley formula, counting the logged margin: 5 reps with 2 in reserve are worth 7 to failure. If the estimate beats the reference by at least 2.5%, the reference goes up, and every load of the lift with it from the next session. One extra rep on a good day isn't enough to raise the whole program.\n\nIf a lift fails two sessions in a row, lower its reference by 10%.",
+        "ov_seance_allegee" to "Lightened session ({0}): it isn't meant to raise the reference, so it's normal if it doesn't go up.",
     )
 }

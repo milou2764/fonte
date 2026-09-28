@@ -1530,5 +1530,16 @@ object Fr {
         "vol_zone_utile" to "dans la zone utile",
         "vol_zone_haut" to "au-delà de ce que la plupart récupèrent",
         "pq_volume" to "{0} : {1} séries difficiles ces 7 derniers jours, la séance en ajoute {2}, soit {3} : {4} ({5} à {6} par semaine).",
+        "ov_titre" to "Surcharge progressive",
+        "ov_bilan" to "Références relevées : {0} sur {1}",
+        "ov_marge" to "(marge {0})",
+        "ov_premiere" to "Première référence : {0}, tirée de {1}.",
+        "ov_relevee" to "Référence relevée de {0} à {1} grâce à {2}. Les charges du programme suivent.",
+        "ov_manquee" to "Pas de hausse. Meilleure série {0}, soit {1} estimés ; il fallait {2} (+2,5 %).",
+        "ov_il_fallait" to "À {1}, cela demandait {0} répétitions, marge comprise.",
+        "ov_plus_lourd" to "Même 12 répétitions à cette charge n'y suffisaient pas : la référence se joue plus lourd.",
+        "ov_legere" to "Séries trop légères pour relever la référence (plus de 12 répétitions, marge comprise) : elle se joue sur les séries lourdes.",
+        "ov_aide" to "La référence de force d'un mouvement (son 1RM, estimé ou mesuré) sert à calculer toutes ses charges.\n\nAprès chaque série, Fonte estime ton 1RM avec la formule d'Epley, en comptant la marge notée : 5 répétitions avec 2 en réserve valent 7 à l'échec. Si l'estimation dépasse la référence d'au moins 2,5 %, la référence monte, et toutes les charges du mouvement avec elle dès la séance suivante. Une rep de plus un bon jour ne suffit pas à relever tout le programme.\n\nSi un mouvement échoue deux séances de suite, baisse sa référence de 10 %.",
+        "ov_seance_allegee" to "Séance allégée ({0}) : elle n'est pas faite pour relever la référence, c'est normal qu'elle ne monte pas.",
     )
 }

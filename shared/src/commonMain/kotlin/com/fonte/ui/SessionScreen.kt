@@ -48,12 +48,14 @@ import com.fonte.data.Phase
 import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
+import com.fonte.data.OverloadCheck
 import com.fonte.data.Rir
 import com.fonte.data.Taper
 import com.fonte.data.SessionReasons
 import com.fonte.data.SessionReason
 import com.fonte.data.SetEntry
 import com.fonte.data.fmtElapsed
+import com.fonte.data.Math
 import com.fonte.data.fmtLoad
 import com.fonte.data.fmtVolume
 import com.fonte.data.fmtWeight
@@ -134,6 +136,8 @@ fun SessionScreen(
     }
     var warmupExpanded by remember(sessionId) { mutableStateOf(sets.isEmpty()) }
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
+    // La surcharge progressive, mouvement par mouvement : la référence a-t-elle monté ?
+    val overload = remember(sets) { Repo.overloadChecks(sessionId) }
     // Force de référence par exercice de la séance, pour lire chaque charge en % du 1RM.
     val refs = remember(exercises) { exercises.associate { it.exerciseId to Repo.strengthRef(it.exerciseId) } }
     val byExercise = remember(exercises) { exercises.associateBy { it.exerciseId } }
@@ -279,6 +283,11 @@ fun SessionScreen(
             if (taper != null) {
                 item(key = "taper") { TaperBanner(taper, onBeat = onBeatRecord, inComeback = comeback != null) }
             }
+            val dayComplete = day != null && day.setCount > 0 &&
+                day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } >= day.setCount
+            if (overload.isNotEmpty() && dayComplete) {
+                item(key = "overload") { OverloadCard(overload, lightened = phase.takeIf { it in LIGHTENED }, onPrinciple = { onPrinciple("surcharge") }) }
+            }
             if (program != null && day != null) {
                 item(key = "day") {
                     DayHeader(
@@ -363,6 +372,10 @@ fun SessionScreen(
                     Spacer(Modifier.height(12.dp))
                     TextButton(onClick = onPrograms, modifier = Modifier.fillMaxWidth()) { Text(S.t("choisir_un_programme")) }
                 }
+            }
+
+            if (overload.isNotEmpty() && !dayComplete) {
+                item(key = "overload") { OverloadCard(overload, lightened = phase.takeIf { it in LIGHTENED }, onPrinciple = { onPrinciple("surcharge") }) }
             }
 
             if (others.isNotEmpty()) {
@@ -1058,3 +1071,86 @@ private fun WhyCard(reasons: List<SessionReason>, expanded: Boolean, onToggle: (
         }
     }
 }
+
+/** « 80 kg × 8 », suivi de la marge quand elle a été notée. */
+private fun overloadSetLabel(set: SetEntry): String =
+    set.label + (set.rir?.let { " " + S.f("ov_marge", Rir.label(it)) } ?: "")
+
+/** « 106,5 kg », « corps compris » ajouté sur un exercice au poids du corps. */
+private fun overloadKg(weight: Double, check: OverloadCheck): String =
+    "${fmtWeight(Math.round(weight * 10) / 10.0)} kg" + if (check.bodyWeight != null) S.t("pq_corps_compris") else ""
+
+/**
+ * Le bilan de la surcharge progressive : pour chaque mouvement, la référence a-t-elle
+ * monté, et sinon ce qu'il aurait fallu. Le titre mène à la fiche du principe.
+ */
+@Composable
+private fun OverloadCard(
+    checks: List<OverloadCheck>,
+    /** La phase quand elle allège la séance (affûtage, décharge, reprise) ; null sinon. */
+    lightened: Phase?,
+    onPrinciple: () -> Unit
+) {
+    val raised = checks.count { it.status == OverloadCheck.Status.RELEVEE || it.status == OverloadCheck.Status.PREMIERE }
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onPrinciple)
+                ) {
+                    Text(S.t("ov_titre") + " ›", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        S.f("ov_bilan", raised, checks.size),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                InfoTip(title = S.t("ov_titre"), text = S.t("ov_aide"))
+            }
+            // Une séance allégée n'est pas faite pour relever la référence : pas d'échec à voir.
+            if (lightened != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    S.f("ov_seance_allegee", lightened.label),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            checks.forEach { c ->
+                Spacer(Modifier.height(10.dp))
+                val (mark, color) = when (c.status) {
+                    OverloadCheck.Status.RELEVEE, OverloadCheck.Status.PREMIERE -> "✓" to MaterialTheme.colorScheme.secondary
+                    OverloadCheck.Status.MANQUEE -> "✗" to MaterialTheme.colorScheme.tertiary
+                    OverloadCheck.Status.LEGERE -> "–" to MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val text = when (c.status) {
+                    OverloadCheck.Status.PREMIERE -> S.f("ov_premiere", overloadKg(c.after!!, c), c.best?.let(::overloadSetLabel) ?: "")
+                    OverloadCheck.Status.RELEVEE -> S.f(
+                        "ov_relevee", overloadKg(c.before!!, c), overloadKg(c.after!!, c), c.best?.let(::overloadSetLabel) ?: ""
+                    )
+                    OverloadCheck.Status.MANQUEE -> S.f(
+                        "ov_manquee", overloadSetLabel(c.best!!), overloadKg(c.bestEstimate!!, c), overloadKg(c.threshold ?: 0.0, c)
+                    ) + (c.repsNeeded?.let { " " + S.f("ov_il_fallait", it, fmtLoad(c.best!!.weight)) } ?: " " + S.t("ov_plus_lourd"))
+                    OverloadCheck.Status.LEGERE -> S.t("ov_legere")
+                }
+                Row {
+                    Text(mark, style = MaterialTheme.typography.titleMedium, color = color, modifier = Modifier.width(22.dp))
+                    Column {
+                        Text(c.exerciseName, style = MaterialTheme.typography.labelLarge, color = color)
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Les phases qui allègent volontairement la séance. */
+private val LIGHTENED = setOf(Phase.AFFUTAGE, Phase.DECHARGE, Phase.REPRISE)

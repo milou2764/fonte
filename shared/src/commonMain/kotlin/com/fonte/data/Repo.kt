@@ -1410,6 +1410,41 @@ object Repo {
     fun exerciseMuscles(): Map<Long, Muscle> =
         exercisesByUsage().mapNotNull { e -> e.muscle?.let { e.id to it } }.toMap()
 
+    /**
+     * Le bilan de la surcharge progressive d'une séance, mouvement par mouvement : la
+     * référence avant la première série de la séance, celle d'après, et le seuil qu'il
+     * fallait atteindre. Les tenues chronométrées n'y sont pas : leurs « reps » sont
+     * des secondes.
+     */
+    fun overloadChecks(sessionId: Long): List<OverloadCheck> {
+        val sets = sessionSets(sessionId)
+        if (sets.isEmpty()) return emptyList()
+        val start = sets.minOf { it.performedAt }
+        val bodyweightIds = bodyweightExerciseIds()
+        val bodyWeight = latestWeight()?.weight
+        val beforeRefs = strengthRefs(before = start)
+        val beforeEstimates = strengthRefs(before = start, includeRecorded = false)
+        val afterRefs = strengthRefs()
+        return sets.groupBy { it.exerciseId }
+            .filterKeys { catalogueKey(it) !in Catalogue.TIMED }
+            .map { (id, forExercise) ->
+                val load = { s: SetEntry -> systemLoad(s.exerciseId, s.weight, bodyweightIds, bodyWeight) }
+                val before = beforeRefs[id]
+                val best = Overload.bestSet(forExercise, load)
+                OverloadCheck(
+                    exerciseId = id,
+                    exerciseName = forExercise.first().exerciseName,
+                    before = before?.weight,
+                    after = afterRefs[id]?.weight,
+                    threshold = Overload.threshold(beforeEstimates[id]?.weight, before?.takeIf { it.measured }?.weight),
+                    best = best,
+                    bestEstimate = best?.let { epley(load(it), it.repsToFailure) },
+                    bestLoad = best?.let(load),
+                    bodyWeight = bodyWeight.takeIf { id in bodyweightIds }
+                )
+            }
+    }
+
     /** Le détail d'une journée, exercice par exercice, du plus lourd au plus léger. */
     fun dayExercises(day: String): List<DayExercise> {
         val refs = strengthRefs()
@@ -1504,8 +1539,13 @@ object Repo {
         return if (set.exerciseId in ids && bodyWeight != null) Math.round((system - bodyWeight) * 10) / 10.0 else system
     }
 
-    private fun strengthRefs(only: Long? = null): Map<Long, StrengthRef> {
-        val filter = only?.let { "AND s.exercise_id = $it" } ?: ""
+    /**
+     * [before] : ne compte que ce qui précède cet instant (séries et 1RM enregistrés),
+     * pour lire la référence telle qu'elle était avant une séance. [includeRecorded] à
+     * false rend la seule chaîne des estimations, sans les 1RM enregistrés.
+     */
+    private fun strengthRefs(only: Long? = null, before: Long? = null, includeRecorded: Boolean = true): Map<Long, StrengthRef> {
+        val filter = (only?.let { "AND s.exercise_id = $it " } ?: "") + (before?.let { "AND s.performed_at < $it" } ?: "")
         val bodyweightIds = bodyweightExerciseIds()
         val bodyWeight = latestWeight()?.weight
         val out = mutableMapOf<Long, StrengthRef>()
@@ -1552,7 +1592,7 @@ object Repo {
             """
             SELECT o.exercise_id, e.name, o.weight, o.recorded_at
             FROM one_rm o JOIN exercise e ON e.id = o.exercise_id
-            ${if (only != null) "WHERE o.exercise_id = $only" else ""}
+            WHERE 1 = 1 ${only?.let { "AND o.exercise_id = $it" } ?: ""} ${before?.let { "AND o.recorded_at < $it" } ?: ""}
             ORDER BY o.recorded_at ASC
             """.trimIndent(),
             null
@@ -1570,6 +1610,7 @@ object Repo {
                 )
             }
         }
+        if (!includeRecorded) return out
         for ((id, point) in recorded) {
             val estimate = out[id]
             if (estimate == null || point.weight >= estimate.weight) out[id] = point
