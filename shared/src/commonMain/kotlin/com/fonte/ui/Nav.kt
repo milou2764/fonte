@@ -58,6 +58,9 @@ sealed interface Screen {
     data object PickPrExercise : Screen
     data class PrAttempt(val exerciseId: Long, val targetReps: Int? = null, val targetWeight: Double? = null) : Screen
     data class EditGoal(val exerciseId: Long) : Screen
+    /** Les principes d'entraînement, puis la fiche de l'un d'eux. */
+    data object Principles : Screen
+    data class Principle(val id: String) : Screen
 }
 
 class Navigator(start: Tab = Tab.TODAY) {

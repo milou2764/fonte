@@ -130,7 +130,8 @@ private fun AppRoot() {
                         onStats = { nav.push(Screen.Stats) },
                         onReport = { nav.push(Screen.Report) },
                         onGoals = { nav.push(Screen.Goals) },
-                        onPrograms = { nav.push(Screen.Programs) }
+                        onPrograms = { nav.push(Screen.Programs) },
+                        onPrinciples = { nav.push(Screen.Principles) }
                     )
 
                     Tab.PROFILE -> ProfileScreen(
@@ -151,6 +152,13 @@ private fun AppRoot() {
                 )
 
                 Screen.Calendar -> CalendarScreen(onBack = { nav.pop() })
+
+                Screen.Principles -> PrinciplesScreen(
+                    onBack = { nav.pop() },
+                    onOpen = { id -> nav.push(Screen.Principle(id)) }
+                )
+
+                is Screen.Principle -> PrincipleScreen(screen.id, onBack = { nav.pop() })
 
                 Screen.Programs -> ProgramsScreen(
                     onBack = { nav.pop() },

@@ -16,6 +16,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.fonte.data.PrincipleStatus
+import com.fonte.data.Principles
 import com.fonte.data.Repo
 import com.fonte.data.fmtWeight
 import com.fonte.data.today
@@ -23,6 +25,7 @@ import com.fonte.data.withDayOfMonth
 import com.fonte.i18n.S
 import com.fonte.res.Res
 import com.fonte.res.ic_bars
+import com.fonte.res.ic_book
 import com.fonte.res.ic_calendar
 import com.fonte.res.ic_chart
 import com.fonte.res.ic_program
@@ -46,7 +49,8 @@ fun ProgressScreen(
     onStats: () -> Unit,
     onReport: () -> Unit,
     onGoals: () -> Unit,
-    onPrograms: () -> Unit
+    onPrograms: () -> Unit,
+    onPrinciples: () -> Unit
 ) {
     val state by produceState(initialValue = ProgressState()) {
         value = withContext(Dispatchers.Default) {
@@ -123,6 +127,20 @@ fun ProgressScreen(
                 title = S.t("objectifs"),
                 subtitle = state.goalLabel ?: S.t("fixer_un_cap_par_exercice"),
                 onClick = onGoals
+            )
+
+            Spacer(Modifier.height(22.dp))
+            SectionHeading(S.t("comprendre"))
+            ActionTile(
+                icon = Res.drawable.ic_book,
+                tint = Color(0xFF6FA8F2),
+                title = S.t("principes_titre"),
+                subtitle = S.f(
+                    "principes_tuile",
+                    Principles.ALL.size,
+                    Principles.ALL.count { it.status == PrincipleStatus.APPLIQUE }
+                ),
+                onClick = onPrinciples
             )
             Spacer(Modifier.height(24.dp))
         }
