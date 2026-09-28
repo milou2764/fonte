@@ -1,0 +1,91 @@
+package com.fonte.data
+
+import com.fonte.i18n.S
+
+/** Une raison de la séance : le principe qui la justifie, dit avec les chiffres du jour. */
+data class SessionReason(val principleId: String, val text: String) {
+    val principle: Principle? get() = Principles.byId(principleId)
+}
+
+/**
+ * « Pourquoi cette séance ? » : les principes d'entraînement à l'œuvre dans le jour
+ * proposé, chacun illustré par ce que la séance en fait vraiment (la charge, la
+ * phase, le remède…). Un principe n'apparaît que si le jour en porte la trace : une
+ * phrase générique ne dirait rien de plus que sa fiche.
+ */
+object SessionReasons {
+    fun build(
+        /** Le jour proposé, déjà lu dans la phase en cours. */
+        day: ProgramDay,
+        program: Program,
+        cycle: Int,
+        phase: Phase,
+        /** La tentative qui met la séance en affûtage, s'il y en a une. */
+        taper: PlannedAttempt?,
+        taperDaysLeft: Long?,
+        /** Les exercices visés par un objectif en cours. */
+        goalIds: Set<Long>,
+        hasWarmup: Boolean,
+        nameOf: (Long) -> String
+    ): List<SessionReason> = buildList {
+        val items = day.items
+        if (items.isEmpty()) return@buildList
+        val goalItems = items.filter { it.exerciseId in goalIds && !it.isRemedy }
+
+        // Spécificité : les mouvements visés par les objectifs sont dans la séance.
+        if (goalItems.isNotEmpty()) {
+            add(SessionReason("specificite", S.f("pq_specificite", goalItems.joinToString(", ") { it.exerciseName })))
+        }
+
+        // Affûtage : il prime sur la phase du cycle.
+        if (phase == Phase.AFFUTAGE && taper != null && taperDaysLeft != null) {
+            add(SessionReason("affutage", S.f("pq_affutage", taper.exerciseName, taper.label, taperDaysLeft)))
+        }
+
+        // Surcharge progressive : une charge tirée de la référence, qui monte avec elle.
+        items.firstOrNull { it.loadKind == LoadKind.POURCENT && it.resolvedWeight != null && it.strength != null }?.let { item ->
+            val ref = item.strength!!
+            add(
+                SessionReason(
+                    "surcharge",
+                    S.f(
+                        "pq_surcharge", item.exerciseName, fmtLoad(item.resolvedWeight!!),
+                        fmtWeight(item.effectivePercent!!), fmtWeight(ref.weight) + (if (ref.systemBased) S.t("pq_corps_compris") else "")
+                    ) + if (items.any { it.effectiveAmrap }) " " + S.t("pq_surcharge_max") else ""
+                )
+            )
+        }
+
+        // Périodisation et décharge : la phase du cycle module les lignes du jour.
+        if (program.periodized && phase != Phase.AFFUTAGE) {
+            val id = if (phase == Phase.DECHARGE) "decharge" else "periodisation"
+            add(SessionReason(id, S.f("pq_phase", cycle + 1, phase.label, phase.detail)))
+        }
+
+        // Fréquence : un mouvement visé revient plusieurs fois dans le cycle.
+        val focus = goalItems.ifEmpty { items.filter { !it.isRemedy } }
+        focus.map { item -> item to program.days.count { d -> d.items.any { it.exerciseId == item.exerciseId } } }
+            .filter { it.second >= 2 }
+            .maxByOrNull { it.second }
+            ?.let { (item, n) -> add(SessionReason("frequence", S.f("pq_frequence", item.exerciseName, n, program.days.size))) }
+
+        // Points faibles : les remèdes posés après une tentative manquée.
+        items.filter { it.isRemedy }.forEach { item ->
+            val cause = item.remedyFailure?.label?.lowercase() ?: return@forEach
+            val target = item.remedyTargetId?.let(nameOf) ?: return@forEach
+            add(SessionReason("points_faibles", S.f("pq_remede", item.exerciseName, cause, target)))
+        }
+
+        // Proximité de l'échec : la marge à garder sur le premier mouvement chargé.
+        items.firstOrNull { it.loadKind == LoadKind.POURCENT && !it.isRemedy }?.let { item ->
+            add(SessionReason("echec", S.f("pq_rir", Rir.rangeLabel(Rir.expected(item)), item.exerciseName)))
+        }
+
+        // Récupération : le repos prescrit entre les séries du premier mouvement.
+        items.firstOrNull { (it.restSeconds ?: 0) > 0 }?.let { item ->
+            add(SessionReason("recuperation", S.f("pq_recup", fmtRest(item.restSeconds!!), item.exerciseName)))
+        }
+
+        if (hasWarmup) add(SessionReason("echauffement", S.t("pq_echauffement")))
+    }
+}

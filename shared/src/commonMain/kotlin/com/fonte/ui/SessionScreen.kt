@@ -49,6 +49,9 @@ import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
 import com.fonte.data.Rir
+import com.fonte.data.Taper
+import com.fonte.data.SessionReasons
+import com.fonte.data.SessionReason
 import com.fonte.data.SetEntry
 import com.fonte.data.fmtElapsed
 import com.fonte.data.fmtLoad
@@ -83,7 +86,9 @@ fun SessionScreen(
     onPickReps: (Long) -> Unit,
     onGuide: (Long) -> Unit = {},
     onPrograms: () -> Unit = {},
-    onBeatRecord: () -> Unit = {}
+    onBeatRecord: () -> Unit = {},
+    /** Ouvre la fiche d'un principe d'entraînement. */
+    onPrinciple: (String) -> Unit = {}
 ) {
     var sets by remember { mutableStateOf(Repo.sessionSets(sessionId)) }
     var dismissedOneRm by remember { mutableStateOf(setOf<Long>()) }
@@ -104,10 +109,22 @@ fun SessionScreen(
     val expiredRemedies = remember(program) { program?.let { Repo.expiredRemedies(it) }.orEmpty() }
     // Une tentative de record prévue dans la semaine : la séance s'affûte.
     val taper = remember { Repo.taperAttempt() }
+    var whyExpanded by remember { mutableStateOf(false) }
     val bodyweightIds = remember { Repo.bodyweightExerciseIds() }
     // L'échauffement du jour : replié une fois fait, ou dès que la séance a commencé.
     val warmup = remember(day) { day?.let { d -> Warmup.forDay(d, Repo.exercisesByUsage().associateBy { it.id }) }.orEmpty() }
     var warmupDone by remember(sessionId) { mutableStateOf(setOf<String>()) }
+    // « Pourquoi cette séance ? » : les principes que le jour met en œuvre, chiffres à l'appui.
+    val reasons = remember(day) {
+        if (day == null || program == null) emptyList()
+        else SessionReasons.build(
+            day = day, program = program, cycle = cycle, phase = phase,
+            taper = taper, taperDaysLeft = taper?.let { Taper.daysLeft(today(), it.day) },
+            goalIds = Repo.goals().filter { !it.reached }.map { it.exerciseId }.toSet(),
+            hasWarmup = warmup.isNotEmpty(),
+            nameOf = Repo::exerciseName
+        )
+    }
     var warmupExpanded by remember(sessionId) { mutableStateOf(sets.isEmpty()) }
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
     // Force de référence par exercice de la séance, pour lire chaque charge en % du 1RM.
@@ -269,6 +286,16 @@ fun SessionScreen(
                         )
                     }
                 }
+                if (reasons.isNotEmpty()) {
+                    item(key = "why") {
+                        WhyCard(
+                            reasons = reasons,
+                            expanded = whyExpanded,
+                            onToggle = { whyExpanded = !whyExpanded },
+                            onPrinciple = onPrinciple
+                        )
+                    }
+                }
                 if (warmup.isNotEmpty()) {
                     item(key = "warmup") {
                         SessionWarmup(
@@ -296,6 +323,7 @@ fun SessionScreen(
                         bodyweight = item.exerciseId in bodyweightIds,
                         lastSet = lastSet?.takeIf { it.exerciseId == item.exerciseId },
                         onRir = { rir -> lastSet?.let { Repo.setRir(it.id, rir); reload() } },
+                        onPrinciple = onPrinciple,
                         onLog = { logPrescribed(item, done) },
                         onToggle = { expanded = if (item.id in expanded) expanded - item.id else expanded + item.id },
                         onGuide = { onGuide(item.exerciseId) },
@@ -505,6 +533,7 @@ private fun PrescriptionCard(
     /** La dernière série de la séance, quand elle est sur cet exercice : sa marge se note ici. */
     lastSet: SetEntry?,
     onRir: (Int?) -> Unit,
+    onPrinciple: (String) -> Unit,
     onLog: () -> Unit,
     onToggle: () -> Unit,
     onGuide: () -> Unit,
@@ -543,14 +572,27 @@ private fun PrescriptionCard(
                         .clickable(onClick = onGuide)
                         .padding(vertical = 2.dp)
                 )
-                if (item.isRemedy) Text(
+                // L'étiquette mène au principe qui l'explique.
+                val tagPrinciple = when {
+                    item.isRemedy && item.phase != Phase.AFFUTAGE -> "points_faibles"
+                    item.phase == Phase.AFFUTAGE -> "affutage"
+                    item.phase == Phase.DECHARGE -> "decharge"
+                    else -> "periodisation"
+                }
+                val tagModifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onPrinciple(tagPrinciple) }
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                if (item.isRemedy && item.phase != Phase.AFFUTAGE) Text(
                     S.t("remede"),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.tertiary
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = tagModifier
                 ) else if (item.phase != Phase.FORCE) Text(
                     item.phase.label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = tagModifier
                 )
             }
             Spacer(Modifier.height(4.dp))
@@ -951,4 +993,57 @@ private fun OneRmDialog(
             }
         }
     )
+}
+
+/**
+ * « Pourquoi cette séance ? » : repliée, une ligne ; ouverte, un principe par raison,
+ * avec ce que la séance en fait. Chaque principe ouvre sa fiche.
+ */
+@Composable
+private fun WhyCard(reasons: List<SessionReason>, expanded: Boolean, onToggle: () -> Unit, onPrinciple: (String) -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onToggle)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(S.t("pourquoi_cette_seance"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        S.p("principes_a_l_oeuvre", reasons.size),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    if (expanded) "⌄" else "›",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (expanded) {
+                reasons.forEach { reason ->
+                    Spacer(Modifier.height(10.dp))
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onPrinciple(reason.principleId) }
+                            .padding(vertical = 4.dp)
+                    ) {
+                        Text(
+                            (reason.principle?.title ?: reason.principleId) + " ›",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(reason.text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+    }
 }

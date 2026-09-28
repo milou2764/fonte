@@ -111,7 +111,8 @@ private fun AppRoot() {
                             onPickReps = { exerciseId -> nav.push(Screen.PickReps(id, exerciseId)) },
                             onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) },
                             onPrograms = { nav.push(Screen.Programs) },
-                            onBeatRecord = { nav.push(Screen.PrPick) }
+                            onBeatRecord = { nav.push(Screen.PrPick) },
+                            onPrinciple = { id -> nav.push(Screen.Principle(id)) }
                         )
                     }
 
