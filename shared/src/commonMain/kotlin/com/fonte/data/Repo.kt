@@ -1387,6 +1387,29 @@ object Repo {
         }.sortedWith(compareByDescending<MuscleVolume> { it.volumeKg }.thenByDescending { it.setCount })
     }
 
+    /**
+     * Séries difficiles par muscle entre deux jours inclus, du plus travaillé au moins
+     * travaillé. Une série notée « 4 et plus » en réserve ne compte pas.
+     */
+    fun hardSetsByMuscle(from: String, to: String): List<MuscleSets> {
+        val sql = """
+            SELECT e.muscle, COUNT(*)
+            FROM set_entry s
+            JOIN exercise e ON e.id = s.exercise_id
+            JOIN session ses ON ses.id = s.session_id
+            WHERE ses.day BETWEEN ? AND ? AND e.muscle IS NOT NULL
+              AND (s.rir IS NULL OR s.rir <= ${VolumeLandmarks.HARD_RIR_MAX})
+            GROUP BY e.muscle
+        """.trimIndent()
+        return db.rawQuery(sql, arrayOf(from, to)).use {
+            it.mapAll { c -> muscleOf(c.getString(0))?.let { m -> MuscleSets(m, c.getInt(1)) } }
+        }.filterNotNull().filter { it.muscle != Muscle.AUTRE }.sortedByDescending { it.sets }
+    }
+
+    /** Le muscle principal de chaque exercice qui en a un. */
+    fun exerciseMuscles(): Map<Long, Muscle> =
+        exercisesByUsage().mapNotNull { e -> e.muscle?.let { e.id to it } }.toMap()
+
     /** Le détail d'une journée, exercice par exercice, du plus lourd au plus léger. */
     fun dayExercises(day: String): List<DayExercise> {
         val refs = strengthRefs()

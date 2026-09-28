@@ -60,6 +60,7 @@ import com.fonte.data.fmtWeight
 import com.fonte.data.formatFr
 import com.fonte.data.nowMillis
 import com.fonte.data.today
+import com.fonte.data.minusDays
 import com.fonte.data.Warmup
 import com.fonte.i18n.S
 import com.fonte.platform.RestTimer
@@ -123,6 +124,9 @@ fun SessionScreen(
             day = day, program = program, cycle = cycle, phase = phase,
             taper = taper, taperDaysLeft = taper?.let { Taper.daysLeft(today(), it.day) },
             comeback = comeback,
+            weekSets = Repo.hardSetsByMuscle(today().minusDays(7).toString(), today().minusDays(1).toString())
+                .associate { it.muscle to it.sets },
+            muscleOf = Repo.exerciseMuscles()::get,
             goalIds = Repo.goals().filter { !it.reached }.map { it.exerciseId }.toSet(),
             hasWarmup = warmup.isNotEmpty(),
             nameOf = Repo::exerciseName

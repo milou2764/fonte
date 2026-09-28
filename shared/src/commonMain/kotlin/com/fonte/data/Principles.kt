@@ -159,10 +159,13 @@ object Principles {
             )
         ),
         Principle(
-            "volume", PrincipleGroup.DOSAGE, PrincipleStatus.PARTIEL, listOf(
+            "volume", PrincipleGroup.DOSAGE, PrincipleStatus.APPLIQUE, listOf(
                 Reference("Schoenfeld BJ et al.", 2017,
                     "Dose-response relationship between weekly resistance training volume and increases in muscle mass: a systematic review and meta-analysis",
                     "J Sports Sci 35(11):1073-1082", pmid = "27433992"),
+                Reference("Baz-Valle E et al.", 2022,
+                    "A systematic review of the effects of different resistance training volumes on muscle hypertrophy",
+                    "J Hum Kinet 81:199-210", pmid = "35291645"),
                 RHEA_2003
             )
         ),

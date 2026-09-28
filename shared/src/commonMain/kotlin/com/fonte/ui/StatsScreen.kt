@@ -33,7 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.fonte.data.MuscleSets
 import com.fonte.data.MuscleVolume
+import com.fonte.data.VolumeLandmarks
+import com.fonte.data.VolumeZone
 import com.fonte.data.Repo
 import com.fonte.data.WeekVolume
 import com.fonte.data.WeightEntry
@@ -51,6 +54,7 @@ private const val WeekFmt = "d/M"
 private data class StatsState(
     val weeks: List<WeekVolume> = emptyList(),
     val muscles: List<MuscleVolume> = emptyList(),
+    val hardSets: List<MuscleSets> = emptyList(),
     val weights: List<WeightEntry> = emptyList(),
     val loaded: Boolean = false
 )
@@ -68,6 +72,7 @@ fun StatsScreen(onBack: () -> Unit) {
             StatsState(
                 weeks = Repo.weeklyVolume(WEEKS),
                 muscles = Repo.volumeByMuscle(today.minusDays(MUSCLE_DAYS - 1).toString(), today.toString()),
+                hardSets = hardSetsWeek(today),
                 weights = Repo.weightsBetween(today.minusDays(WEIGHT_DAYS - 1).toString(), today.toString()),
                 loaded = true
             )
@@ -90,6 +95,7 @@ fun StatsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             if (state.loaded) {
                 WeeklyVolumeCard(state.weeks)
+                HardSetsCard(state.hardSets)
                 MuscleSplitCard(state.muscles)
                 BodyWeightCard(state.weights)
             }
@@ -238,5 +244,81 @@ private fun EmptyHint(text: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+/**
+ * Les muscles des 7 derniers jours, plus ceux travaillés dans le mois et absents de
+ * la semaine (à 0) : un muscle oublié se voit autant qu'un muscle trop chargé.
+ */
+private fun hardSetsWeek(today: LocalDate): List<MuscleSets> {
+    val week = Repo.hardSetsByMuscle(today.minusDays(6).toString(), today.toString())
+    val month = Repo.hardSetsByMuscle(today.minusDays(MUSCLE_DAYS - 1).toString(), today.toString())
+    val seen = week.map { it.muscle }.toSet()
+    return week + month.filter { it.muscle !in seen }.map { MuscleSets(it.muscle, 0) }
+}
+
+/** Les séries difficiles de la semaine par muscle, face à la zone utile de 10 à 20. */
+@Composable
+private fun HardSetsCard(rows: List<MuscleSets>) {
+    StatCard(title = S.t("vol_titre"), subtitle = S.f("vol_sous_titre", VolumeLandmarks.MIN, VolumeLandmarks.MAX)) {
+        if (rows.isEmpty()) {
+            Text(S.t("vol_vide"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@StatCard
+        }
+        val scale = maxOf(VolumeLandmarks.MAX + 5, rows.maxOf { it.sets }).toFloat()
+        val band = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            rows.forEach { row ->
+                val color = when (row.zone) {
+                    VolumeZone.UTILE -> MaterialTheme.colorScheme.secondary
+                    VolumeZone.HAUT -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.tertiary
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.muscle.label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(92.dp))
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    ) {
+                        // La zone utile, en fond : on voit d'un coup d'œil si la barre y tombe.
+                        Row(Modifier.fillMaxSize()) {
+                            Spacer(Modifier.weight(VolumeLandmarks.MIN / scale))
+                            Box(Modifier.weight((VolumeLandmarks.MAX - VolumeLandmarks.MIN) / scale).fillMaxSize().background(band))
+                            Spacer(Modifier.weight((scale - VolumeLandmarks.MAX) / scale))
+                        }
+                        if (row.sets > 0) Box(
+                            Modifier
+                                .fillMaxWidth((row.sets / scale).coerceIn(0f, 1f))
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(color)
+                        )
+                    }
+                    Text(
+                        "${row.sets}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = color,
+                        modifier = Modifier.width(36.dp).padding(start = 8.dp)
+                    )
+                }
+            }
+            val low = rows.filter { it.sets < VolumeLandmarks.MIN }
+            val high = rows.filter { it.sets > VolumeLandmarks.MAX }
+            if (low.isNotEmpty()) Text(
+                S.f("vol_sous_zone", low.joinToString(", ") { "${it.muscle.label} (${it.sets})" }),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+            if (high.isNotEmpty()) Text(
+                S.f("vol_au_dela", high.joinToString(", ") { "${it.muscle.label} (${it.sets})" }),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+            Text(S.t("vol_note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

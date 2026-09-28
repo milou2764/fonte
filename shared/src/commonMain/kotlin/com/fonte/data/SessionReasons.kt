@@ -25,6 +25,10 @@ object SessionReasons {
         taperDaysLeft: Long?,
         /** La reprise en cours après une pause, s'il y en a une. */
         comeback: Comeback? = null,
+        /** Séries difficiles des 7 jours passés par muscle, aujourd'hui exclu. */
+        weekSets: Map<Muscle, Int> = emptyMap(),
+        /** Le muscle principal d'un exercice. */
+        muscleOf: (Long) -> Muscle? = { null },
         /** Les exercices visés par un objectif en cours. */
         goalIds: Set<Long>,
         hasWarmup: Boolean,
@@ -75,6 +79,23 @@ object SessionReasons {
             .filter { it.second >= 2 }
             .maxByOrNull { it.second }
             ?.let { (item, n) -> add(SessionReason("frequence", S.f("pq_frequence", item.exerciseName, n, program.days.size))) }
+
+        // Volume utile : le muscle le plus chargé du jour, situé dans la semaine.
+        items.groupBy { muscleOf(it.exerciseId) }
+            .filterKeys { it != null && it != Muscle.AUTRE }
+            .mapValues { (_, lines) -> lines.sumOf { it.effectiveSets } }
+            .maxByOrNull { it.value }
+            ?.let { (muscle, added) ->
+                val before = weekSets[muscle] ?: 0
+                val total = before + added
+                add(
+                    SessionReason(
+                        "volume",
+                        S.f("pq_volume", muscle!!.label, before, added, total, VolumeLandmarks.zone(total).label,
+                            VolumeLandmarks.MIN, VolumeLandmarks.MAX)
+                    )
+                )
+            }
 
         // Points faibles : les remèdes posés après une tentative manquée.
         items.filter { it.isRemedy }.forEach { item ->
