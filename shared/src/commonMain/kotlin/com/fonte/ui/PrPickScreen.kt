@@ -17,15 +17,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fonte.data.PlannedAttempt
 import com.fonte.data.PrCandidate
+import com.fonte.data.Taper
+import com.fonte.data.formatFr
+import com.fonte.data.today
 import com.fonte.data.Repo
 import com.fonte.i18n.S
 
@@ -35,8 +43,14 @@ import com.fonte.i18n.S
  * choisir librement l'exercice et la cible.
  */
 @Composable
-fun PrPickScreen(onBack: () -> Unit, onPick: (PrCandidate) -> Unit, onOther: () -> Unit) {
+fun PrPickScreen(
+    onBack: () -> Unit,
+    onPick: (PrCandidate) -> Unit,
+    onOther: () -> Unit,
+    onPlanned: (PlannedAttempt) -> Unit = {}
+) {
     val candidates = remember { Repo.prCandidates() }
+    var planned by remember { mutableStateOf(Repo.plannedAttempts()) }
     val goals = candidates.filter { it.source == PrCandidate.Source.OBJECTIF }
     val others = candidates.filter { it.source != PrCandidate.Source.OBJECTIF }
 
@@ -52,6 +66,19 @@ fun PrPickScreen(onBack: () -> Unit, onPick: (PrCandidate) -> Unit, onOther: () 
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            if (planned.isNotEmpty()) {
+                item { SectionHeading(S.t("tentatives_prevues"), modifier = Modifier.padding(top = 6.dp)) }
+                items(planned, key = { "p${it.id}" }) { p ->
+                    PlannedRow(
+                        p,
+                        onClick = { onPlanned(p) },
+                        onCancel = {
+                            Repo.cancelPlannedAttempt(p.id)
+                            planned = Repo.plannedAttempts()
+                        }
+                    )
+                }
+            }
             if (goals.isNotEmpty()) {
                 item { SectionHeading(S.t("tes_objectifs_2"), modifier = Modifier.padding(top = 6.dp)) }
                 items(goals, key = { "g${it.exerciseId}" }) { CandidateRow(it, onClick = { onPick(it) }) }
@@ -106,6 +133,33 @@ private fun CandidateRow(c: PrCandidate, onClick: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
             )
+        }
+    }
+}
+
+/** Une tentative prévue : le jour, l'affûtage en cours, et de quoi l'annuler. */
+@Composable
+private fun PlannedRow(p: PlannedAttempt, onClick: () -> Unit, onCancel: () -> Unit) {
+    val daysLeft = Taper.daysLeft(today(), p.day)
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${p.exerciseName} · ${p.label}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    S.f("prevue_le", p.day.formatFr("EEEE d MMMM")) +
+                        if (Taper.applies(daysLeft)) " · " + S.t("affutage") else "",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            TextButton(onClick = onCancel) { Text(S.t("annuler")) }
         }
     }
 }

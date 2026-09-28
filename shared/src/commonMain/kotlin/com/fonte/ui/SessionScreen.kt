@@ -100,6 +100,8 @@ fun SessionScreen(
     // Après une décharge, les mouvements en % dont la référence date d'avant : à retester.
     val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
     val expiredRemedies = remember(program) { program?.let { Repo.expiredRemedies(it) }.orEmpty() }
+    // Une tentative de record prévue dans la semaine : la séance s'affûte.
+    val taper = remember { Repo.taperAttempt() }
     val bodyweightIds = remember { Repo.bodyweightExerciseIds() }
     // L'échauffement du jour : replié une fois fait, ou dès que la séance a commencé.
     val warmup = remember(day) { day?.let { d -> Warmup.forDay(d, Repo.exercisesByUsage().associateBy { it.id }) }.orEmpty() }
@@ -245,6 +247,9 @@ fun SessionScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (taper != null) {
+                item(key = "taper") { TaperBanner(taper, onBeat = onBeatRecord) }
+            }
             if (program != null && day != null) {
                 item(key = "day") {
                     DayHeader(

@@ -165,6 +165,7 @@ object Schema {
         db.execSQL("ALTER TABLE session ADD COLUMN program_day_id INTEGER REFERENCES program_day(id) ON DELETE SET NULL")
         seedExercises(db)
         createPrAttempts(db)
+        createPlannedAttempts(db)
     }
 
     private fun onUpgrade(db: Db, oldVersion: Int, newVersion: Int) {
@@ -203,6 +204,7 @@ object Schema {
             db.execSQL("ALTER TABLE program_item ADD COLUMN remedy_until INTEGER")
         }
         if (oldVersion < 23) addRemedyExercises(db, listOf(Catalogue.PAUSED_SQUAT, Catalogue.PAUSED_DEADLIFT, Catalogue.RACK_PULL, Catalogue.PAUSED_PUSH_UP))
+        if (oldVersion < 24) createPlannedAttempts(db)
     }
 
     /** v21 → v22 puis v23 : les exercices qui servent de remède après une tentative de record manquée. */
@@ -219,6 +221,21 @@ object Schema {
                 arrayOf(Catalogue.frenchName(key), entry.muscle.name, entry.equipment.name, key, key)
             )
         }
+    }
+
+    /** v23 → v24 : les tentatives de record prévues à une date, qui déclenchent l'affûtage. */
+    private fun createPlannedAttempts(db: Db) {
+        db.execSQL(
+            """
+            CREATE TABLE planned_attempt (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                exercise_id   INTEGER NOT NULL REFERENCES exercise(id) ON DELETE CASCADE,
+                day           TEXT NOT NULL,
+                target_reps   INTEGER NOT NULL,
+                target_weight REAL NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     /** v20 → v21 : les tentatives de record, avec leur cause d'arrêt. */
@@ -519,7 +536,7 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 23
+    private const val VERSION = 24
 
     private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
     private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)

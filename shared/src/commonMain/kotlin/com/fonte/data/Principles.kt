@@ -148,7 +148,7 @@ object Principles {
             )
         ),
         Principle(
-            "affutage", PrincipleGroup.ORGANISATION, PrincipleStatus.A_VENIR, listOf(
+            "affutage", PrincipleGroup.ORGANISATION, PrincipleStatus.APPLIQUE, listOf(
                 Reference("Bosquet L et al.", 2007, "Effects of tapering on performance: a meta-analysis",
                     "Med Sci Sports Exerc 39(8):1358-1365", pmid = "17762369"),
                 Reference("Travis SK et al.", 2020, "Tapering and peaking maximal strength for powerlifting performance: a review",

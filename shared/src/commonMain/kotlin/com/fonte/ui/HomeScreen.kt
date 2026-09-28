@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.fonte.data.DayTotals
 import com.fonte.data.Profile
 import com.fonte.data.Repo
+import com.fonte.data.Taper
 import com.fonte.data.WeightEntry
 import com.fonte.data.fmt0
 import com.fonte.data.fmtInt
@@ -55,6 +56,8 @@ private data class HomeState(
     /** Le jour de programme à faire (ou en cours), son titre et sa durée. */
     val dayTitle: String? = null,
     val dayDetail: String? = null,
+    /** « Affûtage : Tractions, … dans 4 jours » quand une tentative approche. */
+    val taperLabel: String? = null,
     /** Séries faites sur le jour de programme, et séries prévues. */
     val dayDone: Int = 0,
     val daySets: Int = 0,
@@ -100,6 +103,7 @@ fun HomeScreen(
                 weight = Repo.latestWeight(),
                 programName = program?.name,
                 dayTitle = day?.title,
+                taperLabel = Repo.taperAttempt()?.let { taperTitle(it, Taper.daysLeft(today, it.day)) },
                 dayDetail = day?.let { d ->
                     listOf(d.durationLabel, "${d.items.size} ${S.p("exercices", d.items.size)}").joinToString(" · ")
                 },
@@ -181,6 +185,10 @@ private fun SessionCard(state: HomeState, onSession: () -> Unit, onPrograms: () 
             color = MaterialTheme.colorScheme.primary
         )
         Spacer(Modifier.height(6.dp))
+        if (state.taperLabel != null) {
+            Text(state.taperLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
+            Spacer(Modifier.height(4.dp))
+        }
         if (state.dayTitle != null) {
             Text(state.dayTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(

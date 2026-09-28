@@ -508,7 +508,9 @@ enum class LoadKind { LIBRE, POURCENT, MASSE }
 enum class Phase(val label: String, val detail: String) {
     FORCE("force", S.t("charges_et_series_telles_que_prescrites")),
     VOLUME("volume", S.t("memes_charges_une_serie_de_plus")),
-    DECHARGE(S.t("decharge"), S.t("charges_a_70_un_tiers_de"))
+    DECHARGE(S.t("decharge"), S.t("charges_a_70_un_tiers_de")),
+    /** Les jours avant une tentative de record prévue : prime sur la phase du cycle. */
+    AFFUTAGE(S.t("affutage"), S.t("affutage_detail"))
 }
 
 /**
@@ -554,7 +556,7 @@ data class ProgramItem(
      * s'éteint donc quand la phase fait descendre la ligne sous ce seuil.
      */
     val effectiveAmrap: Boolean
-        get() = amrap && (effectivePercent?.let { it >= AMRAP_MIN_PERCENT } ?: true)
+        get() = amrap && phase != Phase.AFFUTAGE && (effectivePercent?.let { it >= AMRAP_MIN_PERCENT } ?: true)
 
     /**
      * En phase volume, une ligne en % du 1RM garde sa charge et gagne une série, tant
@@ -578,12 +580,15 @@ data class ProgramItem(
      */
     val effectiveSets: Int
         get() = when {
+            // L'affûtage passe avant tout, remèdes compris : on arrive frais à la tentative.
+            phase == Phase.AFFUTAGE -> Taper.sets(sets, loaded = loadKind != LoadKind.LIBRE && !isRemedy)
             // Un remède se fait tel quel : sa dose est celle qui soigne la cause.
             isRemedy -> sets
             else -> when (phase) {
             Phase.FORCE -> sets
             Phase.VOLUME -> volumePrescription?.sets ?: if (loadKind == LoadKind.LIBRE && !amrap) maxOf(2, sets - 1) else sets
             Phase.DECHARGE -> maxOf(1, (sets * 2 + 2) / 3)
+            Phase.AFFUTAGE -> sets
             }
         }
 
@@ -609,6 +614,8 @@ data class ProgramItem(
                 // La phase volume ne touche pas à la charge : seule la décharge l'allège.
                 Phase.VOLUME -> it
                 Phase.DECHARGE -> Math.round(it * 0.7 * 2) / 2.0
+                // L'affûtage garde l'intensité : seul le volume baisse.
+                Phase.AFFUTAGE -> it
             }
         }
 
@@ -621,7 +628,7 @@ data class ProgramItem(
 
     /** « 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min · dernière au max » */
     val prescriptionLabel: String
-        get() = (if (phase != Phase.FORCE && !isRemedy) "${phase.label} · " else "") +
+        get() = (if (phase != Phase.FORCE && (!isRemedy || phase == Phase.AFFUTAGE)) "${phase.label} · " else "") +
             "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
             (if (effectiveAmrap) S.t("derniere_au_max_rir_12") else "") +
             (if (loadKind == LoadKind.POURCENT && strength?.systemBased == true) S.t("corps_compris_suit_tes_pesees") else "")

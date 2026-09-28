@@ -133,6 +133,8 @@ object Repo {
             val rest = restSuggestions(exerciseId).firstOrNull()?.value?.toInt() ?: 180
             addSet(openSessionFor(day), exerciseId, resultReps, resultWeight, rest)
         } else null
+        // La tentative prévue sur cet exercice est faite : l'affûtage s'arrête là.
+        db.execSQL("DELETE FROM planned_attempt WHERE exercise_id = ?", arrayOf(exerciseId))
         return db.insert("pr_attempt", Values().apply {
             put("exercise_id", exerciseId)
             put("day", day)
@@ -148,6 +150,47 @@ object Repo {
     }
 
     fun prAttempts(day: String): List<PrAttempt> = prAttemptsBetween(day, day)
+
+    /** Prévoit une tentative à une date ; une seule par exercice, la nouvelle remplace l'ancienne. */
+    fun planAttempt(exerciseId: Long, reps: Int, weight: Double, day: LocalDate): Long {
+        db.execSQL("DELETE FROM planned_attempt WHERE exercise_id = ?", arrayOf(exerciseId))
+        return db.insert("planned_attempt", Values().apply {
+            put("exercise_id", exerciseId)
+            put("day", day.toString())
+            put("target_reps", reps)
+            put("target_weight", weight)
+        })
+    }
+
+    fun cancelPlannedAttempt(id: Long) {
+        db.execSQL("DELETE FROM planned_attempt WHERE id = ?", arrayOf(id))
+    }
+
+    /** Les tentatives prévues d'aujourd'hui en avant, la plus proche d'abord. */
+    fun plannedAttempts(): List<PlannedAttempt> =
+        db.rawQuery(
+            """
+            SELECT p.id, p.exercise_id, e.name, p.target_reps, p.target_weight, p.day
+            FROM planned_attempt p JOIN exercise e ON e.id = p.exercise_id
+            WHERE p.day >= ? ORDER BY p.day ASC
+            """.trimIndent(),
+            arrayOf(localToday().toString())
+        ).use {
+            it.mapAll { c ->
+                val exerciseId = c.getLong(1)
+                PlannedAttempt(
+                    id = c.getLong(0),
+                    exerciseId = exerciseId,
+                    exerciseName = shownName(exerciseId, c.getString(2)),
+                    reps = c.getInt(3),
+                    weight = c.getDouble(4),
+                    day = LocalDate.parse(c.getString(5))
+                )
+            }
+        }
+
+    /** La tentative qui met le programme en affûtage aujourd'hui, s'il y en a une. */
+    fun taperAttempt(): PlannedAttempt? = Taper.governing(localToday(), plannedAttempts())
 
     /** La proposition de remède pour le programme actif, ou null s'il n'y a rien à changer. */
     fun remedyProposal(exerciseId: Long, failure: FailureType?, targetReps: Int, targetWeight: Double): RemedyProposal? {
@@ -1553,8 +1596,12 @@ object Repo {
         if (program.days.isEmpty()) 0 else programSessionStarts(program.id).size / program.days.size
 
     /** Phase du cycle en cours ; force tant que le programme n'est pas périodisé. */
-    fun phaseFor(program: Program): Phase =
-        if (program.periodized) Coach.phaseFor(cycleIndex(program)) else Phase.FORCE
+    fun phaseFor(program: Program): Phase = when {
+        // Une tentative de record prévue dans la semaine prime sur la phase du cycle.
+        taperAttempt() != null -> Phase.AFFUTAGE
+        program.periodized -> Coach.phaseFor(cycleIndex(program))
+        else -> Phase.FORCE
+    }
 
     /**
      * Après une décharge, les mouvements en % du 1RM dont le point de force date d'avant

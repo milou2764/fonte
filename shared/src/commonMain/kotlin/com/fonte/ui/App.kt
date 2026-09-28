@@ -241,7 +241,8 @@ private fun AppRoot() {
                 Screen.PrPick -> PrPickScreen(
                     onBack = { nav.pop() },
                     onPick = { c -> nav.push(Screen.PrAttempt(c.exerciseId, c.reps, c.weight)) },
-                    onOther = { nav.push(Screen.PickPrExercise) }
+                    onOther = { nav.push(Screen.PickPrExercise) },
+                    onPlanned = { p -> nav.push(Screen.PrAttempt(p.exerciseId, p.reps, p.weight)) }
                 )
 
                 Screen.PickPrExercise -> PickExerciseScreen(

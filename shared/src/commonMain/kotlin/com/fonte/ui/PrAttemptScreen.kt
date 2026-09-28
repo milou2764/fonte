@@ -89,6 +89,7 @@ fun PrAttemptScreen(
     // Après l'enregistrement : la proposition d'adapter le programme actif, s'il y en a une.
     var proposal by remember { mutableStateOf<RemedyProposal?>(null) }
     var painNotice by remember { mutableStateOf(false) }
+    var planning by remember { mutableStateOf(false) }
 
     val tWeight = targetWeight.replace(',', '.').toDoubleOrNull()
     val tReps = targetReps.toIntOrNull()
@@ -272,6 +273,10 @@ fun PrAttemptScreen(
                     }
                 )
             }
+            // Pas aujourd'hui : on fixe le jour, et le programme s'affûte d'ici là.
+            if (targetOk && (step == Step.TARGET || (preset && step == Step.WARMUP))) {
+                TextButton(onClick = { planning = true }, modifier = Modifier.fillMaxWidth()) { Text(S.t("planifier_une_date")) }
+            }
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -287,6 +292,18 @@ fun PrAttemptScreen(
             },
             onSkip = {
                 proposal = null
+                onDone()
+            }
+        )
+    }
+
+    if (planning) {
+        PlanAttemptDialog(
+            onDismiss = { planning = false },
+            onConfirm = { date ->
+                Repo.planAttempt(exerciseId, tReps!!, tWeight!!, date)
+                toast(S.f("tentative_prevue_le", date.formatFr("EEEE d MMMM")))
+                planning = false
                 onDone()
             }
         )
