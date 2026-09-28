@@ -55,8 +55,17 @@ data class SetEntry(
     val reps: Int,
     val weight: Double,
     val restSeconds: Int,
-    val performedAt: Long
+    val performedAt: Long,
+    /** Répétitions en réserve notées après la série (RIR) ; null quand rien n'a été noté. */
+    val rir: Int? = null
 ) {
+    /**
+     * Les répétitions qu'aurait faites la série menée à l'échec : les faites plus la
+     * marge notée, plafonnée à [Rir.MAX] (« 4 et plus » compte pour 4, une borne basse).
+     * Sans marge notée, la série est prise comme allée au bout, comme avant.
+     */
+    val repsToFailure: Int get() = reps + (rir?.coerceIn(0, Rir.MAX) ?: 0)
+
     /** « 80 kg × 5 », « poids du corps × 5 », « assistance 12 kg × 5 ». */
     val label: String
         get() = "${fmtLoad(weight)} × $reps"

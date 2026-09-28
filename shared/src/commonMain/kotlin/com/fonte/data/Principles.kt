@@ -164,7 +164,7 @@ object Principles {
             )
         ),
         Principle(
-            "echec", PrincipleGroup.DOSAGE, PrincipleStatus.PARTIEL, listOf(
+            "echec", PrincipleGroup.DOSAGE, PrincipleStatus.APPLIQUE, listOf(
                 Reference("Zourdos MC et al.", 2016,
                     "Novel resistance training-specific rating of perceived exertion scale measuring repetitions in reserve",
                     "J Strength Cond Res 30(1):267-275", pmid = "26049792"),

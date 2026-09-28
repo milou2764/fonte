@@ -1427,7 +1427,7 @@ object En {
         "princ_echec_t" to "Proximity to failure (RPE / RIR)",
         "princ_echec_r" to "Stopping 1 to 3 reps short of failure gives most of the stimulus.",
         "princ_echec_x" to "RIR (reps in reserve) counts the reps you could still have done; RPE rates it out of 10 (RPE 8 = 2 in reserve). Zourdos (2016) validated this scale for resistance training. Going to failure on every set brings little extra muscle compared with stopping just short (Refalo 2023), but costs far more fatigue. Logging RIR also lets you adjust the load day to day.",
-        "princ_echec_f" to "Accessories are done with 1 to 3 reps in reserve, and the max set keeps 1 to 2: it is written in the program's instructions. Not done yet: logging the RIR of each set to adjust the next loads.",
+        "princ_echec_f" to "After each set, a \"reps left\" row lets you log reps in reserve in one tap (0 to 4+). On a program line, Fonte compares it with the expected margin (Epley for a % line, 1 to 3 for accessories, 1 to 2 for the max set) and advises going up, keeping or going down. The margin also counts in the strength estimate: 5 reps with 2 in reserve are worth 7 to failure, and the reference follows.",
         "princ_frequence_t" to "Frequency",
         "princ_frequence_r" to "Train a lift 2 to 3 times a week rather than once.",
         "princ_frequence_x" to "For the same volume, spreading work over several sessions is at least as effective, and more comfortable: each session is shorter and of better quality. Schoenfeld (2016) found an advantage in training each muscle at least twice a week; for strength, Grgic (2018) shows that the benefit of higher frequency comes mostly from the extra volume it allows. Practising a lift often also refines its technique.",
@@ -1493,5 +1493,11 @@ object En {
         "taper_texte_j0" to "Do the attempt at the start of the session, right after its warm-up, while you're fresh. The rest of the day is lighter.",
         "taper_texte_veille" to "Today: rest, or a very short session. Sleep well and eat normally: freshness matters more than one more set.",
         "taper_texte" to "Same loads, about half the sets, no max set: fatigue fades faster than strength.",
+        "rir_question" to "REPS LEFT ON THIS SET?",
+        "rir_titre" to "Reps in reserve",
+        "rir_aide" to "How many clean reps you could still have done at the end of the set. 0: not one more; 4+: 4 or more left.\n\nThe margin tells whether the load is right: more margin than expected means too light; less means too heavy.\n\nIt also counts in your strength estimate: 5 reps with 2 in reserve are worth a set of 7 to failure. Your loads follow your real form, even without a max set. \"4+\" counts as 4, never more.\n\nZourdos et al. 2016; Helms et al. 2016.",
+        "rir_monter" to "{0} left, {1} expected: easier than planned. Go up a notch on the next set.",
+        "rir_garder" to "{0} left, {1} expected: the load is right.",
+        "rir_baisser" to "{0} left, {1} expected: harder than planned. Go down a notch, or keep the load without going to failure.",
     )
 }

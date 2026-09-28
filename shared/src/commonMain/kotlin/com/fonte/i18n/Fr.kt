@@ -1427,7 +1427,7 @@ object Fr {
         "princ_echec_t" to "Proximité de l'échec (RPE / RIR)",
         "princ_echec_r" to "S'arrêter à 1 à 3 répétitions de l'échec donne l'essentiel du stimulus.",
         "princ_echec_x" to "Le RIR (« reps in reserve ») compte les répétitions qu'on aurait encore pu faire ; le RPE en est la note sur 10 (RPE 8 = 2 en réserve). Zourdos (2016) a validé cette échelle en musculation. Aller jusqu'à l'échec à chaque série n'apporte guère plus de muscle qu'une série arrêtée juste avant (Refalo 2023), mais coûte beaucoup plus en fatigue. Noter son RIR permet aussi d'ajuster la charge au jour le jour.",
-        "princ_echec_f" to "Les compléments se font avec 1 à 3 répétitions en réserve, et la série au max en garde 1 à 2 : c'est écrit dans les consignes du programme. Pas encore fait : noter le RIR de chaque série pour ajuster les charges suivantes.",
+        "princ_echec_f" to "Après chaque série, une rangée « marge » permet de noter en un appui les répétitions en réserve (0 à 4+). Sur une ligne de programme, Fonte compare cette marge à celle attendue (Epley pour une ligne en %, 1 à 3 pour les compléments, 1 à 2 pour la série au max) et conseille de monter, garder ou baisser la charge. La marge compte aussi dans l'estimation de force : 5 reps avec 2 en réserve valent 7 à l'échec, et la référence suit.",
         "princ_frequence_t" to "Fréquence",
         "princ_frequence_r" to "Travailler un mouvement 2 à 3 fois par semaine plutôt qu'une.",
         "princ_frequence_x" to "À volume égal, répartir le travail sur plusieurs séances est au moins aussi efficace, et plus confortable : chaque séance est plus courte et de meilleure qualité. Schoenfeld (2016) trouve un avantage à entraîner chaque muscle au moins deux fois par semaine ; pour la force, Grgic (2018) montre que l'avantage d'une fréquence élevée tient surtout au volume supplémentaire qu'elle permet. Répéter souvent un mouvement affine aussi sa technique.",
@@ -1493,5 +1493,11 @@ object Fr {
         "taper_texte_j0" to "Fais la tentative en début de séance, juste après son échauffement, tant que tu es frais. Le reste du jour est allégé.",
         "taper_texte_veille" to "Aujourd'hui : repos, ou une séance très courte. Dors bien et mange normalement : la fraîcheur compte plus qu'une série de plus.",
         "taper_texte" to "Mêmes charges, environ moitié moins de séries, pas de série au max : la fatigue s'efface plus vite que la force.",
+        "rir_question" to "MARGE SUR CETTE SÉRIE ?",
+        "rir_titre" to "Répétitions en réserve",
+        "rir_aide" to "Combien de répétitions propres tu aurais encore pu faire à la fin de la série. 0 : impossible d'en faire une de plus ; 4+ : encore 4 ou plus.\n\nLa marge dit si la charge est juste : plus de marge qu'attendu, elle est trop légère ; moins, trop lourde.\n\nElle compte aussi dans l'estimation de ta force : 5 répétitions avec 2 en réserve valent une série de 7 à l'échec. Tes charges suivent ainsi ta forme réelle, même sans série au max. « 4+ » compte pour 4, jamais plus.\n\nZourdos et al. 2016 ; Helms et al. 2016.",
+        "rir_monter" to "Marge {0}, {1} attendue : plus facile que prévu. Monte d'un cran à la série suivante.",
+        "rir_garder" to "Marge {0}, {1} attendue : la charge est juste.",
+        "rir_baisser" to "Marge {0}, {1} attendue : plus dur que prévu. Baisse d'un cran, ou garde la charge sans aller à l'échec.",
     )
 }

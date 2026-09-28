@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,6 +48,7 @@ import com.fonte.data.Phase
 import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
+import com.fonte.data.Rir
 import com.fonte.data.SetEntry
 import com.fonte.data.fmtElapsed
 import com.fonte.data.fmtLoad
@@ -292,6 +294,8 @@ fun SessionScreen(
                         expanded = item.id in expanded,
                         resting = resting?.takeIf { it.exerciseId == item.exerciseId },
                         bodyweight = item.exerciseId in bodyweightIds,
+                        lastSet = lastSet?.takeIf { it.exerciseId == item.exerciseId },
+                        onRir = { rir -> lastSet?.let { Repo.setRir(it.id, rir); reload() } },
                         onLog = { logPrescribed(item, done) },
                         onToggle = { expanded = if (item.id in expanded) expanded - item.id else expanded + item.id },
                         onGuide = { onGuide(item.exerciseId) },
@@ -336,6 +340,8 @@ fun SessionScreen(
                     ExerciseCard(
                         exercise = exercise,
                         ref = refs[exercise.exerciseId],
+                        lastSet = lastSet?.takeIf { it.exerciseId == exercise.exerciseId },
+                        onRir = { rir -> lastSet?.let { Repo.setRir(it.id, rir); reload() } },
                         onTitle = { onGuide(exercise.exerciseId) },
                         onRepeat = ::repeat,
                         onRemove = ::remove
@@ -496,6 +502,9 @@ private fun PrescriptionCard(
     expanded: Boolean,
     resting: Resting?,
     bodyweight: Boolean,
+    /** La dernière série de la séance, quand elle est sur cet exercice : sa marge se note ici. */
+    lastSet: SetEntry?,
+    onRir: (Int?) -> Unit,
     onLog: () -> Unit,
     onToggle: () -> Unit,
     onGuide: () -> Unit,
@@ -584,6 +593,13 @@ private fun PrescriptionCard(
             if (resting != null) {
                 Spacer(Modifier.height(10.dp))
                 InlineRest(resting)
+            }
+
+            if (lastSet != null) {
+                // La série qui vient de finir était-elle la série au max ?
+                val wasMax = item.effectiveAmrap && done >= item.effectiveSets
+                Spacer(Modifier.height(10.dp))
+                RirRow(lastSet, expected = Rir.expected(item, amrapSet = wasMax), onRir = onRir)
             }
 
             if (expanded) {
@@ -739,6 +755,8 @@ private fun RestCountdown(
 private fun ExerciseCard(
     exercise: ExerciseSets,
     ref: com.fonte.data.StrengthRef?,
+    lastSet: SetEntry?,
+    onRir: (Int?) -> Unit,
     onTitle: () -> Unit,
     onRepeat: (ChargeGroup) -> Unit,
     onRemove: (ChargeGroup) -> Unit
@@ -776,6 +794,57 @@ private fun ExerciseCard(
                     onRemove = { onRemove(charge) }
                 )
             }
+            if (lastSet != null) {
+                Spacer(Modifier.height(10.dp))
+                // Hors programme, pas de marge attendue : la note sert à l'estimation de force.
+                RirRow(lastSet, expected = null, onRir = onRir, modifier = Modifier.padding(end = 8.dp))
+            }
+        }
+    }
+}
+
+/**
+ * La marge de la série qui vient de finir, d'un appui : 0 à 4 et plus. Un second
+ * appui sur la valeur choisie l'efface. Avec une marge attendue, le conseil suit.
+ */
+@Composable
+private fun RirRow(set: SetEntry, expected: IntRange?, onRir: (Int?) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                S.t("rir_question"),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            InfoTip(title = S.t("rir_titre"), text = S.t("rir_aide"))
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Rir.CHOICES.forEach { v ->
+                val selected = set.rir?.coerceAtMost(Rir.MAX) == v
+                FilterChip(
+                    selected = selected,
+                    onClick = { onRir(if (selected) null else v) },
+                    label = { Text(Rir.label(v)) }
+                )
+            }
+        }
+        val rir = set.rir
+        if (rir != null && expected != null) {
+            val advice = Rir.advice(rir, expected)
+            Text(
+                S.f(
+                    when (advice) {
+                        Rir.Advice.MONTER -> "rir_monter"
+                        Rir.Advice.GARDER -> "rir_garder"
+                        Rir.Advice.BAISSER -> "rir_baisser"
+                    },
+                    Rir.label(rir), Rir.rangeLabel(expected)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (advice == Rir.Advice.GARDER) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary
+            )
         }
     }
 }

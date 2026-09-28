@@ -59,7 +59,7 @@ object Repo {
 
     fun sessionSets(sessionId: Long): List<SetEntry> {
         val sql = """
-            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
+            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at, s.rir
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
             WHERE s.session_id = ?
             ORDER BY s.performed_at ASC, s.id ASC
@@ -107,6 +107,11 @@ object Repo {
             put("rest_seconds", restSeconds)
             put("performed_at", nowMillis())
         })
+
+    /** Note la marge d'une série : les répétitions qu'on aurait encore pu faire ; null l'efface. */
+    fun setRir(setId: Long, rir: Int?) {
+        db.execSQL("UPDATE set_entry SET rir = ? WHERE id = ?", arrayOf<Any?>(rir, setId))
+    }
 
     fun deleteSet(id: Long) {
         db.delete("set_entry", "id = ?", arrayOf(id.toString()))
@@ -482,7 +487,7 @@ object Repo {
     /** La dernière série faite sur cet exercice, tous entraînements confondus. */
     fun lastSetFor(exerciseId: Long): SetEntry? {
         val sql = """
-            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
+            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at, s.rir
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
             WHERE s.exercise_id = ?
             ORDER BY s.performed_at DESC, s.id DESC LIMIT 1
@@ -1066,14 +1071,15 @@ object Repo {
         val bodyweight = isBodyweight(exerciseId)
         val bodyWeight = latestWeight()?.weight
         val sql = """
-            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
+            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at, s.rir
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
             WHERE s.exercise_id = ? AND s.performed_at > ? AND s.reps <= $EPLEY_MAX_REPS
             ORDER BY s.performed_at DESC
         """.trimIndent()
         return db.rawQuery(sql, arrayOf(exerciseId.toString(), since.toString())).use { it.mapAll(::readSet) }
+            .filter { it.repsToFailure <= EPLEY_MAX_REPS }
             .filter { if (bodyweight && bodyWeight != null) it.weight + bodyWeight > 0 else it.weight > 0 }
-            .maxByOrNull { epley(if (bodyweight && bodyWeight != null) it.weight + bodyWeight else it.weight, it.reps) }
+            .maxByOrNull { epley(if (bodyweight && bodyWeight != null) it.weight + bodyWeight else it.weight, it.repsToFailure) }
     }
 
     // -------------------------------------------------------------- objectifs
@@ -1207,7 +1213,7 @@ object Repo {
     private fun exerciseSets(exerciseId: Long): List<SetEntry> {
         val sql = """
             SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds,
-                   s.performed_at
+                   s.performed_at, s.rir
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
             WHERE s.exercise_id = ?
             ORDER BY s.performed_at ASC, s.id ASC
@@ -1222,7 +1228,7 @@ object Repo {
      */
     private fun firstSetMeeting(exerciseId: Long, minReps: Int, minWeight: Double): SetEntry? {
         val sql = """
-            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
+            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at, s.rir
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
             WHERE s.exercise_id = ? AND s.reps >= ? AND s.weight >= ?
             ORDER BY s.performed_at ASC, s.id ASC LIMIT 1
@@ -1246,7 +1252,7 @@ object Repo {
         val weightRatio =
             if (targetWeight != null && targetWeight > 0) "MIN(1.0, s.weight / $targetWeight)" else "1.0"
         val sql = """
-            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
+            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at, s.rir
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
             WHERE s.exercise_id = ?
             ORDER BY MIN($repsRatio, $weightRatio) DESC, s.weight DESC, s.reps DESC LIMIT 1
@@ -1262,7 +1268,7 @@ object Repo {
     /** La série la plus longue jamais faite : point de départ pour fixer des répétitions. */
     fun longestSet(exerciseId: Long): SetEntry? {
         val sql = """
-            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
+            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at, s.rir
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
             WHERE s.exercise_id = ?
             ORDER BY s.reps DESC, s.weight DESC LIMIT 1
@@ -1427,7 +1433,7 @@ object Repo {
     private fun setsBetween(from: String, to: String): List<Pair<String, SetEntry>> {
         val sql = """
             SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds,
-                   s.performed_at, ses.day
+                   s.performed_at, s.rir, ses.day
             FROM set_entry s
             JOIN exercise e ON e.id = s.exercise_id
             JOIN session ses ON ses.id = s.session_id
@@ -1435,7 +1441,7 @@ object Repo {
             ORDER BY ses.day ASC, s.performed_at ASC
         """.trimIndent()
         return db.rawQuery(sql, arrayOf(from, to)).use {
-            it.mapAll { c -> c.getString(8) to readSet(c) }
+            it.mapAll { c -> c.getString(9) to readSet(c) }
         }
     }
 
@@ -1471,7 +1477,7 @@ object Repo {
     fun oneRmEstimate(set: SetEntry): Double {
         val bodyWeight = latestWeight()?.weight
         val ids = bodyweightExerciseIds()
-        val system = epley(systemLoad(set.exerciseId, set.weight, ids, bodyWeight), set.reps)
+        val system = epley(systemLoad(set.exerciseId, set.weight, ids, bodyWeight), set.repsToFailure)
         return if (set.exerciseId in ids && bodyWeight != null) Math.round((system - bodyWeight) * 10) / 10.0 else system
     }
 
@@ -1484,7 +1490,7 @@ object Repo {
         // Meilleure estimation par exercice, sur la charge système ; à égalité, la plus récente.
         db.rawQuery(
             """
-            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at
+            SELECT s.id, s.session_id, s.exercise_id, e.name, s.reps, s.weight, s.rest_seconds, s.performed_at, s.rir
             FROM set_entry s JOIN exercise e ON e.id = s.exercise_id
             WHERE s.reps <= $EPLEY_MAX_REPS $filter
             ORDER BY s.performed_at ASC
@@ -1493,9 +1499,11 @@ object Repo {
         ).use { c ->
             while (c.moveToNext()) {
                 val set = readSet(c)
+                // Une série avec sa marge notée vaut une série à l'échec de reps + marge.
+                if (set.repsToFailure > EPLEY_MAX_REPS) continue
                 val load = systemLoad(set.exerciseId, set.weight, bodyweightIds, bodyWeight)
                 if (load <= 0) continue
-                val estimate = epley(load, set.reps)
+                val estimate = epley(load, set.repsToFailure)
                 val current = out[set.exerciseId]
                 // La référence ne bouge que pour un vrai progrès : au moins 2,5 % au-dessus.
                 // Une série qui égale l'ancienne (ou la dépasse d'un souffle) ne relève pas
@@ -2093,7 +2101,8 @@ object Repo {
         reps = c.getInt(4),
         weight = c.getDouble(5),
         restSeconds = c.getInt(6),
-        performedAt = c.getLong(7)
+        performedAt = c.getLong(7),
+        rir = if (c.isNull(8)) null else c.getInt(8)
     )
 
     private fun readOneRm(c: Rows) = OneRm(

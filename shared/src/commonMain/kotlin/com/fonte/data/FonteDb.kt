@@ -63,7 +63,8 @@ object Schema {
                 reps         INTEGER NOT NULL,
                 weight       REAL NOT NULL,
                 rest_seconds INTEGER NOT NULL,
-                performed_at INTEGER NOT NULL
+                performed_at INTEGER NOT NULL,
+                rir          INTEGER
             )
             """.trimIndent()
         )
@@ -205,6 +206,8 @@ object Schema {
         }
         if (oldVersion < 23) addRemedyExercises(db, listOf(Catalogue.PAUSED_SQUAT, Catalogue.PAUSED_DEADLIFT, Catalogue.RACK_PULL, Catalogue.PAUSED_PUSH_UP))
         if (oldVersion < 24) createPlannedAttempts(db)
+        // v25 : la marge notée après une série (répétitions en réserve).
+        if (oldVersion < 25) db.execSQL("ALTER TABLE set_entry ADD COLUMN rir INTEGER")
     }
 
     /** v21 → v22 puis v23 : les exercices qui servent de remède après une tentative de record manquée. */
@@ -536,7 +539,7 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 24
+    private const val VERSION = 25
 
     private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
     private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)
