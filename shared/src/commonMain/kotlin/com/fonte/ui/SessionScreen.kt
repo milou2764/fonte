@@ -100,9 +100,11 @@ fun SessionScreen(
     // Cycle et phase en cours : ils modulent les lignes du jour (volume, force, décharge).
     val cycle = remember(program) { program?.let { Repo.cycleIndex(it) } ?: 0 }
     val phase = remember(program) { program?.let { Repo.phaseFor(it) } ?: Phase.FORCE }
+    // Après une pause d'au moins deux semaines : la reprise, et la part des charges du jour.
+    val comeback = remember { Repo.comeback() }
     // Le jour retenu pour la séance, sinon celui qui suit le dernier jour fait.
     val day = remember(dayId, program) {
-        (dayId?.let { Repo.programDay(it) } ?: program?.let { Repo.suggestedProgramDay(it) })?.inPhase(phase)
+        (dayId?.let { Repo.programDay(it) } ?: program?.let { Repo.suggestedProgramDay(it) })?.inPhase(phase, comeback?.factor ?: 1.0)
     }
     // Après une décharge, les mouvements en % dont la référence date d'avant : à retester.
     val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
@@ -120,6 +122,7 @@ fun SessionScreen(
         else SessionReasons.build(
             day = day, program = program, cycle = cycle, phase = phase,
             taper = taper, taperDaysLeft = taper?.let { Taper.daysLeft(today(), it.day) },
+            comeback = comeback,
             goalIds = Repo.goals().filter { !it.reached }.map { it.exerciseId }.toSet(),
             hasWarmup = warmup.isNotEmpty(),
             nameOf = Repo::exerciseName
@@ -266,8 +269,11 @@ fun SessionScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (comeback != null) {
+                item(key = "comeback") { ComebackBanner(comeback) }
+            }
             if (taper != null) {
-                item(key = "taper") { TaperBanner(taper, onBeat = onBeatRecord) }
+                item(key = "taper") { TaperBanner(taper, onBeat = onBeatRecord, inComeback = comeback != null) }
             }
             if (program != null && day != null) {
                 item(key = "day") {
@@ -574,6 +580,7 @@ private fun PrescriptionCard(
                 )
                 // L'étiquette mène au principe qui l'explique.
                 val tagPrinciple = when {
+                    item.phase == Phase.REPRISE -> "reversibilite"
                     item.isRemedy && item.phase != Phase.AFFUTAGE -> "points_faibles"
                     item.phase == Phase.AFFUTAGE -> "affutage"
                     item.phase == Phase.DECHARGE -> "decharge"
@@ -583,7 +590,7 @@ private fun PrescriptionCard(
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onPrinciple(tagPrinciple) }
                     .padding(horizontal = 4.dp, vertical = 2.dp)
-                if (item.isRemedy && item.phase != Phase.AFFUTAGE) Text(
+                if (item.isRemedy && item.phase != Phase.AFFUTAGE && item.phase != Phase.REPRISE) Text(
                     S.t("remede"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.tertiary,

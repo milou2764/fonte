@@ -300,6 +300,7 @@ fun ProgramDetailScreen(
 
         val cycle = remember(current) { Repo.cycleIndex(current) }
         val phase = remember(current) { Repo.phaseFor(current) }
+        val returnFactor = remember(current) { Repo.returnFactor() }
 
         LazyColumn(
             Modifier.weight(1f),
@@ -341,7 +342,7 @@ fun ProgramDetailScreen(
                 Spacer(Modifier.height(4.dp))
             }
 
-            current.days.map { it.inPhase(phase) }.forEach { day ->
+            current.days.map { it.inPhase(phase, returnFactor) }.forEach { day ->
                 val open = day.id !in collapsed
                 item(key = "day-${day.id}") {
                     Spacer(Modifier.height(10.dp))

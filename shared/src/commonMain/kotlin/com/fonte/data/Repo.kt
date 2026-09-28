@@ -1604,7 +1604,26 @@ object Repo {
         if (program.days.isEmpty()) 0 else programSessionStarts(program.id).size / program.days.size
 
     /** Phase du cycle en cours ; force tant que le programme n'est pas périodisé. */
+    /** Les jours où au moins une série a été faite, avant aujourd'hui. */
+    fun pastTrainingDays(): List<LocalDate> =
+        db.rawQuery(
+            """
+            SELECT DISTINCT ses.day FROM session ses
+            WHERE ses.day < ? AND EXISTS (SELECT 1 FROM set_entry s WHERE s.session_id = ses.id)
+            ORDER BY ses.day ASC
+            """.trimIndent(),
+            arrayOf(localToday().toString())
+        ).use { it.mapAll { c -> LocalDate.parse(c.getString(0)) } }
+
+    /** La reprise en cours après une pause d'au moins deux semaines, s'il y en a une. */
+    fun comeback(): Comeback? = Reversibility.comeback(pastTrainingDays(), localToday())
+
+    /** Part des charges habituelles du jour : moins de 1 en reprise, 1 sinon. */
+    fun returnFactor(): Double = comeback()?.factor ?: 1.0
+
     fun phaseFor(program: Program): Phase = when {
+        // Une reprise après une pause passe avant tout : le corps n'a plus ses charges.
+        comeback() != null -> Phase.REPRISE
         // Une tentative de record prévue dans la semaine prime sur la phase du cycle.
         taperAttempt() != null -> Phase.AFFUTAGE
         program.periodized -> Coach.phaseFor(cycleIndex(program))
@@ -1790,7 +1809,8 @@ object Repo {
         refs = strengthRefs(),
         bodyWeight = latestWeight()?.weight,
         cycle = cycleIndex(program),
-        phase = phaseFor(program)
+        phase = phaseFor(program),
+        returnFactor = returnFactor()
     )
 
     fun createGoalProgram(plan: CoachPlan, name: String? = null): Long =

@@ -1403,7 +1403,7 @@ object Fr {
         "princ_reversibilite_t" to "Réversibilité",
         "princ_reversibilite_r" to "Ce qui n'est plus entraîné se perd, plus ou moins vite.",
         "princ_reversibilite_x" to "À l'arrêt, les adaptations régressent. La force tient assez bien quelques semaines, puis baisse, d'autant plus vite qu'on était entraîné (Bosquet 2013). Le muscle et surtout l'endurance se perdent plus vite. La reprise est en revanche plus rapide que la première construction, et une petite dose d'entraînement (une séance par semaine, peu de séries mais lourdes) suffit à maintenir l'essentiel.",
-        "princ_reversibilite_f" to "Pas encore appliqué. À venir : repérer une interruption dans le carnet (vacances, blessure) et proposer une reprise progressive, avec des charges revues selon la durée de l'arrêt.",
+        "princ_reversibilite_f" to "Après au moins 14 jours sans séance, Fonte propose une reprise : 2 séances après 2 à 4 semaines d'arrêt, 3 jusqu'à 8 semaines, 4 au-delà. La première se fait à 90, 80 ou 70 % des charges selon la durée de la pause, puis elles remontent à 100 % séance après séance, avec un tiers de séries en moins et sans série au max. La force de référence n'est pas touchée : elle revient vite (Staron 1991).",
         "princ_periodisation_t" to "Périodisation",
         "princ_periodisation_r" to "Organiser l'entraînement en cycles plutôt qu'au jour le jour.",
         "princ_periodisation_x" to "La périodisation découpe l'entraînement en blocs aux objectifs distincts : accumuler du volume, puis intensifier, puis exprimer sa force. La périodisation ondulée fait varier la charge au sein de la semaine (jour lourd, léger, moyen). La méta-analyse de Williams (2017) montre qu'un entraînement périodisé développe davantage la force maximale qu'un entraînement sans variation planifiée.",
@@ -1513,5 +1513,11 @@ object Fr {
         "pq_rir" to "{1} : garde {0} répétitions en réserve, et note ta marge après chaque série. Elle ajuste la charge et affine ta force de référence.",
         "pq_recup" to "{1} : {0} de récup entre les séries, assez pour garder la charge d'une série à l'autre.",
         "pq_echauffement" to "L'échauffement est tiré des mouvements du jour : mise en route, mobilité ciblée, puis séries d'approche jusqu'à ta charge de travail.",
+        "reprise" to "reprise",
+        "reprise_detail" to "charges allégées, un tiers de séries en moins, pas de série au max ; elles remontent à 100 % en quelques séances",
+        "reprise_titre" to "Reprise : séance {0} sur {1}, charges à {2} %",
+        "reprise_texte" to "{0} jours sans séance : la force tient quelques semaines, puis baisse, mais elle revient vite. Un tiers de séries en moins, pas de série au max, et les charges remontent à 100 % en {1} séances.",
+        "pq_reprise" to "Reprise après {0} jours sans séance : séance {1} sur {2}, charges à {3} % des habituelles, un tiers de séries en moins, pas de série au max.",
+        "taper_texte_reprise" to "Tu reprends après une pause : la séance suit la reprise, pas l'affûtage. Repousse la tentative de quelques séances, le temps que la force revienne.",
     )
 }

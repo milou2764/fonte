@@ -19,12 +19,14 @@ object ProgramText {
         bodyWeight: Double?,
         today: LocalDate = today(),
         cycle: Int? = null,
-        phase: Phase? = null
+        phase: Phase? = null,
+        /** En reprise, la part des charges habituelles. */
+        returnFactor: Double = 1.0
     ): String = buildString {
         appendLine(program.name)
         // Compté sur les lignes telles qu'elles seront faites dans la phase en cours,
         // les mêmes que celles listées plus bas.
-        val phasedDays = program.days.map { it.inPhase(phase ?: Phase.FORCE) }
+        val phasedDays = program.days.map { it.inPhase(phase ?: Phase.FORCE, returnFactor) }
         val filled = phasedDays.filter { it.items.isNotEmpty() }
         val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(
@@ -75,6 +77,6 @@ object ProgramText {
         appendLine("- ${Coach.PRILEPIN_CAVEAT}")
 
         appendLine()
-        append(program.toText(phase ?: Phase.FORCE).lines().drop(2).joinToString("\n").trimStart('\n'))
+        append(program.toText(phase ?: Phase.FORCE, returnFactor).lines().drop(2).joinToString("\n").trimStart('\n'))
     }.trimEnd()
 }

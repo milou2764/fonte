@@ -95,7 +95,7 @@ fun HomeScreen(
             val phase = program?.let { Repo.phaseFor(it) }
             val day = program?.let { p ->
                 (sessionId?.let { Repo.sessionProgramDayId(it) }?.let { Repo.programDay(it) } ?: Repo.suggestedProgramDay(p))
-                    ?.inPhase(phase!!)
+                    ?.inPhase(phase!!, Repo.returnFactor())
             }
             HomeState(
                 totals = Repo.dayTotals(today.toString()),
@@ -103,7 +103,8 @@ fun HomeScreen(
                 weight = Repo.latestWeight(),
                 programName = program?.name,
                 dayTitle = day?.title,
-                taperLabel = Repo.taperAttempt()?.let { taperTitle(it, Taper.daysLeft(today, it.day)) },
+                taperLabel = Repo.comeback()?.let { S.f("reprise_titre", it.index, it.total, it.percent) }
+                    ?: Repo.taperAttempt()?.let { taperTitle(it, Taper.daysLeft(today, it.day)) },
                 dayDetail = day?.let { d ->
                     listOf(d.durationLabel, "${d.items.size} ${S.p("exercices", d.items.size)}").joinToString(" · ")
                 },

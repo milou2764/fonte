@@ -519,7 +519,9 @@ enum class Phase(val label: String, val detail: String) {
     VOLUME("volume", S.t("memes_charges_une_serie_de_plus")),
     DECHARGE(S.t("decharge"), S.t("charges_a_70_un_tiers_de")),
     /** Les jours avant une tentative de record prévue : prime sur la phase du cycle. */
-    AFFUTAGE(S.t("affutage"), S.t("affutage_detail"))
+    AFFUTAGE(S.t("affutage"), S.t("affutage_detail")),
+    /** Les premières séances après une pause : charges allégées, remontée progressive. */
+    REPRISE(S.t("reprise"), S.t("reprise_detail"))
 }
 
 /**
@@ -551,9 +553,11 @@ data class ProgramItem(
     /** Ligne posée en remède après une tentative de record : « cause|exercice visé ». */
     val remedy: String? = null,
     /** Cycle (index) à partir duquel le remède arrive à terme. */
-    val remedyUntil: Int? = null
+    val remedyUntil: Int? = null,
+    /** En reprise, la part des charges habituelles (0,7 à 1). */
+    val returnFactor: Double = 1.0
 ) {
-    fun inPhase(phase: Phase): ProgramItem = copy(phase = phase)
+    fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramItem = copy(phase = phase, returnFactor = returnFactor)
 
     val isRemedy: Boolean get() = remedy != null
     val remedyFailure: FailureType? get() = remedy?.substringBefore('|')?.let { FailureType.fromKey(it) }
@@ -565,7 +569,7 @@ data class ProgramItem(
      * s'éteint donc quand la phase fait descendre la ligne sous ce seuil.
      */
     val effectiveAmrap: Boolean
-        get() = amrap && phase != Phase.AFFUTAGE && (effectivePercent?.let { it >= AMRAP_MIN_PERCENT } ?: true)
+        get() = amrap && phase != Phase.AFFUTAGE && phase != Phase.REPRISE && (effectivePercent?.let { it >= AMRAP_MIN_PERCENT } ?: true)
 
     /**
      * En phase volume, une ligne en % du 1RM garde sa charge et gagne une série, tant
@@ -591,13 +595,15 @@ data class ProgramItem(
         get() = when {
             // L'affûtage passe avant tout, remèdes compris : on arrive frais à la tentative.
             phase == Phase.AFFUTAGE -> Taper.sets(sets, loaded = loadKind != LoadKind.LIBRE && !isRemedy)
+            // La reprise fait comme la décharge : deux tiers des séries, remèdes compris.
+            phase == Phase.REPRISE -> maxOf(1, (sets * 2 + 2) / 3)
             // Un remède se fait tel quel : sa dose est celle qui soigne la cause.
             isRemedy -> sets
             else -> when (phase) {
             Phase.FORCE -> sets
             Phase.VOLUME -> volumePrescription?.sets ?: if (loadKind == LoadKind.LIBRE && !amrap) maxOf(2, sets - 1) else sets
             Phase.DECHARGE -> maxOf(1, (sets * 2 + 2) / 3)
-            Phase.AFFUTAGE -> sets
+            Phase.AFFUTAGE, Phase.REPRISE -> sets
             }
         }
 
@@ -625,19 +631,28 @@ data class ProgramItem(
                 Phase.DECHARGE -> Math.round(it * 0.7 * 2) / 2.0
                 // L'affûtage garde l'intensité : seul le volume baisse.
                 Phase.AFFUTAGE -> it
+                // En reprise, la part des charges habituelles, au demi-point.
+                Phase.REPRISE -> Math.round(it * returnFactor * 2) / 2.0
             }
         }
 
     /** Masse fixe dans la phase : allégée en décharge, sauf le poids du corps qui reste tel quel. */
     val effectiveWeight: Double?
-        get() = weight?.let { if (phase == Phase.DECHARGE && it > 0) plateRound(it * 0.7) else it }
+        get() = weight?.let {
+            when {
+                it <= 0 -> it
+                phase == Phase.DECHARGE -> plateRound(it * 0.7)
+                phase == Phase.REPRISE -> plateRound(it * returnFactor)
+                else -> it
+            }
+        }
 
     /** « récup 3 min », ou null quand rien n'est prescrit. */
     val restLabel: String? get() = restSeconds?.takeIf { it > 0 }?.let { S.f("recup", fmtRest(it)) }
 
     /** « 5 × 4 · 85 % du 1RM ≈ 80 kg · récup 3 min · dernière au max » */
     val prescriptionLabel: String
-        get() = (if (phase != Phase.FORCE && (!isRemedy || phase == Phase.AFFUTAGE)) "${phase.label} · " else "") +
+        get() = (if (phase != Phase.FORCE && (!isRemedy || phase == Phase.AFFUTAGE || phase == Phase.REPRISE)) "${phase.label} · " else "") +
             "$volumeLabel · $loadLabel" + (restLabel?.let { " · $it" } ?: "") +
             (if (effectiveAmrap) S.t("derniere_au_max_rir_12") else "") +
             (if (loadKind == LoadKind.POURCENT && strength?.systemBased == true) S.t("corps_compris_suit_tes_pesees") else "")
@@ -716,7 +731,7 @@ data class ProgramDay(
     /** « ~55 min », ou « ~1 h 10 ». */
     val durationLabel: String get() = Duration.label(estimatedMinutes)
 
-    fun inPhase(phase: Phase): ProgramDay = copy(items = items.map { it.inPhase(phase) })
+    fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramDay = copy(items = items.map { it.inPhase(phase, returnFactor) })
 }
 
 /** Sous ce pourcentage, pas de série au max : la charge ne dit plus rien de la force. */
@@ -777,9 +792,9 @@ data class Program(
      * puis chaque jour avec ses lignes telles qu'elles se lisent en séance (charge
      * résolue depuis la force du moment, récup, dernière série au max).
      */
-    fun toText(phase: Phase = Phase.FORCE): String = buildString {
+    fun toText(phase: Phase = Phase.FORCE, returnFactor: Double = 1.0): String = buildString {
         appendLine(name)
-        val days = days.map { it.inPhase(phase) }
+        val days = days.map { it.inPhase(phase, returnFactor) }
         val filled = days.filter { it.items.isNotEmpty() }
         val average = if (filled.isEmpty()) 0 else filled.sumOf { it.estimatedMinutes } / filled.size
         appendLine(

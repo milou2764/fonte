@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.fonte.data.Comeback
 import com.fonte.data.PlannedAttempt
 import com.fonte.data.Taper
 import com.fonte.data.formatFr
@@ -50,7 +51,12 @@ fun taperText(daysLeft: Long): String = when (daysLeft) {
  * il mène droit à la tentative.
  */
 @Composable
-fun TaperBanner(attempt: PlannedAttempt, onBeat: (() -> Unit)? = null) {
+fun TaperBanner(
+    attempt: PlannedAttempt,
+    onBeat: (() -> Unit)? = null,
+    /** Une reprise est en cours : c'est elle qui règle la séance, la tentative attend. */
+    inComeback: Boolean = false
+) {
     val daysLeft = Taper.daysLeft(today(), attempt.day)
     Surface(
         color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -61,7 +67,7 @@ fun TaperBanner(attempt: PlannedAttempt, onBeat: (() -> Unit)? = null) {
         Column(Modifier.padding(16.dp)) {
             Text(taperTitle(attempt, daysLeft), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            Text(taperText(daysLeft), style = MaterialTheme.typography.bodyMedium)
+            Text(if (inComeback) S.t("taper_texte_reprise") else taperText(daysLeft), style = MaterialTheme.typography.bodyMedium)
             if (daysLeft == 0L && onBeat != null) {
                 Spacer(Modifier.height(10.dp))
                 PrimaryButton(text = S.t("battre_un_record"), onClick = onBeat)
@@ -119,4 +125,28 @@ fun PlanAttemptDialog(onDismiss: () -> Unit, onConfirm: (LocalDate) -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(S.t("annuler")) } }
     )
+}
+
+/**
+ * Le bandeau des séances de reprise : la pause, où l'on en est, et la part des
+ * charges du jour. Même teinte que l'affûtage : une séance volontairement allégée.
+ */
+@Composable
+fun ComebackBanner(comeback: Comeback) {
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                S.f("reprise_titre", comeback.index, comeback.total, comeback.percent),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(S.f("reprise_texte", comeback.gapDays, comeback.total), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }

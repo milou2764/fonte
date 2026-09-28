@@ -23,6 +23,8 @@ object SessionReasons {
         /** La tentative qui met la séance en affûtage, s'il y en a une. */
         taper: PlannedAttempt?,
         taperDaysLeft: Long?,
+        /** La reprise en cours après une pause, s'il y en a une. */
+        comeback: Comeback? = null,
         /** Les exercices visés par un objectif en cours. */
         goalIds: Set<Long>,
         hasWarmup: Boolean,
@@ -35,6 +37,11 @@ object SessionReasons {
         // Spécificité : les mouvements visés par les objectifs sont dans la séance.
         if (goalItems.isNotEmpty()) {
             add(SessionReason("specificite", S.f("pq_specificite", goalItems.joinToString(", ") { it.exerciseName })))
+        }
+
+        // Réversibilité : la reprise après une pause prime sur tout le reste.
+        if (phase == Phase.REPRISE && comeback != null) {
+            add(SessionReason("reversibilite", S.f("pq_reprise", comeback.gapDays, comeback.index, comeback.total, comeback.percent)))
         }
 
         // Affûtage : il prime sur la phase du cycle.

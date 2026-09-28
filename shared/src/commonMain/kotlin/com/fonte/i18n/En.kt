@@ -1403,7 +1403,7 @@ object En {
         "princ_reversibilite_t" to "Reversibility",
         "princ_reversibilite_r" to "What is no longer trained is lost, at different speeds.",
         "princ_reversibilite_x" to "When training stops, adaptations regress. Strength holds up fairly well for a few weeks, then declines, faster in well-trained people (Bosquet 2013). Muscle, and endurance even more so, are lost faster. Regaining them is quicker than building them the first time, and a small dose of training (one session a week, few but heavy sets) is enough to keep most of it.",
-        "princ_reversibilite_f" to "Not applied yet. Coming: spotting a break in the log (holidays, injury) and suggesting a gradual return, with loads revised according to how long the break lasted.",
+        "princ_reversibilite_f" to "After at least 14 days without training, Fonte suggests a comeback: 2 sessions after a 2 to 4 week break, 3 up to 8 weeks, 4 beyond. The first one is done at 90, 80 or 70% of the loads depending on the break, then they climb back to 100% session after session, with a third fewer sets and no max set. The reference strength is left untouched: it comes back fast (Staron 1991).",
         "princ_periodisation_t" to "Periodisation",
         "princ_periodisation_r" to "Organise training in cycles rather than day to day.",
         "princ_periodisation_x" to "Periodisation splits training into blocks with distinct aims: accumulate volume, then intensify, then express strength. Undulating periodisation varies the load within the week (heavy, light, medium day). Williams' meta-analysis (2017) shows that periodised training builds more maximal strength than training without planned variation.",
@@ -1513,5 +1513,11 @@ object En {
         "pq_rir" to "{1}: keep {0} reps in reserve, and log your margin after each set. It adjusts the load and refines your reference strength.",
         "pq_recup" to "{1}: {0} of rest between sets, enough to keep the load from one set to the next.",
         "pq_echauffement" to "The warm-up is built from the day's lifts: get moving, targeted mobility, then ramp-up sets up to your working load.",
+        "reprise" to "comeback",
+        "reprise_detail" to "lighter loads, a third fewer sets, no max set; they climb back to 100% over a few sessions",
+        "reprise_titre" to "Comeback: session {0} of {1}, loads at {2}%",
+        "reprise_texte" to "{0} days without training: strength holds for a few weeks, then drops, but it comes back fast. A third fewer sets, no max set, and loads climb back to 100% over {1} sessions.",
+        "pq_reprise" to "Comeback after {0} days without training: session {1} of {2}, loads at {3}% of usual, a third fewer sets, no max set.",
+        "taper_texte_reprise" to "You're coming back from a break: the session follows the comeback, not the taper. Push the attempt back a few sessions, until strength returns.",
     )
 }

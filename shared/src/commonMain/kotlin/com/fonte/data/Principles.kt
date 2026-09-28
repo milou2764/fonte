@@ -110,12 +110,15 @@ object Principles {
             )
         ),
         Principle(
-            "reversibilite", PrincipleGroup.FONDAMENTAUX, PrincipleStatus.A_VENIR, listOf(
+            "reversibilite", PrincipleGroup.FONDAMENTAUX, PrincipleStatus.APPLIQUE, listOf(
                 Reference("Mujika I, Padilla S", 2000,
                     "Detraining: loss of training-induced physiological and performance adaptations. Part I",
                     "Sports Med 30(2):79-87", pmid = "10966148"),
                 Reference("Bosquet L et al.", 2013, "Effect of training cessation on muscular performance: a meta-analysis",
-                    "Scand J Med Sci Sports 23(3):e140-e149", pmid = "23347054")
+                    "Scand J Med Sci Sports 23(3):e140-e149", pmid = "23347054"),
+                Reference("Staron RS et al.", 1991,
+                    "Strength and skeletal muscle adaptations in heavy-resistance-trained women after detraining and retraining",
+                    "J Appl Physiol 70(2):631-640", pmid = "1827108")
             )
         ),
         Principle(
