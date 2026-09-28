@@ -632,7 +632,7 @@ private fun SetDots(done: Int, total: Int) {
     }
 }
 
-/** La seule commande de la carte : valider la série suivante. */
+/** La seule commande de la carte : « + » ajoute la série suivante, « ✓ » quand tout est fait. */
 @Composable
 private fun LogButton(onClick: () -> Unit, complete: Boolean) {
     Surface(
@@ -645,7 +645,7 @@ private fun LogButton(onClick: () -> Unit, complete: Boolean) {
             .clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(if (complete) "+1" else "✓", style = MaterialTheme.typography.headlineSmall)
+            Text(if (complete) "✓" else "+", style = MaterialTheme.typography.headlineSmall)
         }
     }
 }
