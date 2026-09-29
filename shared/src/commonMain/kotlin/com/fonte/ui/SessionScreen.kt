@@ -3,6 +3,7 @@ package com.fonte.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,9 +85,11 @@ fun SessionScreen(
     onBack: (() -> Unit)?,
     onAddSet: () -> Unit,
     onTestOneRm: (Long) -> Unit,
-    onPickWeight: (Long, Int) -> Unit,
+    /** Choisir la masse : exercice, reps, récup prescrite (null = à choisir), charge proposée en premier. */
+    onPickWeight: (Long, Int, Int?, Double?) -> Unit,
     /** Série au maximum : on demande les reps faites, la masse suivra. */
-    onPickReps: (Long) -> Unit,
+    /** Choisir les reps puis la masse : exercice, récup prescrite, reps et charge proposées en premier. */
+    onPickReps: (Long, Int?, Int?, Double?) -> Unit,
     onGuide: (Long) -> Unit = {},
     onPrograms: () -> Unit = {},
     onBeatRecord: () -> Unit = {},
@@ -161,13 +164,13 @@ fun SessionScreen(
         attach(item.dayId)
         // Dernière série au max : le nombre de reps est ce qu'on veut savoir.
         if (item.effectiveAmrap && done >= item.effectiveSets - 1) {
-            onPickReps(item.exerciseId)
+            onPickReps(item.exerciseId, item.restSeconds, null, item.resolvedWeight)
             return
         }
         val prescribed = item.resolvedWeight
         if (prescribed == null && item.loadKind == LoadKind.POURCENT) {
             // Pourcentage d'un 1RM inconnu : la charge se choisit à la main.
-            onPickWeight(item.exerciseId, item.effectiveReps)
+            onPickWeight(item.exerciseId, item.effectiveReps, item.restSeconds, null)
             return
         }
         // Charge libre : celle de la série précédente de la séance, sinon la suggestion,
@@ -180,7 +183,7 @@ fun SessionScreen(
                 ?: (if (item.exerciseId in bodyweightIds) 0.0 else null)
         } else null
         if (item.loadKind == LoadKind.LIBRE && free == null) {
-            onPickWeight(item.exerciseId, item.effectiveReps)
+            onPickWeight(item.exerciseId, item.effectiveReps, item.restSeconds, null)
             return
         }
         val weight = prescribed ?: free ?: Repo.lastSetFor(item.exerciseId)?.weight ?: 0.0
@@ -356,6 +359,14 @@ fun SessionScreen(
                         lastSet = lastSet?.takeIf { it.exerciseId == item.exerciseId },
                         onRir = { rir -> lastSet?.let { Repo.setRir(it.id, rir); reload() } },
                         onPrinciple = onPrinciple,
+                        onEditLoad = { load ->
+                            attach(item.dayId)
+                            onPickWeight(item.exerciseId, item.effectiveReps, item.restSeconds, load)
+                        },
+                        onEditReps = { load ->
+                            attach(item.dayId)
+                            onPickReps(item.exerciseId, item.restSeconds, item.effectiveReps, load)
+                        },
                         onLog = { logPrescribed(item, done) },
                         onToggle = { expanded = if (item.id in expanded) expanded - item.id else expanded + item.id },
                         onGuide = { onGuide(item.exerciseId) },
@@ -570,6 +581,9 @@ private fun PrescriptionCard(
     lastSet: SetEntry?,
     onRir: (Int?) -> Unit,
     onPrinciple: (String) -> Unit,
+    /** Une série à une autre charge, ou à d'autres reps, que celles proposées. */
+    onEditLoad: (Double?) -> Unit,
+    onEditReps: (Double?) -> Unit,
     onLog: () -> Unit,
     onToggle: () -> Unit,
     onGuide: () -> Unit,
@@ -587,6 +601,8 @@ private fun PrescriptionCard(
         else -> S.t("charge_a_trouver") to S.t("charge_a_trouver_hint")
     }
     val nextIsMax = item.effectiveAmrap && done >= item.effectiveSets - 1 && !complete
+    // La charge proposée ; un appui sur elle (ou un appui long sur « + ») en choisit une autre.
+    val proposed = lastFree ?: item.resolvedWeight ?: item.suggestedFreeLoad
 
     Surface(
         color = if (complete) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer,
@@ -641,21 +657,36 @@ private fun PrescriptionCard(
                             load,
                             style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.SemiBold,
-                            color = if (complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                            color = if (complete) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onEditLoad(proposed) }
+                        )
+                        Text(
+                            " ✎",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(bottom = 3.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onEditLoad(proposed) }
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (nextIsMax) S.t("au_max") else "× ${item.effectiveReps}" + (if (item.timed) " s" else ""),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 3.dp)
+                            modifier = Modifier
+                                .padding(bottom = 3.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onEditReps(proposed) }
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     SetDots(done = done, total = item.effectiveSets)
                 }
                 Spacer(Modifier.width(12.dp))
-                LogButton(onClick = onLog, complete = complete)
+                LogButton(onClick = onLog, onLongClick = { onEditLoad(proposed) }, complete = complete)
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -735,7 +766,7 @@ private fun SetDots(done: Int, total: Int) {
 
 /** La seule commande de la carte : « + » ajoute la série suivante, « ✓ » quand tout est fait. */
 @Composable
-private fun LogButton(onClick: () -> Unit, complete: Boolean) {
+private fun LogButton(onClick: () -> Unit, onLongClick: () -> Unit, complete: Boolean) {
     Surface(
         color = if (complete) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primary,
         contentColor = if (complete) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
@@ -743,7 +774,8 @@ private fun LogButton(onClick: () -> Unit, complete: Boolean) {
         modifier = Modifier
             .size(width = 64.dp, height = 56.dp)
             .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
+            // Appui long : une série à une autre charge que celle proposée.
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(if (complete) "✓" else "+", style = MaterialTheme.typography.headlineSmall)

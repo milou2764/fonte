@@ -107,8 +107,8 @@ private fun AppRoot() {
                             onBack = null,
                             onAddSet = { nav.push(Screen.PickExercise(id)) },
                             onTestOneRm = { exerciseId -> nav.push(Screen.OneRmTest(exerciseId)) },
-                            onPickWeight = { exerciseId, reps -> nav.push(Screen.PickWeight(id, exerciseId, reps)) },
-                            onPickReps = { exerciseId -> nav.push(Screen.PickReps(id, exerciseId)) },
+                            onPickWeight = { exerciseId, reps, rest, weight -> nav.push(Screen.PickWeight(id, exerciseId, reps, rest, weight)) },
+                            onPickReps = { exerciseId, rest, reps, weight -> nav.push(Screen.PickReps(id, exerciseId, rest, reps, weight)) },
                             onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) },
                             onPrograms = { nav.push(Screen.Programs) },
                             onBeatRecord = { nav.push(Screen.PrPick) },
@@ -288,7 +288,10 @@ private fun AppRoot() {
                 is Screen.PickReps -> PickRepsScreen(
                     exerciseId = screen.exerciseId,
                     onBack = { nav.pop() },
-                    onPick = { reps -> nav.push(Screen.PickWeight(screen.sessionId, screen.exerciseId, reps)) }
+                    onPick = { reps ->
+                        nav.push(Screen.PickWeight(screen.sessionId, screen.exerciseId, reps, screen.rest, screen.preferredWeight))
+                    },
+                    preferred = screen.preferredReps
                 )
 
                 is Screen.PickWeight -> PickWeightScreen(
@@ -296,8 +299,16 @@ private fun AppRoot() {
                     reps = screen.reps,
                     onBack = { nav.pop() },
                     onPick = { weight ->
-                        nav.push(Screen.PickRest(screen.sessionId, screen.exerciseId, screen.reps, weight))
-                    }
+                        // Récup prescrite par le programme : la série s'enregistre sans l'étape récup.
+                        val rest = screen.rest
+                        if (rest != null) {
+                            Repo.addSet(screen.sessionId, screen.exerciseId, screen.reps, weight, rest)
+                            nav.popUntil { it is Screen.Root }
+                        } else {
+                            nav.push(Screen.PickRest(screen.sessionId, screen.exerciseId, screen.reps, weight))
+                        }
+                    },
+                    preferred = screen.preferredWeight
                 )
 
                 is Screen.PickRest -> PickRestScreen(

@@ -400,9 +400,12 @@ private fun ExerciseRow(
 private val DefaultReps = listOf(12.0, 10.0, 8.0, 15.0, 6.0, 5.0)
 
 @Composable
-fun PickRepsScreen(exerciseId: Long, onBack: () -> Unit, onPick: (Int) -> Unit) {
+fun PickRepsScreen(exerciseId: Long, onBack: () -> Unit, onPick: (Int) -> Unit, preferred: Int? = null) {
     val exerciseName = remember(exerciseId) { Repo.exerciseName(exerciseId) }
-    val used = remember(exerciseId) { Repo.repsSuggestions(exerciseId).map { it.value } }
+    // Les reps prescrites d'abord, quand on vient d'une ligne de programme.
+    val used = remember(exerciseId) {
+        (listOfNotNull(preferred?.toDouble()) + Repo.repsSuggestions(exerciseId).map { it.value }).distinct()
+    }
     val goal = remember(exerciseId) { goalHint(exerciseId) }
 
     ValuePicker(
@@ -422,9 +425,12 @@ fun PickRepsScreen(exerciseId: Long, onBack: () -> Unit, onPick: (Int) -> Unit) 
 // ---------------------------------------------------------------------- masse
 
 @Composable
-fun PickWeightScreen(exerciseId: Long, reps: Int, onBack: () -> Unit, onPick: (Double) -> Unit) {
+fun PickWeightScreen(exerciseId: Long, reps: Int, onBack: () -> Unit, onPick: (Double) -> Unit, preferred: Double? = null) {
     val exerciseName = remember(exerciseId) { Repo.exerciseName(exerciseId) }
-    val used = remember(exerciseId) { Repo.weightSuggestions(exerciseId).map { it.value } }
+    // La charge prescrite ou suggérée d'abord, quand on vient d'une ligne de programme.
+    val used = remember(exerciseId) {
+        (listOfNotNull(preferred) + Repo.weightSuggestions(exerciseId).map { it.value }).distinct()
+    }
     val suggestions = remember(used) {
         // 0 kg = poids du corps : toujours proposé, en dernier s'il n'est pas déjà utilisé.
         if (used.isEmpty() || used.contains(0.0)) used.ifEmpty { listOf(0.0) } else used + 0.0
