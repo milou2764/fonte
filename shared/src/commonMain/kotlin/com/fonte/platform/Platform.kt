@@ -35,11 +35,26 @@ expect fun httpClient(): HttpClient
  * Compte à rebours de récupération, visible hors de l'app : notification qui
  * décompte, puis alerte à l'échéance même si l'app est fermée.
  */
+/**
+ * Compte à rebours de récupération. [pauseMedia] : à la fin de la récup, mettre en
+ * pause podcasts et musique ([MediaPause.hold]) ; programmer une récup, c'est qu'une
+ * série vient d'être faite, et le son reprend ([MediaPause.release]).
+ */
 expect object RestTimer {
     fun canNotify(): Boolean
-    fun schedule(endAt: Long, label: String)
+    fun schedule(endAt: Long, label: String, pauseMedia: Boolean)
     fun cancel()
-    fun finish(label: String)
+    fun finish(label: String, pauseMedia: Boolean)
+}
+
+/**
+ * Pause des autres apps audio pendant une série. [hold] prend la main sur le son,
+ * comme un appel entrant : le lecteur de podcasts se met en pause. [release] la
+ * rend, et il reprend là où il s'était arrêté.
+ */
+expect object MediaPause {
+    fun hold()
+    fun release()
 }
 
 /**

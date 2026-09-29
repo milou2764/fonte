@@ -4,6 +4,10 @@ import androidx.compose.runtime.Composable
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
+import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+import platform.AVFAudio.setActive
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSLocale
 import platform.Foundation.NSLock
@@ -87,7 +91,9 @@ actual object RestTimer {
 
     actual fun canNotify(): Boolean = true
 
-    actual fun schedule(endAt: Long, label: String) {
+    actual fun schedule(endAt: Long, label: String, pauseMedia: Boolean) {
+        // Une récup qui commence, c'est une série finie : le son peut reprendre.
+        MediaPause.release()
         val seconds = (endAt - Clock.System.now().toEpochMilliseconds()) / 1000.0
         if (seconds <= 0) return
         val content = UNMutableNotificationContent().apply {
@@ -108,9 +114,35 @@ actual object RestTimer {
         center.removeDeliveredNotificationsWithIdentifiers(listOf(ID))
     }
 
-    actual fun finish(label: String) {
-        // L'alerte programmée sonne déjà à l'heure ; rien à ajouter au premier plan.
+    actual fun finish(label: String, pauseMedia: Boolean) {
+        // L'alerte programmée sonne déjà à l'heure ; au premier plan, on coupe le son
+        // des autres apps. En arrière-plan, iOS ne laisse pas l'app le faire.
+        if (pauseMedia) MediaPause.hold()
         cancel()
+    }
+}
+
+/**
+ * Pause des autres apps audio sur iOS : une session audio non mixable, activée,
+ * interrompt le podcast ; désactivée en prévenant les autres, elle le laisse reprendre.
+ */
+@OptIn(ExperimentalForeignApi::class)
+actual object MediaPause {
+    private var holding = false
+
+    actual fun hold() {
+        if (holding) return
+        val session = AVAudioSession.sharedInstance()
+        session.setCategory(AVAudioSessionCategoryPlayback, error = null)
+        holding = session.setActive(true, error = null)
+    }
+
+    actual fun release() {
+        if (!holding) return
+        AVAudioSession.sharedInstance().setActive(
+            false, withOptions = AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, error = null
+        )
+        holding = false
     }
 }
 

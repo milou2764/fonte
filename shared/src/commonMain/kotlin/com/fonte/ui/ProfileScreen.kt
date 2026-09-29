@@ -328,6 +328,18 @@ fun ProfileScreen(onBack: (() -> Unit)?, onWeigh: () -> Unit, onNutrition: () ->
                 }
             }
 
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(S.t("pause_media_titre"), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        S.t("pause_media_texte"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = profile.pauseMedia, onCheckedChange = { save(profile.copy(pauseMedia = it)) })
+            }
+
             TextButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
                 Text(S.t("parcours_bien_demarrer"))
             }

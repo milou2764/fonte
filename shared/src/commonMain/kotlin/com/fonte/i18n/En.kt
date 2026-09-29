@@ -1550,5 +1550,7 @@ object En {
         "zero_poids_du_corps" to "0 = body weight; a negative value = assistance.",
         "secondes" to "Seconds",
         "ok" to "OK",
+        "pause_media_titre" to "Pause podcasts during sets",
+        "pause_media_texte" to "When rest ends, Fonte pauses your podcast or music; it resumes as soon as the set is logged.",
     )
 }

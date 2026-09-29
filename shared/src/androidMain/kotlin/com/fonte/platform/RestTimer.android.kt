@@ -37,6 +37,7 @@ actual object RestTimer {
     const val ACTION_DONE = "com.fonte.rest.DONE"
     const val ACTION_SKIP = "com.fonte.rest.SKIP"
     const val EXTRA_LABEL = "label"
+    const val EXTRA_PAUSE = "pause_media"
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -71,13 +72,17 @@ actual object RestTimer {
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    /** Programme la fin de récup à [endAt] (epoch ms) ; remplace un compte à rebours en cours. */
-    actual fun schedule(endAt: Long, label: String) {
+    /**
+     * Programme la fin de récup à [endAt] (epoch ms) ; remplace un compte à rebours en
+     * cours. Une récup qui commence, c'est une série finie : le podcast reprend.
+     */
+    actual fun schedule(endAt: Long, label: String, pauseMedia: Boolean) {
+        MediaPause.release()
         ensureChannels(context)
-        postRunning(context, endAt, label)
+        postRunning(context, endAt, label, pauseMedia)
 
         val alarms = context.getSystemService(AlarmManager::class.java)
-        val intent = alarmIntent(context, label)
+        val intent = alarmIntent(context, label, pauseMedia)
         // Sans droit aux alarmes exactes (Android 14+ par défaut), l'alarme peut glisser
         // de quelques minutes en veille profonde ; l'app au premier plan sonne de toute
         // façon à l'heure juste depuis l'écran de séance.
@@ -90,13 +95,17 @@ actual object RestTimer {
 
     /** Abandonne le compte à rebours : plus d'alarme, plus de notification. */
     actual fun cancel() {
-        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, ""))
+        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, "", false))
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
     }
 
-    /** La récup est finie : on sonne. Idempotent, une seconde fin ne re-sonne pas. */
-    actual fun finish(label: String) {
-        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, label))
+    /**
+     * La récup est finie : on met le podcast en pause s'il le faut, et on sonne.
+     * Idempotent, une seconde fin ne re-sonne pas.
+     */
+    actual fun finish(label: String, pauseMedia: Boolean) {
+        if (pauseMedia) MediaPause.hold()
+        context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, label, pauseMedia))
         if (!canNotify()) return
         ensureChannels(context)
 
@@ -114,11 +123,11 @@ actual object RestTimer {
         post(context, notification)
     }
 
-    private fun postRunning(context: Context, endAt: Long, label: String) {
+    private fun postRunning(context: Context, endAt: Long, label: String, pauseMedia: Boolean) {
         if (!canNotify()) return
         val skip = PendingIntent.getBroadcast(
             context, REQUEST_SKIP,
-            Intent(context, RestAlarmReceiver::class.java).setAction(ACTION_SKIP),
+            Intent(context, RestAlarmReceiver::class.java).setAction(ACTION_SKIP).putExtra(EXTRA_PAUSE, pauseMedia),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_RUNNING)
@@ -152,12 +161,13 @@ actual object RestTimer {
         }
     }
 
-    private fun alarmIntent(context: Context, label: String): PendingIntent =
+    private fun alarmIntent(context: Context, label: String, pauseMedia: Boolean): PendingIntent =
         PendingIntent.getBroadcast(
             context, REQUEST_ALARM,
             Intent(context, RestAlarmReceiver::class.java)
                 .setAction(ACTION_DONE)
-                .putExtra(EXTRA_LABEL, label),
+                .putExtra(EXTRA_LABEL, label)
+                .putExtra(EXTRA_PAUSE, pauseMedia),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 

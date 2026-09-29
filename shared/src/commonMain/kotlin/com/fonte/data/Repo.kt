@@ -869,7 +869,7 @@ object Repo {
             SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
                    height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight,
                    maintenance_mode, target_updated_at, macro_split, onboarding_dismissed,
-                   appearance, dynamic_colors
+                   appearance, dynamic_colors, pause_media
             FROM profile WHERE id = 1
             """.trimIndent(),
             null
@@ -894,7 +894,8 @@ object Repo {
                 macroSplit = c.getStringOrNull(15)?.let { name -> MacroSplit.entries.firstOrNull { it.name == name } },
                 onboardingDismissed = c.getInt(16) == 1,
                 appearance = c.getStringOrNull(17)?.let { name -> Appearance.entries.firstOrNull { it.name == name } } ?: Appearance.SYSTEME,
-                dynamicColors = c.getInt(18) == 1
+                dynamicColors = c.getInt(18) == 1,
+                pauseMedia = c.getInt(19) == 1
             )
         }
 
@@ -920,6 +921,7 @@ object Repo {
             put("onboarding_dismissed", if (profile.onboardingDismissed) 1 else 0)
             put("appearance", profile.appearance.name)
             put("dynamic_colors", if (profile.dynamicColors) 1 else 0)
+            put("pause_media", if (profile.pauseMedia) 1 else 0)
         }
         db.insertOrReplace("profile", values)
     }

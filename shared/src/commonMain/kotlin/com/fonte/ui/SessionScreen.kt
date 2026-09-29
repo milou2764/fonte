@@ -66,6 +66,7 @@ import com.fonte.data.minusDays
 import com.fonte.data.Warmup
 import com.fonte.i18n.S
 import com.fonte.platform.RestTimer
+import com.fonte.platform.MediaPause
 import com.fonte.platform.rememberNotificationPermissionRequest
 import kotlinx.coroutines.delay
 
@@ -223,6 +224,11 @@ fun SessionScreen(
         ?.takeIf { it.restSeconds > 0 && it.id != skippedRestFor }
         ?.let { it.performedAt + it.restSeconds * 1000L }
     var now by remember { mutableStateOf(nowMillis()) }
+    // Pause des podcasts à la fin de la récup, sauf une fois toutes les séries du jour faites.
+    val pauseSetting = remember { Repo.profile().pauseMedia }
+    val allDone = day != null && day.setCount > 0 &&
+        day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } >= day.setCount
+    val pauseMedia = pauseSetting && !allDone
     LaunchedEffect(lastAt, restEnd) {
         var rang = false
         while (lastAt != null) {
@@ -231,7 +237,9 @@ fun SessionScreen(
             // qui peut glisser quand l'app n'a pas le droit aux alarmes exactes.
             if (restEnd != null && !rang && now >= restEnd) {
                 rang = true
-                RestTimer.finish(lastSet?.exerciseName ?: "")
+                // Pause du podcast seulement à la fin réelle de la récup : rouvrir la
+                // séance une heure plus tard ne doit pas couper ce qu'on écoute.
+                RestTimer.finish(lastSet?.exerciseName ?: "", pauseMedia && now - restEnd < 30_000)
             }
             delay(1000)
         }
@@ -244,7 +252,7 @@ fun SessionScreen(
         // on le republie pour que cette première récup soit visible dans le volet.
         val end = restEnd
         if (granted && end != null && end > nowMillis()) {
-            RestTimer.schedule(end, lastSet?.exerciseName ?: "")
+            RestTimer.schedule(end, lastSet?.exerciseName ?: "", pauseMedia)
         }
     }
     // Une seule demande par séance : refusée, on n'insiste pas à chaque série.
@@ -256,7 +264,7 @@ fun SessionScreen(
             askedNotifications = true
             askNotifications()
         }
-        RestTimer.schedule(end, lastSet?.exerciseName ?: "")
+        RestTimer.schedule(end, lastSet?.exerciseName ?: "", pauseMedia)
     }
 
     // Exercice de la séance ayant atteint le seuil de séances sans point de 1RM.
@@ -273,6 +281,8 @@ fun SessionScreen(
         onSkip = {
             skippedRestFor = lastSet.id
             RestTimer.cancel()
+            // Récup passée : la série commence, le podcast s'arrête.
+            if (pauseMedia) MediaPause.hold()
         }
     ) else null
     // La récup s'affiche dans la carte de l'exercice quand il en a une, sinon en bas.

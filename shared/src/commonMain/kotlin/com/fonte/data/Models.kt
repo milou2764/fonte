@@ -300,7 +300,9 @@ data class Profile(
     /** Sombre, clair, ou comme le système. */
     val appearance: Appearance = Appearance.SYSTEME,
     /** Couleurs tirées du fond d'écran (Android 12+), à la place de l'orange de Fonte. */
-    val dynamicColors: Boolean = false
+    val dynamicColors: Boolean = false,
+    /** Mettre en pause podcasts et musique à la fin de la récup, les relancer à la série suivante. */
+    val pauseMedia: Boolean = true
 ) {
     val age: Int?
         get() = birthDate?.let { yearsBetween(it, today()) }

@@ -126,7 +126,8 @@ object Schema {
                 macro_split TEXT,
                 onboarding_dismissed INTEGER NOT NULL DEFAULT 0,
                 appearance TEXT,
-                dynamic_colors INTEGER NOT NULL DEFAULT 0
+                dynamic_colors INTEGER NOT NULL DEFAULT 0,
+                pause_media  INTEGER NOT NULL DEFAULT 1
             )
             """.trimIndent()
         )
@@ -208,6 +209,8 @@ object Schema {
         if (oldVersion < 24) createPlannedAttempts(db)
         // v25 : la marge notée après une série (répétitions en réserve).
         if (oldVersion < 25) db.execSQL("ALTER TABLE set_entry ADD COLUMN rir INTEGER")
+        // v26 : mettre en pause podcasts et musique pendant les séries (activé par défaut).
+        if (oldVersion < 26) db.execSQL("ALTER TABLE profile ADD COLUMN pause_media INTEGER NOT NULL DEFAULT 1")
     }
 
     /** v21 → v22 puis v23 : les exercices qui servent de remède après une tentative de record manquée. */
@@ -539,7 +542,7 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 25
+    private const val VERSION = 26
 
     private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
     private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)
