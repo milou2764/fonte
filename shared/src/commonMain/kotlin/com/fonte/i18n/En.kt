@@ -1545,5 +1545,10 @@ object En {
         "charge_suggeree_hint" to "suggested to keep ~2 reps in reserve",
         "charge_a_trouver" to "To find",
         "charge_a_trouver_hint" to "pick a load you could lift about ten times, then log your margin: the next ones adjust",
+        "serie_au_max_de" to "{0} · max set",
+        "serie_au_max_aide" to "Enter the clean reps you did, keeping 1 to 2 in reserve.",
+        "zero_poids_du_corps" to "0 = body weight; a negative value = assistance.",
+        "secondes" to "Seconds",
+        "ok" to "OK",
     )
 }

@@ -107,8 +107,6 @@ private fun AppRoot() {
                             onBack = null,
                             onAddSet = { nav.push(Screen.PickExercise(id)) },
                             onTestOneRm = { exerciseId -> nav.push(Screen.OneRmTest(exerciseId)) },
-                            onPickWeight = { exerciseId, reps -> nav.push(Screen.PickWeight(id, exerciseId, reps)) },
-                            onPickReps = { exerciseId -> nav.push(Screen.PickReps(id, exerciseId)) },
                             onGuide = { exerciseId -> nav.push(Screen.ExerciseGuide(exerciseId)) },
                             onPrograms = { nav.push(Screen.Programs) },
                             onBeatRecord = { nav.push(Screen.PrPick) },

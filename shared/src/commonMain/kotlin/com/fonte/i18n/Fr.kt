@@ -1545,5 +1545,10 @@ object Fr {
         "charge_suggeree_hint" to "suggérée pour garder ~2 répétitions en réserve",
         "charge_a_trouver" to "À trouver",
         "charge_a_trouver_hint" to "prends une charge que tu ferais une dizaine de fois, puis note ta marge : la suite s'ajuste",
+        "serie_au_max_de" to "{0} · série au max",
+        "serie_au_max_aide" to "Mets les répétitions propres que tu as faites, en gardant 1 à 2 en réserve.",
+        "zero_poids_du_corps" to "0 = poids du corps ; une valeur négative = assistance.",
+        "secondes" to "Secondes",
+        "ok" to "OK",
     )
 }

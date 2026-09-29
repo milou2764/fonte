@@ -84,9 +84,6 @@ fun SessionScreen(
     onBack: (() -> Unit)?,
     onAddSet: () -> Unit,
     onTestOneRm: (Long) -> Unit,
-    onPickWeight: (Long, Int) -> Unit,
-    /** Série au maximum : on demande les reps faites, la masse suivra. */
-    onPickReps: (Long) -> Unit,
     onGuide: (Long) -> Unit = {},
     onPrograms: () -> Unit = {},
     onBeatRecord: () -> Unit = {},
@@ -149,6 +146,27 @@ fun SessionScreen(
         sets = Repo.sessionSets(sessionId)
     }
 
+    // La série en cours de saisie, ouverte par « + ».
+    var logging by remember { mutableStateOf<LogDraft?>(null) }
+    logging?.let { draft ->
+        LogSetDialog(
+            exerciseName = draft.item.exerciseName,
+            weight = draft.weight,
+            reps = draft.item.effectiveReps,
+            atMax = draft.atMax,
+            bodyweight = draft.bodyweight,
+            timed = draft.item.timed,
+            onDismiss = { logging = null },
+            onConfirm = { weight, reps ->
+                val rest = draft.item.restSeconds
+                    ?: Repo.restSuggestions(draft.item.exerciseId).firstOrNull()?.value?.toInt() ?: 90
+                Repo.addSet(sessionId, draft.item.exerciseId, reps, weight, rest)
+                logging = null
+                reload()
+            }
+        )
+    }
+
     /** Rattache la séance au jour de programme dès qu'on s'en sert. */
     fun attach(target: Long) {
         if (dayId == null) {
@@ -157,37 +175,28 @@ fun SessionScreen(
         }
     }
 
+    /**
+     * « + » : ouvre la série à enregistrer, charge et reps déjà remplies. La charge est
+     * celle du programme ; à charge libre, celle de la série précédente de la séance,
+     * sinon la suggestion, sinon la dernière connue, et le corps seul au poids du corps.
+     * Sans rien de tout ça, le champ reste vide : jamais 0 kg par défaut.
+     */
     fun logPrescribed(item: ProgramItem, done: Int) {
         attach(item.dayId)
-        // Dernière série au max : le nombre de reps est ce qu'on veut savoir.
-        if (item.effectiveAmrap && done >= item.effectiveSets - 1) {
-            onPickReps(item.exerciseId)
-            return
-        }
-        val prescribed = item.resolvedWeight
-        if (prescribed == null && item.loadKind == LoadKind.POURCENT) {
-            // Pourcentage d'un 1RM inconnu : la charge se choisit à la main.
-            onPickWeight(item.exerciseId, item.effectiveReps)
-            return
-        }
-        // Charge libre : celle de la série précédente de la séance, sinon la suggestion,
-        // sinon la dernière connue ; au poids du corps, le corps seul. Sans rien de tout
-        // ça, on la demande plutôt que d'inscrire 0 kg.
-        val free = if (item.loadKind == LoadKind.LIBRE) {
-            sets.lastOrNull { it.exerciseId == item.exerciseId }?.weight
+        val bodyweight = item.exerciseId in bodyweightIds
+        val weight = when (item.loadKind) {
+            LoadKind.LIBRE -> sets.lastOrNull { it.exerciseId == item.exerciseId }?.weight
                 ?: item.suggestedFreeLoad
                 ?: Repo.lastSetFor(item.exerciseId)?.weight
-                ?: (if (item.exerciseId in bodyweightIds) 0.0 else null)
-        } else null
-        if (item.loadKind == LoadKind.LIBRE && free == null) {
-            onPickWeight(item.exerciseId, item.effectiveReps)
-            return
+                ?: (if (bodyweight) 0.0 else null)
+            else -> item.resolvedWeight ?: Repo.lastSetFor(item.exerciseId)?.weight
         }
-        val weight = prescribed ?: free ?: Repo.lastSetFor(item.exerciseId)?.weight ?: 0.0
-        val rest = item.restSeconds
-            ?: Repo.restSuggestions(item.exerciseId).firstOrNull()?.value?.toInt() ?: 90
-        Repo.addSet(sessionId, item.exerciseId, item.effectiveReps, weight, rest)
-        reload()
+        logging = LogDraft(
+            item = item,
+            weight = weight,
+            atMax = item.effectiveAmrap && done >= item.effectiveSets - 1,
+            bodyweight = bodyweight
+        )
     }
 
     fun repeat(charge: ChargeGroup) {
@@ -1168,3 +1177,12 @@ private fun OverloadCard(
 
 /** Les phases qui allègent volontairement la séance. */
 private val LIGHTENED = setOf(Phase.AFFUTAGE, Phase.DECHARGE, Phase.REPRISE)
+
+/** La série que « + » s'apprête à enregistrer, avant confirmation. */
+private data class LogDraft(
+    val item: ProgramItem,
+    /** La charge proposée ; null quand aucune n'est connue. */
+    val weight: Double?,
+    val atMax: Boolean,
+    val bodyweight: Boolean
+)
