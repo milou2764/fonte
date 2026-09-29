@@ -698,16 +698,17 @@ private fun PrescriptionCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (logged != null) {
-                    Spacer(Modifier.height(4.dp))
-                    logged.charges.forEach { charge ->
-                        ChargeLine(
-                            charge = charge,
-                            intensity = charge.intensityLabel(ref),
-                            onRepeat = { onRepeat(charge) },
-                            onRemove = { onRemove(charge) }
-                        )
-                    }
+            }
+            // Les séries faites restent toujours visibles : on voit d'un coup d'œil où l'on en est.
+            if (logged != null) {
+                Spacer(Modifier.height(4.dp))
+                logged.charges.forEach { charge ->
+                    ChargeLine(
+                        charge = charge,
+                        intensity = charge.intensityLabel(ref),
+                        onRepeat = { onRepeat(charge) },
+                        onRemove = { onRemove(charge) }
+                    )
                 }
             }
         }
