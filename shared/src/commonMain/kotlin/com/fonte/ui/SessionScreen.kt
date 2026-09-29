@@ -170,7 +170,20 @@ fun SessionScreen(
             onPickWeight(item.exerciseId, item.effectiveReps)
             return
         }
-        val weight = prescribed ?: Repo.lastSetFor(item.exerciseId)?.weight ?: 0.0
+        // Charge libre : celle de la série précédente de la séance, sinon la suggestion,
+        // sinon la dernière connue ; au poids du corps, le corps seul. Sans rien de tout
+        // ça, on la demande plutôt que d'inscrire 0 kg.
+        val free = if (item.loadKind == LoadKind.LIBRE) {
+            sets.lastOrNull { it.exerciseId == item.exerciseId }?.weight
+                ?: item.suggestedFreeLoad
+                ?: Repo.lastSetFor(item.exerciseId)?.weight
+                ?: (if (item.exerciseId in bodyweightIds) 0.0 else null)
+        } else null
+        if (item.loadKind == LoadKind.LIBRE && free == null) {
+            onPickWeight(item.exerciseId, item.effectiveReps)
+            return
+        }
+        val weight = prescribed ?: free ?: Repo.lastSetFor(item.exerciseId)?.weight ?: 0.0
         val rest = item.restSeconds
             ?: Repo.restSuggestions(item.exerciseId).firstOrNull()?.value?.toInt() ?: 90
         Repo.addSet(sessionId, item.exerciseId, item.effectiveReps, weight, rest)
@@ -569,8 +582,9 @@ private fun PrescriptionCard(
         item.resolvedWeight != null -> fmtLoad(item.resolvedWeight!!) to null
         item.loadKind == LoadKind.POURCENT -> S.t("charge_a_choisir") to S.f("pas_de_reference_pour", fmtWeight(item.effectivePercent!!))
         lastFree != null -> fmtLoad(lastFree) to S.t("derniere_charge")
+        item.suggestedFreeLoad != null -> "≈ " + fmtLoad(item.suggestedFreeLoad!!) to S.t("charge_suggeree_hint")
         bodyweight -> S.t("poids_du_corps") to null
-        else -> S.t("charge_libre_2") to null
+        else -> S.t("charge_a_trouver") to S.t("charge_a_trouver_hint")
     }
     val nextIsMax = item.effectiveAmrap && done >= item.effectiveSets - 1 && !complete
 

@@ -16,6 +16,9 @@ object Rir {
     /** La marge visée sur les compléments et les remèdes : ni l'échec, ni une promenade. */
     val ACCESSORY: IntRange = 1..3
 
+    /** La marge visée pour suggérer une charge libre : le milieu de [ACCESSORY]. */
+    const val FREE_TARGET = 2
+
     /** La série au max se fait « en gardant 1 à 2 en réserve » : c'est la consigne du programme. */
     val AMRAP: IntRange = 1..2
 

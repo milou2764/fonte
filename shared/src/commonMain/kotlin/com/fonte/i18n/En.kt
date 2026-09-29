@@ -1541,5 +1541,9 @@ object En {
         "ov_legere" to "Sets too light to raise the reference (more than 12 reps, margin included): it is raised on the heavy sets.",
         "ov_aide" to "A lift's reference strength (its 1RM, estimated or measured) sets all its loads.\n\nAfter each set, Fonte estimates your 1RM with the Epley formula, counting the logged margin: 5 reps with 2 in reserve are worth 7 to failure. If the estimate beats the reference by at least 2.5%, the reference goes up, and every load of the lift with it from the next session. One extra rep on a good day isn't enough to raise the whole program.\n\nIf a lift fails two sessions in a row, lower its reference by 10%.",
         "ov_seance_allegee" to "Lightened session ({0}): it isn't meant to raise the reference, so it's normal if it doesn't go up.",
+        "charge_suggeree" to "≈ {0}, suggested",
+        "charge_suggeree_hint" to "suggested to keep ~2 reps in reserve",
+        "charge_a_trouver" to "To find",
+        "charge_a_trouver_hint" to "pick a load you could lift about ten times, then log your margin: the next ones adjust",
     )
 }

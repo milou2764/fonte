@@ -1541,5 +1541,9 @@ object Fr {
         "ov_legere" to "Séries trop légères pour relever la référence (plus de 12 répétitions, marge comprise) : elle se joue sur les séries lourdes.",
         "ov_aide" to "La référence de force d'un mouvement (son 1RM, estimé ou mesuré) sert à calculer toutes ses charges.\n\nAprès chaque série, Fonte estime ton 1RM avec la formule d'Epley, en comptant la marge notée : 5 répétitions avec 2 en réserve valent 7 à l'échec. Si l'estimation dépasse la référence d'au moins 2,5 %, la référence monte, et toutes les charges du mouvement avec elle dès la séance suivante. Une rep de plus un bon jour ne suffit pas à relever tout le programme.\n\nSi un mouvement échoue deux séances de suite, baisse sa référence de 10 %.",
         "ov_seance_allegee" to "Séance allégée ({0}) : elle n'est pas faite pour relever la référence, c'est normal qu'elle ne monte pas.",
+        "charge_suggeree" to "≈ {0}, suggérée",
+        "charge_suggeree_hint" to "suggérée pour garder ~2 répétitions en réserve",
+        "charge_a_trouver" to "À trouver",
+        "charge_a_trouver_hint" to "prends une charge que tu ferais une dizaine de fois, puis note ta marge : la suite s'ajuste",
     )
 }

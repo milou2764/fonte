@@ -668,6 +668,28 @@ data class ProgramItem(
     val volumeLabel: String get() = "$effectiveSets × $effectiveReps" + if (timed) " s" else ""
 
     /** La masse à charger, quand elle est connue (négative = assistance, 0 = poids du corps). */
+    /**
+     * La charge suggérée d'une ligne à charge libre : celle qui laisse environ
+     * [Rir.FREE_TARGET] répétitions en réserve sur les reps prescrites, d'après la
+     * référence de force (Epley à l'envers) ; allégée en décharge et en reprise comme
+     * les autres lignes. Au poids du corps, c'est le lest (négatif = assistance), et
+     * 0 quand le corps seul suffit. Null sans référence, ou sur une tenue chronométrée.
+     */
+    val suggestedFreeLoad: Double?
+        get() {
+            if (loadKind != LoadKind.LIBRE || timed) return null
+            val ref = strength ?: return null
+            val system = ref.weight / (1 + (effectiveReps + Rir.FREE_TARGET) / 30.0)
+            val factor = when (phase) {
+                Phase.DECHARGE -> 0.7
+                Phase.REPRISE -> returnFactor
+                else -> 1.0
+            }
+            val raw = system * factor - (ref.bodyWeight ?: 0.0)
+            // Moins d'un disque de lest ou d'assistance : le corps seul.
+            return if (ref.bodyWeight != null && kotlin.math.abs(raw) < 2.5) 0.0 else plateRound(raw)
+        }
+
     val resolvedWeight: Double?
         get() = when (loadKind) {
             LoadKind.MASSE -> effectiveWeight
@@ -679,7 +701,7 @@ data class ProgramItem(
     val loadLabel: String
         get() = when (loadKind) {
             LoadKind.MASSE -> fmtLoad(effectiveWeight!!)
-            LoadKind.LIBRE -> S.t("charge_libre")
+            LoadKind.LIBRE -> suggestedFreeLoad?.let { S.f("charge_suggeree", fmtLoad(it)) } ?: S.t("charge_libre")
             LoadKind.POURCENT -> {
                 val pct = S.f("du", fmtWeight(effectivePercent!!), strength?.kindLabel ?: "1RM")
                 resolvedWeight?.let { "$pct ≈ ${fmtLoad(it)}" }
