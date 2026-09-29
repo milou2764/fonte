@@ -19,18 +19,8 @@ sealed interface Screen {
     data class PickExercise(val sessionId: Long) : Screen
     /** Fiche d'un exercice : illustration, muscles, exécution. */
     data class ExerciseGuide(val exerciseId: Long) : Screen
-    /**
-     * Depuis une ligne de programme, [rest] est la récup prescrite (l'étape récup est
-     * alors sautée) et [preferredReps] / [preferredWeight] sont proposés en premier.
-     */
-    data class PickReps(
-        val sessionId: Long, val exerciseId: Long,
-        val rest: Int? = null, val preferredReps: Int? = null, val preferredWeight: Double? = null
-    ) : Screen
-    data class PickWeight(
-        val sessionId: Long, val exerciseId: Long, val reps: Int,
-        val rest: Int? = null, val preferredWeight: Double? = null
-    ) : Screen
+    data class PickReps(val sessionId: Long, val exerciseId: Long) : Screen
+    data class PickWeight(val sessionId: Long, val exerciseId: Long, val reps: Int) : Screen
     data class PickRest(val sessionId: Long, val exerciseId: Long, val reps: Int, val weight: Double) : Screen
     /** [prefill] : un produit Open Food Facts dont on part pour créer le plat. */
     data class EditMeal(val mealId: Long?, val prefill: FoodProduct? = null) : Screen
