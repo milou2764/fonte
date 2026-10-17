@@ -54,7 +54,10 @@ fun LineChart(
     modifier: Modifier = Modifier,
     height: Dp = 196.dp,
     /** Le record est le plus haut (1RM) ou le plus bas (poids de corps) selon la donnée. */
-    highlightMax: Boolean = true
+    highlightMax: Boolean = true,
+    /** Une valeur à atteindre, tracée en ligne pleine avec son étiquette (un objectif). */
+    target: Double? = null,
+    targetLabel: String? = null
 ) {
     val measurer = rememberTextMeasurer()
     val gridColor = MaterialTheme.colorScheme.outlineVariant
@@ -70,8 +73,11 @@ fun LineChart(
     if (series.size < 2) return
 
     val values = series.map { it.value }
-    val rawMin = values.min()
-    val rawMax = values.max()
+    // L'objectif entre dans l'échelle : la distance qui reste doit se voir.
+    val scale = values + listOfNotNull(target)
+    val rawMin = scale.min()
+    val rawMax = scale.max()
+    val targetColor = MaterialTheme.colorScheme.secondary
     val span = (rawMax - rawMin).takeIf { it > 0.5 } ?: 2.0
     val yMin = rawMin - span * 0.25
     val yMax = rawMax + span * 0.35
@@ -117,6 +123,23 @@ fun LineChart(
             )
         }
 
+        // La ligne d'objectif, pleine et dans la teinte « atteint », étiquetée à gauche.
+        if (target != null) {
+            val y = yAt(target)
+            drawLine(
+                color = targetColor,
+                start = Offset(plotLeft, y),
+                end = Offset(plotRight, y),
+                strokeWidth = 1.5.dp.toPx()
+            )
+            val label = measurer.measure(targetLabel ?: formatValue(target), TextStyle(fontSize = 11.sp, color = targetColor))
+            // À gauche : la droite porte déjà l'étiquette du dernier point.
+            drawText(
+                textLayoutResult = label,
+                topLeft = Offset(plotLeft + 4.dp.toPx(), (y - label.size.height - 2.dp.toPx()).coerceAtLeast(0f))
+            )
+        }
+
         val path = Path().apply {
             series.forEachIndexed { index, point ->
                 val x = xAt(index)
@@ -146,7 +169,8 @@ fun LineChart(
 
         // Étiquetage sélectif : le dernier point, et le record s'il est ailleurs.
         val lastIndex = series.lastIndex
-        val bestIndex = values.indexOf(if (highlightMax) rawMax else rawMin)
+        // Le record se cherche dans les points seuls : l'objectif n'est pas une valeur atteinte.
+        val bestIndex = values.indexOf(if (highlightMax) values.max() else values.min())
         for (index in setOf(lastIndex, bestIndex)) {
             val point = series[index]
             val label = measurer.measure(formatValue(point.value), valueStyle)

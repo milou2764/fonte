@@ -1533,6 +1533,14 @@ object Repo {
     private fun systemLoad(exerciseId: Long, added: Double, bodyweightIds: Set<Long>, bodyWeight: Double?): Double =
         if (exerciseId in bodyweightIds && bodyWeight != null) added + bodyWeight else added
 
+    /** La courbe de progression d'un objectif sur les six derniers mois, s'il y a de quoi la tracer. */
+    fun goalCurve(goal: ExerciseGoal): GoalCurve? {
+        val since = localToday().minusDays(GOAL_CURVE_DAYS).toString()
+        return GoalCurves.build(goal, exerciseSets(goal.exerciseId).filter { it.day >= since }, ::oneRmEstimate)
+    }
+
+    private const val GOAL_CURVE_DAYS = 182L
+
     /** 1RM estimé d'une série, exprimé comme le lest (ou la charge) équivalent. */
     fun oneRmEstimate(set: SetEntry): Double {
         val bodyWeight = latestWeight()?.weight

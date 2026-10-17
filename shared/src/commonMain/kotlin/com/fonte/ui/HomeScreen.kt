@@ -107,7 +107,12 @@ fun HomeScreen(
                     ?: program?.let { Repo.restedPick(it) }?.takeIf { it.day.id == day?.id }?.let { S.f("repos_titre", it.gapDays) }
                     ?: Repo.taperAttempt()?.let { taperTitle(it, Taper.daysLeft(today, it.day)) },
                 dayDetail = day?.let { d ->
-                    listOf(d.durationLabel, "${d.items.size} ${S.p("exercices", d.items.size)}").joinToString(" · ")
+                    listOfNotNull(
+                        // Où l'on en est dans le programme périodisé : « Cycle 3 · volume ».
+                        program.takeIf { it.periodized }?.let { S.f("cycle", Repo.cycleIndex(it) + 1, phase!!.label) },
+                        d.durationLabel,
+                        "${d.items.size} ${S.p("exercices", d.items.size)}"
+                    ).joinToString(" · ")
                 },
                 dayDone = day?.items?.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } ?: 0,
                 daySets = day?.setCount ?: 0,

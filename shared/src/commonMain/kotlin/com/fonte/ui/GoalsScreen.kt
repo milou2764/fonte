@@ -52,6 +52,7 @@ import com.fonte.data.Outlook
 import com.fonte.data.Verdict
 import com.fonte.data.GoalRecord
 import com.fonte.data.Repo
+import com.fonte.data.GoalMetric
 import com.fonte.data.SetEntry
 import com.fonte.data.VamevalGoal
 import com.fonte.data.fmtWeight
@@ -307,6 +308,26 @@ private fun GoalCard(goal: ExerciseGoal, outlook: Outlook?, onClick: () -> Unit)
                     recordLine(record),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // La courbe : où l'on en est séance après séance, face à la ligne visée.
+            val curve = remember(goal) { Repo.goalCurve(goal) }
+            if (curve != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    if (curve.metric == GoalMetric.REPS) S.t("courbe_reps") else S.t("courbe_force"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                val format: (Double) -> String =
+                    if (curve.metric == GoalMetric.REPS) { v -> Math.round(v).toString() } else { v -> fmtWeight(Math.round(v * 10) / 10.0) }
+                LineChart(
+                    points = curve.points,
+                    formatValue = format,
+                    height = 150.dp,
+                    target = curve.target,
+                    targetLabel = S.f("courbe_objectif", format(curve.target))
                 )
             }
         }

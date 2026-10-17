@@ -1557,5 +1557,8 @@ object Fr {
         "repos_texte_meme" to "La fatigue s'est dissipée et la force est intacte, voire meilleure, et c'est justement un jour lourd. Bon jour pour la série au max, voire un record.",
         "pq_repos" to "{0} jours sans séance : la fatigue s'est dissipée et la force est intacte, voire meilleure. Séance lourde proposée plutôt que {1}.",
         "pq_repos_meme" to "{0} jours sans séance : la fatigue s'est dissipée et la force est intacte, voire meilleure. Bon moment pour ce jour lourd.",
+        "courbe_reps" to "MEILLEURES RÉPÉTITIONS PAR SÉANCE",
+        "courbe_force" to "1RM ESTIMÉ PAR SÉANCE (KG)",
+        "courbe_objectif" to "objectif {0}",
     )
 }

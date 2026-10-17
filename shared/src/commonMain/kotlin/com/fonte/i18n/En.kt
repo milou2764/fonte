@@ -1557,5 +1557,8 @@ object En {
         "repos_texte_meme" to "Fatigue has cleared and strength is intact, even higher, and this happens to be a heavy day. A good day for the max set, or even a record.",
         "pq_repos" to "{0} days without training: fatigue has cleared and strength is intact, even higher. Heavy session suggested instead of {1}.",
         "pq_repos_meme" to "{0} days without training: fatigue has cleared and strength is intact, even higher. A good time for this heavy day.",
+        "courbe_reps" to "BEST REPS PER SESSION",
+        "courbe_force" to "ESTIMATED 1RM PER SESSION (KG)",
+        "courbe_objectif" to "goal {0}",
     )
 }
