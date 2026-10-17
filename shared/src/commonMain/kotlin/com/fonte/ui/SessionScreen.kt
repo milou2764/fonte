@@ -103,6 +103,8 @@ fun SessionScreen(
     val phase = remember(program) { program?.let { Repo.phaseFor(it) } ?: Phase.FORCE }
     // Après une pause d'au moins deux semaines : la reprise, et la part des charges du jour.
     val comeback = remember { Repo.comeback() }
+    // Après 3 à 13 jours sans séance : reposé, le jour lourd est proposé.
+    val rested = remember(program) { program?.let { Repo.restedPick(it) } }
     // Le jour retenu pour la séance, sinon celui qui suit le dernier jour fait.
     val day = remember(dayId, program) {
         (dayId?.let { Repo.programDay(it) } ?: program?.let { Repo.suggestedProgramDay(it) })?.inPhase(phase, comeback?.factor ?: 1.0)
@@ -124,6 +126,7 @@ fun SessionScreen(
             day = day, program = program, cycle = cycle, phase = phase,
             taper = taper, taperDaysLeft = taper?.let { Taper.daysLeft(today(), it.day) },
             comeback = comeback,
+            rested = rested?.takeIf { it.day.id == day.id },
             weekSets = Repo.hardSetsByMuscle(today().minusDays(7).toString(), today().minusDays(1).toString())
                 .associate { it.muscle to it.sets },
             muscleOf = Repo.exerciseMuscles()::get,
@@ -159,6 +162,12 @@ fun SessionScreen(
             timed = draft.item.timed,
             onDismiss = { logging = null },
             onConfirm = { weight, reps ->
+                // La séance n'est rattachée au jour qu'à la première série validée :
+                // ouvrir puis annuler ne doit pas la compter comme faite.
+                if (dayId == null) {
+                    Repo.setSessionProgramDay(sessionId, draft.item.dayId)
+                    dayId = draft.item.dayId
+                }
                 val rest = draft.item.restSeconds
                     ?: Repo.restSuggestions(draft.item.exerciseId).firstOrNull()?.value?.toInt() ?: 90
                 Repo.addSet(sessionId, draft.item.exerciseId, reps, weight, rest)
@@ -183,7 +192,6 @@ fun SessionScreen(
      * Sans rien de tout ça, le champ reste vide : jamais 0 kg par défaut.
      */
     fun logPrescribed(item: ProgramItem, done: Int) {
-        attach(item.dayId)
         val bodyweight = item.exerciseId in bodyweightIds
         val weight = when (item.loadKind) {
             LoadKind.LIBRE -> sets.lastOrNull { it.exerciseId == item.exerciseId }?.weight
@@ -311,6 +319,9 @@ fun SessionScreen(
         ) {
             if (comeback != null) {
                 item(key = "comeback") { ComebackBanner(comeback) }
+            }
+            if (rested != null && day?.id == rested.day.id) {
+                item(key = "rested") { RestedBanner(rested) }
             }
             if (taper != null) {
                 item(key = "taper") { TaperBanner(taper, onBeat = onBeatRecord, inComeback = comeback != null) }

@@ -25,6 +25,8 @@ object SessionReasons {
         taperDaysLeft: Long?,
         /** La reprise en cours après une pause, s'il y en a une. */
         comeback: Comeback? = null,
+        /** Le jour lourd proposé après une courte pause, quand c'est celui du jour. */
+        rested: RestedPick? = null,
         /** Séries difficiles des 7 jours passés par muscle, aujourd'hui exclu. */
         weekSets: Map<Muscle, Int> = emptyMap(),
         /** Le muscle principal d'un exercice. */
@@ -46,6 +48,17 @@ object SessionReasons {
         // Réversibilité : la reprise après une pause prime sur tout le reste.
         if (phase == Phase.REPRISE && comeback != null) {
             add(SessionReason("reversibilite", S.f("pq_reprise", comeback.gapDays, comeback.index, comeback.total, comeback.percent)))
+        }
+
+        // Récupération : reposé après une courte pause, le jour lourd plutôt que l'ordre.
+        if (rested != null) {
+            add(
+                SessionReason(
+                    "recuperation",
+                    if (rested.day.id == rested.normal.id) S.f("pq_repos_meme", rested.gapDays)
+                    else S.f("pq_repos", rested.gapDays, rested.normal.title)
+                )
+            )
         }
 
         // Affûtage : il prime sur la phase du cycle.

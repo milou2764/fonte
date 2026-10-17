@@ -1395,7 +1395,7 @@ object En {
         "princ_recuperation_t" to "Recovery and supercompensation",
         "princ_recuperation_r" to "You improve while resting, not during the session.",
         "princ_recuperation_x" to "A session causes fatigue and temporarily lowers performance; it is during recovery that the body rebuilds, then slightly exceeds its starting level (supercompensation). The fitness–fatigue model describes the same idea: each session produces a slow fitness gain and a fatigue that fades faster. Recovery means rest between sets (2 to 5 min for strength), spacing sessions of the same lift (48 to 72 h), sleep and nutrition.",
-        "princ_recuperation_f" to "Rest between sets is prescribed for each exercise and counted down in its card during the session. The generated program warns when two consecutive days target the same movement family. Not done yet: taking perceived fatigue or time since the last session into account.",
+        "princ_recuperation_f" to "Rest between sets is prescribed for each exercise and counted down in its card during the session. After 3 to 13 days without training, Fonte suggests the next heavy day rather than the next day in order: fatigue has cleared and strength is intact, even higher (Pritchard 2018). The generated program warns when two consecutive days target the same family. Not done yet: taking perceived fatigue into account.",
         "princ_individualisation_t" to "Individualisation",
         "princ_individualisation_r" to "The same program does not give everyone the same result.",
         "princ_individualisation_x" to "On an identical program, gains vary enormously between people: in Hubal's study (2005) of 585 people, strength gains ranged from 0 to over 250%. Genetics, age, training level, sleep, stress and diet explain these gaps. A good program starts from general guidelines, then adjusts to how the person actually responds.",
@@ -1552,5 +1552,10 @@ object En {
         "ok" to "OK",
         "pause_media_titre" to "Pause podcasts during sets",
         "pause_media_texte" to "When rest ends, Fonte pauses your podcast or music; it resumes as soon as the set is logged.",
+        "repos_titre" to "Rested: {0} days without training",
+        "repos_texte" to "Fatigue has cleared and strength is intact, even higher: heavy session suggested ({0}) instead of {1}. A good day for the max set, or even a record. Ill or tired? \"Change\" brings back the usual order.",
+        "repos_texte_meme" to "Fatigue has cleared and strength is intact, even higher, and this happens to be a heavy day. A good day for the max set, or even a record.",
+        "pq_repos" to "{0} days without training: fatigue has cleared and strength is intact, even higher. Heavy session suggested instead of {1}.",
+        "pq_repos_meme" to "{0} days without training: fatigue has cleared and strength is intact, even higher. A good time for this heavy day.",
     )
 }

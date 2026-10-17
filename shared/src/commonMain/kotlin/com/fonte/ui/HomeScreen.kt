@@ -104,6 +104,7 @@ fun HomeScreen(
                 programName = program?.name,
                 dayTitle = day?.title,
                 taperLabel = Repo.comeback()?.let { S.f("reprise_titre", it.index, it.total, it.percent) }
+                    ?: program?.let { Repo.restedPick(it) }?.takeIf { it.day.id == day?.id }?.let { S.f("repos_titre", it.gapDays) }
                     ?: Repo.taperAttempt()?.let { taperTitle(it, Taper.daysLeft(today, it.day)) },
                 dayDetail = day?.let { d ->
                     listOf(d.durationLabel, "${d.items.size} ${S.p("exercices", d.items.size)}").joinToString(" · ")

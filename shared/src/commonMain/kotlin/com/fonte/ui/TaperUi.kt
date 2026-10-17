@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.fonte.data.Comeback
 import com.fonte.data.PlannedAttempt
+import com.fonte.data.RestedPick
 import com.fonte.data.Taper
 import com.fonte.data.formatFr
 import com.fonte.data.minusDays
@@ -147,6 +148,30 @@ fun ComebackBanner(comeback: Comeback) {
             )
             Spacer(Modifier.height(4.dp))
             Text(S.f("reprise_texte", comeback.gapDays, comeback.total), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/**
+ * Le bandeau après une courte pause : reposé, la séance proposée est un jour lourd.
+ * « Changer » reste là pour qui ne se sent pas frais.
+ */
+@Composable
+fun RestedBanner(rested: RestedPick) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(S.f("repos_titre", rested.gapDays), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (rested.day.id == rested.normal.id) S.t("repos_texte_meme")
+                else S.f("repos_texte", rested.day.title, rested.normal.title),
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     }
 }

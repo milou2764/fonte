@@ -1395,7 +1395,7 @@ object Fr {
         "princ_recuperation_t" to "Récupération et surcompensation",
         "princ_recuperation_r" to "On progresse pendant le repos, pas pendant la séance.",
         "princ_recuperation_x" to "Une séance fatigue et fait baisser la performance pour un temps ; c'est pendant la récupération que le corps se reconstruit, puis dépasse un peu son niveau de départ (surcompensation). Le modèle forme–fatigue décrit la même idée : chaque séance produit un gain de forme lent et une fatigue qui disparaît plus vite. Récupérer, c'est le repos entre les séries (2 à 5 min en force), l'espacement des séances d'un même mouvement (48 à 72 h), le sommeil et l'alimentation.",
-        "princ_recuperation_f" to "Le repos entre les séries est prescrit pour chaque exercice et décompté dans sa carte pendant la séance. Le programme généré prévient quand deux jours de suite visent la même famille de mouvements. Pas encore fait : tenir compte de la fatigue ressentie ou du temps écoulé depuis la dernière séance.",
+        "princ_recuperation_f" to "Le repos entre les séries est prescrit pour chaque exercice et décompté dans sa carte pendant la séance. Après 3 à 13 jours sans séance, Fonte propose le prochain jour lourd plutôt que le jour suivant : la fatigue s'est dissipée et la force est intacte, voire meilleure (Pritchard 2018). Le programme généré prévient quand deux jours de suite visent la même famille. Pas encore fait : tenir compte de la fatigue ressentie.",
         "princ_individualisation_t" to "Individualisation",
         "princ_individualisation_r" to "Le même programme ne donne pas le même résultat chez tout le monde.",
         "princ_individualisation_x" to "À programme identique, les gains varient énormément d'une personne à l'autre : dans l'étude de Hubal (2005) sur 585 personnes, la force gagnée allait de 0 à plus de 250 %. Génétique, âge, niveau, sommeil, stress et alimentation expliquent ces écarts. Un bon programme part de repères généraux, puis s'ajuste à la réponse réelle de la personne.",
@@ -1552,5 +1552,10 @@ object Fr {
         "ok" to "OK",
         "pause_media_titre" to "Pause des podcasts pendant les séries",
         "pause_media_texte" to "À la fin de la récup, Fonte met en pause ton podcast ou ta musique ; ils reprennent dès que la série est enregistrée.",
+        "repos_titre" to "Reposé : {0} jours sans séance",
+        "repos_texte" to "La fatigue s'est dissipée et la force est intacte, voire meilleure : séance lourde proposée ({0}) plutôt que {1}. Bon jour pour la série au max, voire un record. Malade ou fatigué ? « Changer » reprend l'ordre normal.",
+        "repos_texte_meme" to "La fatigue s'est dissipée et la force est intacte, voire meilleure, et c'est justement un jour lourd. Bon jour pour la série au max, voire un record.",
+        "pq_repos" to "{0} jours sans séance : la fatigue s'est dissipée et la force est intacte, voire meilleure. Séance lourde proposée plutôt que {1}.",
+        "pq_repos_meme" to "{0} jours sans séance : la fatigue s'est dissipée et la force est intacte, voire meilleure. Bon moment pour ce jour lourd.",
     )
 }

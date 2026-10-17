@@ -1663,7 +1663,7 @@ object Repo {
         db.rawQuery(
             """
             SELECT s.started_at FROM session s JOIN program_day d ON d.id = s.program_day_id
-            WHERE d.program_id = ? AND s.day < ? ORDER BY s.started_at ASC
+            WHERE d.program_id = ? AND s.day < ? AND EXISTS (SELECT 1 FROM set_entry e WHERE e.session_id = s.id) ORDER BY s.started_at ASC
             """.trimIndent(),
             arrayOf(programId.toString(), localToday().toString())
         ).use { it.mapAll { c -> c.getLong(0) } }
@@ -1673,7 +1673,7 @@ object Repo {
         db.rawQuery(
             """
             SELECT s.day FROM session s JOIN program_day d ON d.id = s.program_day_id
-            WHERE d.program_id = ?
+            WHERE d.program_id = ? AND EXISTS (SELECT 1 FROM set_entry e WHERE e.session_id = s.id)
             """.trimIndent(),
             arrayOf(programId.toString())
         ).use { it.mapAll { c -> c.getString(0) } }
@@ -2150,11 +2150,30 @@ object Repo {
      * boucle. Seules les séances rattachées à un jour comptent, donc s'entraîner
      * hors programme ne fait pas avancer le cycle.
      */
-    fun suggestedProgramDay(program: Program): ProgramDay? {
+    /**
+     * Le jour proposé : le jour lourd après une courte pause ([restedPick]), sinon
+     * celui qui suit le dernier jour fait.
+     */
+    fun suggestedProgramDay(program: Program): ProgramDay? =
+        restedPick(program)?.day ?: nextProgramDay(program)
+
+    /**
+     * Après 3 à 13 jours sans séance, le prochain jour lourd plutôt que le jour suivant.
+     * Ni pendant une reprise (plus de deux semaines d'arrêt), ni avant une tentative
+     * prévue : l'affûtage décide alors de la séance.
+     */
+    fun restedPick(program: Program): RestedPick? {
+        if (comeback() != null || taperAttempt() != null) return null
+        val normal = nextProgramDay(program) ?: return null
+        return Freshness.pick(pastTrainingDays(), localToday(), program.days, normal)
+    }
+
+    /** Le jour qui suit le dernier jour fait (avec au moins une série), dans l'ordre du programme. */
+    fun nextProgramDay(program: Program): ProgramDay? {
         if (program.days.isEmpty()) return null
         val sql = """
             SELECT d.position FROM session s JOIN program_day d ON d.id = s.program_day_id
-            WHERE d.program_id = ? ORDER BY s.started_at DESC LIMIT 1
+            WHERE d.program_id = ? AND EXISTS (SELECT 1 FROM set_entry e WHERE e.session_id = s.id) ORDER BY s.started_at DESC LIMIT 1
         """.trimIndent()
         val last = db.rawQuery(sql, arrayOf(program.id.toString()))
             .use { c -> if (c.moveToFirst()) c.getInt(0) else null }

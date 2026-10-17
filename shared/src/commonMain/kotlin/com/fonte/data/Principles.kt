@@ -97,6 +97,8 @@ object Principles {
             "recuperation", PrincipleGroup.FONDAMENTAUX, PrincipleStatus.PARTIEL, listOf(
                 Reference("Bishop PA et al.", 2008, "Recovery from training: a brief review",
                     "J Strength Cond Res 22(3):1015-1024", pmid = "18438210"),
+                Reference("Pritchard HJ et al.", 2018, "Short-term training cessation as a method of tapering to improve maximal strength",
+                    "J Strength Cond Res 32(2):458-465", pmid = "29369954"),
                 ZATSIORSKY
             )
         ),
