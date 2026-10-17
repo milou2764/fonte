@@ -1655,19 +1655,32 @@ object Repo {
         db.update("program", Values().apply { put("periodized", if (periodized) 1 else 0) }, "id = ?", arrayOf(id.toString()))
     }
 
-    /** Instants de début des séances qui ont suivi ce programme, dans l'ordre. */
+    /**
+     * Instants de début des séances qui ont suivi ce programme avant aujourd'hui, dans
+     * l'ordre : la séance du jour ne compte pas encore dans le cycle.
+     */
     private fun programSessionStarts(programId: Long): List<Long> =
         db.rawQuery(
             """
             SELECT s.started_at FROM session s JOIN program_day d ON d.id = s.program_day_id
-            WHERE d.program_id = ? ORDER BY s.started_at ASC
+            WHERE d.program_id = ? AND s.day < ? ORDER BY s.started_at ASC
             """.trimIndent(),
-            arrayOf(programId.toString())
+            arrayOf(programId.toString(), localToday().toString())
         ).use { it.mapAll { c -> c.getLong(0) } }
 
-    /** Cycle en cours (0 = premier) : les séances faites divisées par les jours du programme. */
+    /** Jours des séances qui ont suivi ce programme. */
+    private fun programSessionDays(programId: Long): List<String> =
+        db.rawQuery(
+            """
+            SELECT s.day FROM session s JOIN program_day d ON d.id = s.program_day_id
+            WHERE d.program_id = ?
+            """.trimIndent(),
+            arrayOf(programId.toString())
+        ).use { it.mapAll { c -> c.getString(0) } }
+
+    /** Cycle en cours (0 = premier), stable toute la journée : voir [Coach.cycleIndex]. */
     fun cycleIndex(program: Program): Int =
-        if (program.days.isEmpty()) 0 else programSessionStarts(program.id).size / program.days.size
+        Coach.cycleIndex(programSessionDays(program.id), localToday().toString(), program.days.size)
 
     /** Phase du cycle en cours ; force tant que le programme n'est pas périodisé. */
     /** Les jours où au moins une série a été faite, avant aujourd'hui. */

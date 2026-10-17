@@ -236,6 +236,15 @@ object Coach {
 
     fun phaseFor(cycle: Int): Phase = PHASES[cycle.coerceAtLeast(0) % PHASES.size]
 
+    /**
+     * Le cycle en cours (0 = premier) : les séances du programme faites les jours
+     * précédents, divisées par le nombre de jours. La séance du jour n'y compte pas :
+     * sinon, la première série qui la rattache au programme pourrait faire basculer
+     * le cycle, et la phase avec, en pleine séance.
+     */
+    fun cycleIndex(sessionDays: List<String>, today: String, programDays: Int): Int =
+        if (programDays <= 0) 0 else sessionDays.count { it < today } / programDays
+
     /** Vrai si le cycle [cycle] suit une décharge : le moment de retester la force. */
     fun isRetestCycle(cycle: Int): Boolean = cycle > 0 && phaseFor(cycle - 1) == Phase.DECHARGE
 
