@@ -299,6 +299,12 @@ fun SessionScreen(
             RestTimer.cancel()
             // Récup passée : la série commence, le podcast s'arrête.
             if (pauseMedia) MediaPause.hold()
+        },
+        onAdjust = { delta ->
+            // Jamais en deçà du temps déjà écoulé : −30 s en fin de récup la termine, sans plus.
+            val elapsed = ((nowMillis() - lastSet.performedAt) / 1000).toInt()
+            Repo.setRest(lastSet.id, maxOf(elapsed, lastSet.restSeconds + delta))
+            reload()
         }
     ) else null
     // La récup s'affiche dans la carte de l'exercice quand il en a une, sinon en bas.
@@ -459,7 +465,8 @@ fun SessionScreen(
                 remainingMillis = resting.remainingMillis,
                 totalMillis = resting.totalMillis,
                 label = lastSet?.exerciseName ?: "",
-                onSkip = resting.onSkip
+                onSkip = resting.onSkip,
+                onAdjust = resting.onAdjust
             )
         } else if (exercises.isNotEmpty()) {
             Row(
@@ -554,7 +561,9 @@ private class Resting(
     val exerciseId: Long,
     val remainingMillis: Long,
     val totalMillis: Long,
-    val onSkip: () -> Unit
+    val onSkip: () -> Unit,
+    /** −30 s / +30 s : la récup de la série se raccourcit ou s'allonge, et sa fin suit. */
+    val onAdjust: (Int) -> Unit
 )
 
 /** Le jour de programme en tête de séance : titre, cycle, durée, avancement. */
@@ -851,8 +860,16 @@ private fun InlineRest(resting: Resting) {
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
         }
+        RestAdjust(resting.onAdjust)
         TextButton(onClick = resting.onSkip) { Text(S.t("passer")) }
     }
+}
+
+/** −30 s / +30 s pendant la récup. */
+@Composable
+private fun RestAdjust(onAdjust: (Int) -> Unit) {
+    TextButton(onClick = { onAdjust(-30) }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(S.t("moins_30_s")) }
+    TextButton(onClick = { onAdjust(30) }, contentPadding = PaddingValues(horizontal = 8.dp)) { Text(S.t("plus_30_s")) }
 }
 
 /**
@@ -864,7 +881,8 @@ private fun RestCountdown(
     remainingMillis: Long,
     totalMillis: Long,
     label: String,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    onAdjust: (Int) -> Unit
 ) {
     val fraction = (remainingMillis.toFloat() / totalMillis.coerceAtLeast(1)).coerceIn(0f, 1f)
     Surface(
@@ -888,6 +906,7 @@ private fun RestCountdown(
                         style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
                     )
                 }
+                RestAdjust(onAdjust)
                 TextButton(onClick = onSkip) { Text(S.t("passer")) }
             }
             Spacer(Modifier.height(6.dp))

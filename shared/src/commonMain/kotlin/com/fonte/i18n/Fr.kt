@@ -1563,5 +1563,7 @@ object Fr {
         "dernieres_seances" to "DERNIÈRES SÉANCES",
         "par_cote" to "Par côté : {0} kg",
         "barre_seule" to "Barre seule (20 kg)",
+        "moins_30_s" to "−30 s",
+        "plus_30_s" to "+30 s",
     )
 }

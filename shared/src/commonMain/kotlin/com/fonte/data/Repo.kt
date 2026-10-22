@@ -121,6 +121,11 @@ object Repo {
             put("performed_at", nowMillis())
         })
 
+    /** Change la récup d'une série (en secondes, 0 au moins) : elle fixe la fin du compte à rebours. */
+    fun setRest(setId: Long, seconds: Int) {
+        db.execSQL("UPDATE set_entry SET rest_seconds = ? WHERE id = ?", arrayOf<Any?>(seconds.coerceAtLeast(0), setId))
+    }
+
     /** Note la marge d'une série : les répétitions qu'on aurait encore pu faire ; null l'efface. */
     fun setRir(setId: Long, rir: Int?) {
         db.execSQL("UPDATE set_entry SET rir = ? WHERE id = ?", arrayOf<Any?>(rir, setId))

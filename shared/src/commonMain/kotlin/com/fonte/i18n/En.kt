@@ -1563,5 +1563,7 @@ object En {
         "dernieres_seances" to "LAST SESSIONS",
         "par_cote" to "Per side: {0} kg",
         "barre_seule" to "Empty bar (20 kg)",
+        "moins_30_s" to "−30 s",
+        "plus_30_s" to "+30 s",
     )
 }
