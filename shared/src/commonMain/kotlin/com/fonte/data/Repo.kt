@@ -887,7 +887,7 @@ object Repo {
             SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
                    height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight,
                    maintenance_mode, target_updated_at, macro_split, onboarding_dismissed,
-                   appearance, dynamic_colors, pause_media
+                   appearance, dynamic_colors, pause_media, reminder_days, reminder_hour
             FROM profile WHERE id = 1
             """.trimIndent(),
             null
@@ -913,7 +913,9 @@ object Repo {
                 onboardingDismissed = c.getInt(16) == 1,
                 appearance = c.getStringOrNull(17)?.let { name -> Appearance.entries.firstOrNull { it.name == name } } ?: Appearance.SYSTEME,
                 dynamicColors = c.getInt(18) == 1,
-                pauseMedia = c.getInt(19) == 1
+                pauseMedia = c.getInt(19) == 1,
+                reminderDays = c.getStringOrNull(20),
+                reminderHour = c.getInt(21)
             )
         }
 
@@ -940,6 +942,8 @@ object Repo {
             put("appearance", profile.appearance.name)
             put("dynamic_colors", if (profile.dynamicColors) 1 else 0)
             put("pause_media", if (profile.pauseMedia) 1 else 0)
+            put("reminder_days", profile.reminderDays)
+            put("reminder_hour", profile.reminderHour)
         }
         db.insertOrReplace("profile", values)
     }
@@ -1736,6 +1740,13 @@ object Repo {
         Coach.cycleIndex(programSessionDays(program.id), localToday().toString(), program.days.size)
 
     /** Phase du cycle en cours ; force tant que le programme n'est pas périodisé. */
+    /** Les semaines tenues d'affilée (au moins 2 séances), jusqu'à aujourd'hui. */
+    fun weeksKept(): Int {
+        val today = localToday()
+        val withToday = pastTrainingDays() + listOfNotNull(today.takeIf { sessionFor()?.let { id -> sessionSets(id).isNotEmpty() } == true })
+        return Regularity.weeksKept(withToday, today)
+    }
+
     /** Les jours où au moins une série a été faite, avant aujourd'hui. */
     fun pastTrainingDays(): List<LocalDate> =
         db.rawQuery(

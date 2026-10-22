@@ -52,6 +52,14 @@ expect object RestTimer {
  * comme un appel entrant : le lecteur de podcasts se met en pause. [release] la
  * rend, et il reprend là où il s'était arrêté.
  */
+/**
+ * Le rappel de séance : [apply] (re)pose le rappel des jours [days] (1 = lundi … 7 =
+ * dimanche) à l'heure [hour] ; sans jour, il n'y a plus de rappel.
+ */
+expect object Reminders {
+    fun apply(days: Set<Int>, hour: Int)
+}
+
 expect object MediaPause {
     fun hold()
     fun release()

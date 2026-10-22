@@ -302,7 +302,11 @@ data class Profile(
     /** Couleurs tirées du fond d'écran (Android 12+), à la place de l'orange de Fonte. */
     val dynamicColors: Boolean = false,
     /** Mettre en pause podcasts et musique à la fin de la récup, les relancer à la série suivante. */
-    val pauseMedia: Boolean = true
+    val pauseMedia: Boolean = true,
+    /** Jours du rappel de séance, « 1,3,5 » (1 = lundi) ; null sans rappel. */
+    val reminderDays: String? = null,
+    /** Heure du rappel de séance. */
+    val reminderHour: Int = Reminder.DEFAULT_HOUR
 ) {
     val age: Int?
         get() = birthDate?.let { yearsBetween(it, today()) }

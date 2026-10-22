@@ -42,6 +42,8 @@ import androidx.compose.material3.Switch
 import com.fonte.data.ActivityLevel
 import com.fonte.data.Profile
 import com.fonte.data.Repo
+import com.fonte.platform.Reminders
+import com.fonte.data.Reminder
 import com.fonte.data.Sex
 import com.fonte.data.fmtWeight
 
@@ -340,11 +342,59 @@ fun ProfileScreen(onBack: (() -> Unit)?, onWeigh: () -> Unit, onNutrition: () ->
                 Switch(checked = profile.pauseMedia, onCheckedChange = { save(profile.copy(pauseMedia = it)) })
             }
 
+            ReminderSettings(
+                days = Reminder.parseDays(profile.reminderDays),
+                hour = profile.reminderHour,
+                onChange = { days, hour ->
+                    save(profile.copy(reminderDays = Reminder.formatDays(days), reminderHour = hour))
+                    Reminders.apply(days, hour)
+                }
+            )
+
             TextButton(onClick = onStart, modifier = Modifier.fillMaxWidth()) {
                 Text(S.t("parcours_bien_demarrer"))
             }
 
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/**
+ * Le rappel de séance : les jours de la semaine (L à D) et l'heure. Choisir un premier
+ * jour demande la permission de notifier, là où l'on comprend à quoi elle sert.
+ */
+@Composable
+private fun ReminderSettings(days: Set<Int>, hour: Int, onChange: (Set<Int>, Int) -> Unit) {
+    val askPermission = com.fonte.platform.rememberNotificationPermissionRequest { }
+    Column {
+        Text(S.t("rappel_reglage_titre"), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            S.t("rappel_reglage_texte"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        // Sept cases égales sur une ligne : la semaine se lit d'un coup d'œil.
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (1..7).forEach { d ->
+                FilterChip(
+                    selected = d in days,
+                    onClick = {
+                        if (days.isEmpty()) askPermission()
+                        onChange(if (d in days) days - d else days + d, hour)
+                    },
+                    label = { Text(S.t("jour_initiale_$d"), modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+        if (days.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onChange(days, (hour + 23) % 24) }) { Text("−") }
+                Text(S.f("rappel_heure", hour), style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { onChange(days, (hour + 1) % 24) }) { Text("+") }
+            }
         }
     }
 }

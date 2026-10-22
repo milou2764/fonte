@@ -22,7 +22,9 @@ import platform.UIKit.UIAlertControllerStyleAlert
 import platform.UIKit.UIApplication
 import platform.UIKit.UIPasteboard
 import platform.UIKit.UIViewController
+import platform.Foundation.NSDateComponents
 import platform.UserNotifications.UNAuthorizationOptionAlert
+import platform.UserNotifications.UNCalendarNotificationTrigger
 import platform.UserNotifications.UNAuthorizationOptionSound
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotificationRequest
@@ -164,4 +166,32 @@ actual fun dynamicColorScheme(dark: Boolean): androidx.compose.material3.ColorSc
 @androidx.compose.runtime.Composable
 actual fun applySystemBars(dark: Boolean) {
     // La barre d'état iOS suit la couleur de fond de la vue Compose ; rien à forcer.
+}
+
+/**
+ * Le rappel de séance sur iOS : une notification répétée chaque semaine pour chaque
+ * jour choisi. iOS ne laisse pas l'app vérifier au moment voulu si la séance est faite.
+ */
+actual object Reminders {
+    private fun id(day: Int) = "fonte.reminder.$day"
+
+    actual fun apply(days: Set<Int>, hour: Int) {
+        val center = UNUserNotificationCenter.currentNotificationCenter()
+        center.removePendingNotificationRequestsWithIdentifiers((1..7).map(::id))
+        for (day in days) {
+            val content = UNMutableNotificationContent().apply {
+                setTitle(com.fonte.i18n.S.t("rappel_titre"))
+                setBody(com.fonte.i18n.S.t("rappel_texte"))
+                setSound(UNNotificationSound.defaultSound)
+            }
+            val components = NSDateComponents().apply {
+                // Calendrier d'Apple : 1 = dimanche ; chez nous, 1 = lundi.
+                setWeekday((day % 7 + 1).toLong())
+                setHour(hour.toLong())
+                setMinute(0)
+            }
+            val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(components, repeats = true)
+            center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(id(day), content, trigger), withCompletionHandler = null)
+        }
+    }
 }

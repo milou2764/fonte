@@ -60,7 +60,10 @@ fun ProgressScreen(
             val goals = Repo.goals()
             val program = Repo.activeProgram()
             ProgressState(
-                calendarLabel = if (month == 0) null else S.f("ce_mois_ci", month, S.p("seances", month)),
+                calendarLabel = listOfNotNull(
+                    if (month == 0) null else S.f("ce_mois_ci", month, S.p("seances", month)),
+                    Repo.weeksKept().takeIf { it > 0 }?.let { S.p("semaines_tenues", it) }
+                ).joinToString(" · ").ifEmpty { null },
                 oneRmLabel = latestOneRm?.let { S.f("kg_6", it.exerciseName, fmtWeight(it.latest.weight)) }
                     ?: Repo.estimatedOnlyStrength().firstOrNull()?.let { S.f("estimes", it.exerciseName, it.valueLabel) },
                 goalLabel = goalLabel(goals.count { it.reached }, goals.size),

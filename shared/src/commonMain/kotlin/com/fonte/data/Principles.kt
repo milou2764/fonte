@@ -266,7 +266,7 @@ object Principles {
             )
         ),
         Principle(
-            "regularite", PrincipleGroup.HORS_SALLE, PrincipleStatus.PARTIEL, listOf(
+            "regularite", PrincipleGroup.HORS_SALLE, PrincipleStatus.APPLIQUE, listOf(
                 Reference("Lally P et al.", 2010, "How are habits formed: modelling habit formation in the real world",
                     "Eur J Soc Psychol 40(6):998-1009", doi = "10.1002/ejsp.674")
             )
