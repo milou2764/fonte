@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,6 +161,8 @@ fun ActionTile(
     subtitle: String,
     onClick: () -> Unit
 ) {
+    // Le rond garde la teinte pastel, l'icône prend sa version lisible sur fond clair.
+    val ink = readable(tint)
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(20.dp),
@@ -182,7 +185,7 @@ fun ActionTile(
                 Icon(
                     painter = painterResource(icon),
                     contentDescription = null,
-                    tint = tint,
+                    tint = ink,
                     modifier = Modifier.size(23.dp)
                 )
             }
@@ -209,6 +212,8 @@ fun SmallTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Le rond garde la teinte pastel, l'icône prend sa version lisible sur fond clair.
+    val ink = readable(tint)
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(20.dp),
@@ -227,7 +232,7 @@ fun SmallTile(
                 Icon(
                     painter = painterResource(icon),
                     contentDescription = null,
-                    tint = tint,
+                    tint = ink,
                     modifier = Modifier.size(21.dp)
                 )
             }
@@ -293,4 +298,15 @@ fun SectionHeading(text: String, info: String? = null, modifier: Modifier = Modi
             InfoTip(title = text.lowercase().replaceFirstChar { it.uppercase() }, text = info)
         }
     }
+}
+
+/**
+ * Une teinte d'accent lisible sur le fond courant. Les accents pastel de Fonte sont
+ * pensés pour le fond sombre ; sur fond clair, ils deviennent illisibles (un titre
+ * jaune pâle sur du crème). On les fonce alors en gardant leur teinte.
+ */
+@Composable
+fun readable(tint: Color): Color {
+    val light = MaterialTheme.colorScheme.surface.luminance() >= 0.5f
+    return if (!light) tint else Color(tint.red * 0.55f, tint.green * 0.55f, tint.blue * 0.55f, tint.alpha)
 }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +57,8 @@ private data class HomeState(
     /** Le jour de programme à faire (ou en cours), son titre et sa durée. */
     val dayTitle: String? = null,
     val dayDetail: String? = null,
+    /** « Cycle 3 · volume » pour un programme périodisé. */
+    val cycleLabel: String? = null,
     /** « Affûtage : Tractions, … dans 4 jours » quand une tentative approche. */
     val taperLabel: String? = null,
     /** Séries faites sur le jour de programme, et séries prévues. */
@@ -107,13 +110,10 @@ fun HomeScreen(
                     ?: program?.let { Repo.restedPick(it) }?.takeIf { it.day.id == day?.id }?.let { S.f("repos_titre", it.gapDays) }
                     ?: Repo.taperAttempt()?.let { taperTitle(it, Taper.daysLeft(today, it.day)) },
                 dayDetail = day?.let { d ->
-                    listOfNotNull(
-                        // Où l'on en est dans le programme périodisé : « Cycle 3 · volume ».
-                        program.takeIf { it.periodized }?.let { S.f("cycle", Repo.cycleIndex(it) + 1, phase!!.label) },
-                        d.durationLabel,
-                        "${d.items.size} ${S.p("exercices", d.items.size)}"
-                    ).joinToString(" · ")
+                    listOf(d.durationLabel, "${d.items.size} ${S.p("exercices", d.items.size)}").joinToString(" · ")
                 },
+                // Où l'on en est dans le programme périodisé : « Cycle 3 · volume ».
+                cycleLabel = program?.takeIf { it.periodized }?.let { S.f("cycle", Repo.cycleIndex(it) + 1, phase!!.label) },
                 dayDone = day?.items?.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } ?: 0,
                 daySets = day?.setCount ?: 0,
                 goalLabel = goalLabel(goals.count { it.reached }, goals.size),
@@ -199,10 +199,13 @@ private fun SessionCard(state: HomeState, onSession: () -> Unit, onPrograms: () 
         if (state.dayTitle != null) {
             Text(state.dayTitle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(
-                listOfNotNull(state.programName, state.dayDetail).joinToString(" · "),
+                listOfNotNull(state.programName, state.cycleLabel).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            state.dayDetail?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (started && state.daySets > 0) {
                 Spacer(Modifier.height(10.dp))
                 LinearProgressIndicator(
@@ -283,12 +286,12 @@ private fun NutritionCard(state: HomeState, onAdd: () -> Unit, onHint: () -> Uni
                 unit = S.t("g_prot_2"),
                 color = MaterialTheme.colorScheme.tertiary
             )
-            Button(
+            FilledTonalButton(
                 onClick = onAdd,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondary,
-                    contentColor = MaterialTheme.colorScheme.onSecondary
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                 ),
                 modifier = Modifier.height(44.dp)
             ) { Text(S.t("ajouter")) }
@@ -296,7 +299,8 @@ private fun NutritionCard(state: HomeState, onAdd: () -> Unit, onHint: () -> Uni
         if (state.totals.fat > 0 || state.totals.carbs > 0 || state.profile.fatGoal != null || state.profile.carbsGoal != null) {
             MacroLine(
                 fat = state.totals.fat, carbs = state.totals.carbs, missing = 0,
-                fatGoal = state.profile.fatGoal, carbsGoal = state.profile.carbsGoal
+                fatGoal = state.profile.fatGoal, carbsGoal = state.profile.carbsGoal,
+                centered = false
             )
         }
         state.checkinHint?.let { hint ->
@@ -324,7 +328,7 @@ private fun WeightCard(state: HomeState, onWeigh: () -> Unit) {
                 Text(
                     S.t("poids_de_corps_3"),
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFFE9C46A)
+                    color = readable(Color(0xFFE9C46A))
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(

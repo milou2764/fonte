@@ -309,7 +309,11 @@ private fun MacroBar(label: String, value: Double, goal: Double?, color: Color) 
  * l'avertissement si des plats ne les renseignent pas.
  */
 @Composable
-fun MacroLine(fat: Double, carbs: Double, missing: Int, fatGoal: Double? = null, carbsGoal: Double? = null) {
+fun MacroLine(
+    fat: Double, carbs: Double, missing: Int, fatGoal: Double? = null, carbsGoal: Double? = null,
+    /** Centrée sous un bilan (écran Nutrition), ou alignée à gauche dans une carte (accueil). */
+    centered: Boolean = true
+) {
     fun grams(value: Double, goal: Double?): String =
         fmt0(value) +
             (goal?.let { " / ${fmt0(it)}" } ?: "") + " g"
@@ -322,10 +326,9 @@ fun MacroLine(fat: Double, carbs: Double, missing: Int, fatGoal: Double? = null,
             },
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+        textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+        modifier = if (centered) Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+        else Modifier.fillMaxWidth().padding(top = 8.dp)
     )
 }
 

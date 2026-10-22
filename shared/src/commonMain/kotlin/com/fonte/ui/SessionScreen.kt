@@ -135,7 +135,8 @@ fun SessionScreen(
             nameOf = Repo::exerciseName
         )
     }
-    var warmupExpanded by remember(sessionId) { mutableStateOf(sets.isEmpty()) }
+    // Replié à l'ouverture : les exercices du jour restent visibles ; un appui le déplie.
+    var warmupExpanded by remember(sessionId) { mutableStateOf(false) }
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
     // La surcharge progressive, mouvement par mouvement : la référence a-t-elle monté ?
     val overload = remember(sets) { Repo.overloadChecks(sessionId) }
