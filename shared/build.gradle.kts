@@ -53,6 +53,11 @@ kotlin {
             implementation("io.ktor:ktor-client-okhttp:3.5.2")
             implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
         }
+        // Les tests de la base tournent sur la JVM du Mac : il leur faut le SQLite natif
+        // de la JVM, pas celui d'Android.
+        getByName("androidHostTest").dependencies {
+            implementation("androidx.sqlite:sqlite-bundled-jvm:2.7.1")
+        }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.5.2")
         }

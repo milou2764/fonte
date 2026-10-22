@@ -30,6 +30,16 @@ object Repo {
     }
 
     /**
+     * Pour les tests : une base à [path], ouverte (créée ou migrée) sans passer par la
+     * plateforme. Les caches sont vidés : chaque test repart d'une base propre.
+     */
+    fun openForTest(path: String) {
+        db = Db(BundledSQLiteDriver().open(path), Lock())
+        Schema.open(db)
+        catalogueKeys = null
+    }
+
+    /**
      * Supprime les séances des jours passés restées sans aucune série : ouvertes puis
      * quittées sans rien saisir (ou l'app fermée avant). Elles encombraient le carnet.
      * Celle d'aujourd'hui reste : elle peut être en cours.
