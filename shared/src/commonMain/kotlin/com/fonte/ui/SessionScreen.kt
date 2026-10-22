@@ -52,6 +52,7 @@ import com.fonte.data.HistoryDay
 import com.fonte.data.Individualization
 import com.fonte.data.OverloadCheck
 import com.fonte.data.Plates
+import com.fonte.data.Tempo
 import com.fonte.data.Rir
 import com.fonte.data.Taper
 import com.fonte.data.SessionReasons
@@ -731,6 +732,11 @@ private fun PrescriptionCard(
                 }
                 Spacer(Modifier.width(12.dp))
                 LogButton(onClick = onLog, complete = complete)
+            }
+            // Tempo et attention : une consigne d'action sur un mouvement visé, le muscle sur un complément.
+            Tempo.cue(item)?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // À la barre : les disques de chaque côté, pour ne pas calculer entre deux séries.
             val plates = if (barbell) proposed?.let { Plates.perSide(it) } else null

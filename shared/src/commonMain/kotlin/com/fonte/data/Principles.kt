@@ -209,7 +209,7 @@ object Principles {
             )
         ),
         Principle(
-            "attention", PrincipleGroup.EXECUTION, PrincipleStatus.PARTIEL, listOf(
+            "attention", PrincipleGroup.EXECUTION, PrincipleStatus.APPLIQUE, listOf(
                 Reference("Schoenfeld BJ et al.", 2018, "Differential effects of attentional focus strategies during long-term resistance training",
                     "Eur J Sport Sci 18(5):705-712", pmid = "29533715"),
                 Reference("Schoenfeld BJ et al.", 2015,
