@@ -1604,5 +1604,8 @@ object Fr {
         "semaine_proteines" to "protéines atteintes {0} jours sur 7",
         "semaine_vide" to "Rien de noté cette semaine.",
         "semaine_legende" to "Vert : dans la cible (± 10 %) · bleu : en dessous · rouge : au-dessus",
+        "widget_pas_commencee" to "Pas encore commencée",
+        "widget_a_faire" to "{0} séries à faire",
+        "widget_sans_programme" to "Aucun programme actif",
     )
 }

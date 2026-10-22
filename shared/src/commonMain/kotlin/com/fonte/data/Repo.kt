@@ -129,7 +129,7 @@ object Repo {
             put("weight", weight)
             put("rest_seconds", restSeconds)
             put("performed_at", nowMillis())
-        })
+        }).also { com.fonte.platform.refreshWidgets() }
 
     /** Change la récup d'une série (en secondes, 0 au moins) : elle fixe la fin du compte à rebours. */
     fun setRest(setId: Long, seconds: Int) {
@@ -143,6 +143,7 @@ object Repo {
 
     fun deleteSet(id: Long) {
         db.delete("set_entry", "id = ?", arrayOf(id.toString()))
+        com.fonte.platform.refreshWidgets()
     }
 
     /** Supprime une séance restée vide (l'usager est entré puis ressorti sans rien saisir). */
@@ -1615,6 +1616,43 @@ object Repo {
             .map { it.exerciseId }
             .filter { Individualization.stalled(then[it]?.weight, now[it]?.weight) }
             .toSet()
+    }
+
+    /** Ce que le widget affiche : le jour du programme, son détail, l'avancement. */
+    data class TodaySummary(val title: String, val detail: String, val progress: String)
+
+    /**
+     * La séance du jour telle que l'écran de séance la montre (phase, reprise, rotation
+     * des compléments, volume ajusté), résumée pour le widget.
+     */
+    fun todaySummary(): TodaySummary {
+        val program = activeProgram()
+        val sessionId = sessionFor()
+        val sets = sessionId?.let { sessionSets(it) }.orEmpty()
+        if (program == null) {
+            return TodaySummary(
+                S.t("seance_libre"), S.t("widget_sans_programme"),
+                if (sets.isEmpty()) S.t("widget_pas_commencee") else "${sets.size} ${S.p("series", sets.size)}"
+            )
+        }
+        val phase = phaseFor(program)
+        val cycle = cycleIndex(program)
+        val base = (sessionId?.let { sessionProgramDayId(it) }?.let { programDay(it) } ?: suggestedProgramDay(program))
+            ?: return TodaySummary(program.name, "", S.t("widget_pas_commencee"))
+        var day = base.inPhase(phase, returnFactor())
+        if (program.periodized) day = rotatedDay(day, program, cycle)
+        day = Individualization.boost(day, stalledLifts(program), phase)
+        val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
+        val detail = listOfNotNull(
+            program.takeIf { it.periodized }?.let { S.f("cycle", cycle + 1, phase.label) },
+            day.durationLabel
+        ).joinToString(" · ")
+        val progress = when {
+            day.setCount > 0 && done >= day.setCount -> S.f("jour_termine", S.f("sur", done, S.p("series", done), day.setCount))
+            sets.isEmpty() -> S.f("widget_a_faire", day.setCount)
+            else -> S.f("sur", done, S.p("series", done), day.setCount)
+        }
+        return TodaySummary(day.title, detail, progress)
     }
 
     /** Les dernières séances sur un exercice, hors la séance [exceptSession] (celle en cours). */

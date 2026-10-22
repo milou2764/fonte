@@ -195,3 +195,6 @@ actual object Reminders {
         }
     }
 }
+
+/** Pas de widget sur iOS pour l'instant. */
+actual fun refreshWidgets() = Unit

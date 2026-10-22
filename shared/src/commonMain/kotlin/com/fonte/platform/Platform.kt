@@ -60,6 +60,9 @@ expect object Reminders {
     fun apply(days: Set<Int>, hour: Int)
 }
 
+/** Redessine les widgets d'écran d'accueil après un changement des séries du jour. */
+expect fun refreshWidgets()
+
 expect object MediaPause {
     fun hold()
     fun release()

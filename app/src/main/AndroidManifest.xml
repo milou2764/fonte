@@ -48,6 +48,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- Le widget « Séance du jour » de l'écran d'accueil. -->
+        <receiver
+            android:name=".widget.SessionWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_session_info" />
+        </receiver>
+
         <!-- Module de lecture de codes-barres pré-installé avec l'app. -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"

@@ -101,3 +101,7 @@ actual fun applySystemBars(dark: Boolean) {
         controller.isAppearanceLightNavigationBars = !dark
     }
 }
+
+actual fun refreshWidgets() {
+    if (AppContext.ready) com.fonte.widget.SessionWidget.refresh(AppContext.context)
+}

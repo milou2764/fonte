@@ -1604,5 +1604,8 @@ object En {
         "semaine_proteines" to "protein reached {0} days out of 7",
         "semaine_vide" to "Nothing logged this week.",
         "semaine_legende" to "Green: on target (± 10%) · blue: below · red: above",
+        "widget_pas_commencee" to "Not started yet",
+        "widget_a_faire" to "{0} sets to do",
+        "widget_sans_programme" to "No active program",
     )
 }
