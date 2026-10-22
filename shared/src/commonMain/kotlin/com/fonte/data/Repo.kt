@@ -1556,6 +1556,24 @@ object Repo {
     private fun systemLoad(exerciseId: Long, added: Double, bodyweightIds: Set<Long>, bodyWeight: Double?): Double =
         if (exerciseId in bodyweightIds && bodyWeight != null) added + bodyWeight else added
 
+    /**
+     * Le jour avec ses compléments tournés pour le cycle en cours ([Variation]) : un
+     * geste de la même famille, qui n'est ni un objectif, ni un mouvement principal du
+     * programme, ni déjà dans le jour.
+     */
+    fun rotatedDay(day: ProgramDay, program: Program, cycle: Int): ProgramDay {
+        val goalIds = goals().filter { !it.reached }.map { it.exerciseId }.toSet()
+        val mainIds = program.days.flatMap { it.items }.filter { it.loadKind != LoadKind.LIBRE }.map { it.exerciseId }.toSet()
+        val byKey = exercisesByUsage().filter { it.key != null }.associateBy { it.key!! }
+        val alternatives = { item: ProgramItem, taken: Set<Long> ->
+            Variation.siblings(item.exerciseKey)
+                .mapNotNull { byKey[it] }
+                .filter { it.id !in taken && it.id !in goalIds && it.id !in mainIds }
+                .take(Variation.MAX_OPTIONS)
+        }
+        return Variation.rotate(day, cycle, goalIds, alternatives, ::strengthRef)
+    }
+
     /** Les dernières séances sur un exercice, hors la séance [exceptSession] (celle en cours). */
     fun exerciseHistory(exerciseId: Long, exceptSession: Long): List<HistoryDay> =
         ExerciseHistory.summarize(exerciseSets(exerciseId).filter { it.sessionId != exceptSession })

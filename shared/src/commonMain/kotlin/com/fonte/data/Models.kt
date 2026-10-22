@@ -557,7 +557,9 @@ data class ProgramItem(
     /** Cycle (index) à partir duquel le remède arrive à terme. */
     val remedyUntil: Int? = null,
     /** En reprise, la part des charges habituelles (0,7 à 1). */
-    val returnFactor: Double = 1.0
+    val returnFactor: Double = 1.0,
+    /** Variante du cycle : le nom du complément d'origine qu'elle remplace. */
+    val rotatedFrom: String? = null
 ) {
     fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramItem = copy(phase = phase, returnFactor = returnFactor)
 

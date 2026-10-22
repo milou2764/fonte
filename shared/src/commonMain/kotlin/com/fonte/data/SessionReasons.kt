@@ -110,6 +110,11 @@ object SessionReasons {
                 )
             }
 
+        // Variation : un complément remplacé par une variante pour ce bloc de cycles.
+        items.firstOrNull { it.rotatedFrom != null }?.let { item ->
+            add(SessionReason("variation", S.f("pq_variation", item.exerciseName, item.rotatedFrom!!, Variation.CYCLES_PER_VARIANT)))
+        }
+
         // Points faibles : les remèdes posés après une tentative manquée.
         items.filter { it.isRemedy }.forEach { item ->
             val cause = item.remedyFailure?.label?.lowercase() ?: return@forEach

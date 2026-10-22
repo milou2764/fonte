@@ -1411,7 +1411,7 @@ object Fr {
         "princ_variation_t" to "Variation",
         "princ_variation_r" to "Changer les stimuli pour éviter la stagnation, sans perdre la spécificité.",
         "princ_variation_x" to "Répéter exactement la même séance finit par ne plus rien produire et use toujours les mêmes articulations. Varier les exercices, les zones de répétitions ou les charges relance la progression : Fonseca (2014) a obtenu plus de force en variant les exercices qu'en variant seulement les charges. La variation doit rester proche du mouvement visé : on change de variante, pas de sport.",
-        "princ_variation_f" to "Les jours léger et moyen ne reprennent pas les mêmes compléments, et le soulevé de terre cède sa place à une variante le jour léger. Les remèdes après un échec introduisent des variantes ciblées (pauses, négatives, partiels). Pas encore fait : faire tourner les compléments d'un cycle à l'autre.",
+        "princ_variation_f" to "Les compléments tournent tous les 2 cycles : un autre exercice du même muscle prend la place, puis l'original revient (deux variantes au plus). Les mouvements visés, les objectifs et les remèdes ne changent jamais. Les jours léger et moyen ne reprennent pas les mêmes compléments, et le soulevé de terre cède sa place à une variante le jour léger.",
         "princ_decharge_t" to "Décharge",
         "princ_decharge_r" to "Alléger régulièrement pour laisser la fatigue s'évacuer.",
         "princ_decharge_x" to "La fatigue s'accumule plus vite qu'elle ne disparaît : au bout de quelques semaines, elle masque les progrès. Une semaine allégée (moins de séries, charges plus légères) la dissipe sans perdre de force. Les entraîneurs consultés par Bell (2023) la placent le plus souvent toutes les 4 à 8 semaines, ou plus tôt quand les performances stagnent et que la fatigue s'installe.",
@@ -1565,5 +1565,8 @@ object Fr {
         "barre_seule" to "Barre seule (20 kg)",
         "moins_30_s" to "−30 s",
         "plus_30_s" to "+30 s",
+        "variante" to "variante",
+        "a_la_place_de" to "à la place de {0}",
+        "pq_variation" to "{0} remplace {1} pour {2} cycles : varier les compléments relance la progression, les mouvements visés restent les mêmes.",
     )
 }

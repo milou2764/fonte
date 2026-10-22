@@ -136,7 +136,7 @@ object Principles {
             )
         ),
         Principle(
-            "variation", PrincipleGroup.ORGANISATION, PrincipleStatus.PARTIEL, listOf(
+            "variation", PrincipleGroup.ORGANISATION, PrincipleStatus.APPLIQUE, listOf(
                 Reference("Fonseca RM et al.", 2014, "Changes in exercises are more effective than in loading schemes to improve muscle strength",
                     "J Strength Cond Res 28(11):3085-3092", pmid = "24832974"),
                 KRAEMER_2004

@@ -109,7 +109,10 @@ fun SessionScreen(
     val rested = remember(program) { program?.let { Repo.restedPick(it) } }
     // Le jour retenu pour la séance, sinon celui qui suit le dernier jour fait.
     val day = remember(dayId, program) {
-        (dayId?.let { Repo.programDay(it) } ?: program?.let { Repo.suggestedProgramDay(it) })?.inPhase(phase, comeback?.factor ?: 1.0)
+        (dayId?.let { Repo.programDay(it) } ?: program?.let { Repo.suggestedProgramDay(it) })
+            ?.inPhase(phase, comeback?.factor ?: 1.0)
+            // Les compléments tournent d'un bloc de cycles à l'autre (principe de variation).
+            ?.let { d -> program?.takeIf { it.periodized }?.let { Repo.rotatedDay(d, it, cycle) } ?: d }
     }
     // Après une décharge, les mouvements en % dont la référence date d'avant : à retester.
     val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
@@ -666,6 +669,7 @@ private fun PrescriptionCard(
                 )
                 // L'étiquette mène au principe qui l'explique.
                 val tagPrinciple = when {
+                    item.rotatedFrom != null && item.phase == Phase.FORCE -> "variation"
                     item.phase == Phase.REPRISE -> "reversibilite"
                     item.isRemedy && item.phase != Phase.AFFUTAGE -> "points_faibles"
                     item.phase == Phase.AFFUTAGE -> "affutage"
@@ -676,7 +680,12 @@ private fun PrescriptionCard(
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onPrinciple(tagPrinciple) }
                     .padding(horizontal = 4.dp, vertical = 2.dp)
-                if (item.isRemedy && item.phase != Phase.AFFUTAGE && item.phase != Phase.REPRISE) Text(
+                if (item.rotatedFrom != null && item.phase == Phase.FORCE) Text(
+                    S.t("variante"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = tagModifier
+                ) else if (item.isRemedy && item.phase != Phase.AFFUTAGE && item.phase != Phase.REPRISE) Text(
                     S.t("remede"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.tertiary,
@@ -686,6 +695,13 @@ private fun PrescriptionCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = tagModifier
+                )
+            }
+            item.rotatedFrom?.let {
+                Text(
+                    S.f("a_la_place_de", it),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Spacer(Modifier.height(4.dp))

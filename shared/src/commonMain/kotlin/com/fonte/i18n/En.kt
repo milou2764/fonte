@@ -1411,7 +1411,7 @@ object En {
         "princ_variation_t" to "Variation",
         "princ_variation_r" to "Change the stimulus to avoid plateaus, without losing specificity.",
         "princ_variation_x" to "Repeating exactly the same session eventually stops working and always loads the same joints. Varying exercises, rep ranges or loads restarts progress: Fonseca (2014) got more strength by varying exercises than by varying loads alone. Variation must stay close to the target lift: change the variant, not the sport.",
-        "princ_variation_f" to "Light and medium days do not repeat the same accessories, and the deadlift gives way to a variant on the light day. Remedies after a failure bring in targeted variants (pauses, negatives, partials). Not done yet: rotating accessories from one cycle to the next.",
+        "princ_variation_f" to "Accessories rotate every 2 cycles: another exercise for the same muscle takes over, then the original comes back (two variants at most). Target lifts, goals and remedies never change. Light and medium days don't repeat the same accessories, and the deadlift gives way to a variant on the light day.",
         "princ_decharge_t" to "Deload",
         "princ_decharge_r" to "Lighten up regularly to let fatigue clear.",
         "princ_decharge_x" to "Fatigue builds faster than it fades: after a few weeks, it hides progress. A lighter week (fewer sets, lighter loads) clears it without losing strength. The coaches consulted by Bell (2023) most often place it every 4 to 8 weeks, or earlier when performance stalls and fatigue sets in.",
@@ -1565,5 +1565,8 @@ object En {
         "barre_seule" to "Empty bar (20 kg)",
         "moins_30_s" to "−30 s",
         "plus_30_s" to "+30 s",
+        "variante" to "variant",
+        "a_la_place_de" to "instead of {0}",
+        "pq_variation" to "{0} replaces {1} for {2} cycles: varying accessories restarts progress, the target lifts stay the same.",
     )
 }
