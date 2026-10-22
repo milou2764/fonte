@@ -1546,6 +1546,10 @@ object Repo {
     private fun systemLoad(exerciseId: Long, added: Double, bodyweightIds: Set<Long>, bodyWeight: Double?): Double =
         if (exerciseId in bodyweightIds && bodyWeight != null) added + bodyWeight else added
 
+    /** Les dernières séances sur un exercice, hors la séance [exceptSession] (celle en cours). */
+    fun exerciseHistory(exerciseId: Long, exceptSession: Long): List<HistoryDay> =
+        ExerciseHistory.summarize(exerciseSets(exerciseId).filter { it.sessionId != exceptSession })
+
     /** La courbe de progression d'un objectif sur les six derniers mois, s'il y a de quoi la tracer. */
     fun goalCurve(goal: ExerciseGoal): GoalCurve? {
         val since = localToday().minusDays(GOAL_CURVE_DAYS).toString()

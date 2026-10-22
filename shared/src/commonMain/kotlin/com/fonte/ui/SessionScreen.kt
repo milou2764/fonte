@@ -48,6 +48,7 @@ import com.fonte.data.Phase
 import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
+import com.fonte.data.HistoryDay
 import com.fonte.data.OverloadCheck
 import com.fonte.data.Rir
 import com.fonte.data.Taper
@@ -138,6 +139,10 @@ fun SessionScreen(
     // Replié à l'ouverture : les exercices du jour restent visibles ; un appui le déplie.
     var warmupExpanded by remember(sessionId) { mutableStateOf(false) }
     val exercises = remember(sets) { Repo.groupByExercise(sets) }
+    // Les dernières séances de chaque exercice du jour, hors celle-ci.
+    val histories = remember(day) {
+        day?.items?.associate { it.exerciseId to Repo.exerciseHistory(it.exerciseId, sessionId) }.orEmpty()
+    }
     // La surcharge progressive, mouvement par mouvement : la référence a-t-elle monté ?
     val overload = remember(sets) { Repo.overloadChecks(sessionId) }
     // Force de référence par exercice de la séance, pour lire chaque charge en % du 1RM.
@@ -386,6 +391,7 @@ fun SessionScreen(
                         bodyweight = item.exerciseId in bodyweightIds,
                         lastSet = lastSet?.takeIf { it.exerciseId == item.exerciseId },
                         onRir = { rir -> lastSet?.let { Repo.setRir(it.id, rir); reload() } },
+                        history = histories[item.exerciseId].orEmpty(),
                         onPrinciple = onPrinciple,
                         onLog = { logPrescribed(item, done) },
                         onToggle = { expanded = if (item.id in expanded) expanded - item.id else expanded + item.id },
@@ -600,6 +606,8 @@ private fun PrescriptionCard(
     /** La dernière série de la séance, quand elle est sur cet exercice : sa marge se note ici. */
     lastSet: SetEntry?,
     onRir: (Int?) -> Unit,
+    /** Les dernières séances sur cet exercice, pour savoir où l'on en était. */
+    history: List<HistoryDay>,
     onPrinciple: (String) -> Unit,
     onLog: () -> Unit,
     onToggle: () -> Unit,
@@ -730,6 +738,22 @@ private fun PrescriptionCard(
                         intensity = charge.intensityLabel(ref),
                         onRepeat = { onRepeat(charge) },
                         onRemove = { onRemove(charge) }
+                    )
+                }
+            }
+
+            if (history.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    S.t("dernieres_seances"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                history.forEach { h ->
+                    Text(
+                        "${shortDate(h.day)} · ${h.summary}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

@@ -1560,5 +1560,6 @@ object Fr {
         "courbe_reps" to "MEILLEURES RÉPÉTITIONS PAR SÉANCE",
         "courbe_force" to "1RM ESTIMÉ PAR SÉANCE (KG)",
         "courbe_objectif" to "objectif {0}",
+        "dernieres_seances" to "DERNIÈRES SÉANCES",
     )
 }

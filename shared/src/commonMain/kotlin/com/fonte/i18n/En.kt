@@ -1560,5 +1560,6 @@ object En {
         "courbe_reps" to "BEST REPS PER SESSION",
         "courbe_force" to "ESTIMATED 1RM PER SESSION (KG)",
         "courbe_objectif" to "goal {0}",
+        "dernieres_seances" to "LAST SESSIONS",
     )
 }
