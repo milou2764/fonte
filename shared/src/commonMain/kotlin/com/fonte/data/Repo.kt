@@ -738,6 +738,16 @@ object Repo {
 
     // ------------------------------------------------------------------- suivi
 
+    /** Les 7 derniers jours en nutrition, aujourd'hui compris, du plus ancien au plus récent. */
+    fun nutritionWeek(): List<NutritionDay> {
+        val today = localToday()
+        return (6 downTo 0).map { back ->
+            val day = today.minusDays(back.toLong()).toString()
+            val totals = dayTotals(day)
+            NutritionDay(day, totals.calories, totals.protein)
+        }
+    }
+
     fun dayTotals(day: String): DayTotals {
         var calories = 0.0
         var protein = 0.0

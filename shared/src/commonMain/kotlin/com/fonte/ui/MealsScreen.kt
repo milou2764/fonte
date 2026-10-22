@@ -48,6 +48,12 @@ import com.fonte.data.Meal
 import com.fonte.data.MealEntry
 import com.fonte.data.MealUnit
 import com.fonte.data.Repo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import kotlinx.datetime.isoDayNumber
+import com.fonte.data.KcalStatus
+import com.fonte.data.WeekNutrition
+import com.fonte.data.NutritionDay
 import com.fonte.platform.toast
 import com.fonte.data.fmtAmount
 import com.fonte.data.fmtInt
@@ -73,11 +79,14 @@ fun MealsScreen(
     var meals by remember { mutableStateOf(Repo.mealsByUsage()) }
     var entries by remember { mutableStateOf(Repo.mealEntries(today)) }
     var menuFor by remember { mutableStateOf<Meal?>(null) }
+    var week by remember { mutableStateOf(Repo.nutritionWeek()) }
+    val profile = remember { Repo.profile() }
     var query by remember { mutableStateOf("") }
 
     fun reload() {
         meals = Repo.mealsByUsage()
         entries = Repo.mealEntries(today)
+        week = Repo.nutritionWeek()
     }
 
     fun log(meal: Meal) {
@@ -157,6 +166,7 @@ fun MealsScreen(
                         mealCount = entries.size, missingMacros = missingMacros
                     )
                 }
+                item(key = "week") { WeekCard(week, profile.calorieGoal, profile.proteinGoal) }
 
                 if (entries.isNotEmpty()) {
                     item(key = "today-label") { SectionHeading(S.t("mange_aujourd_hui"), modifier = Modifier.padding(top = 8.dp)) }
@@ -482,4 +492,63 @@ fun MealAmountScreen(mealId: Long, onBack: () -> Unit, onPicked: () -> Unit) {
             onPicked()
         }
     )
+}
+
+/**
+ * Les 7 derniers jours : une barre de calories par jour face à la cible (la bande),
+ * teintée selon qu'elle tombe dedans, en dessous ou au-dessus ; puis la moyenne des
+ * jours suivis et les jours où les protéines sont atteintes.
+ */
+@Composable
+private fun WeekCard(days: List<NutritionDay>, kcalGoal: Int?, proteinGoal: Double?) {
+    val top = maxOf(days.maxOf { it.calories }, ((kcalGoal ?: 0) * 1.25).toInt(), 1)
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(S.t("semaine_titre"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                days.forEach { d ->
+                    val color = when (WeekNutrition.status(d.calories, kcalGoal)) {
+                        KcalStatus.CIBLE -> MaterialTheme.colorScheme.secondary
+                        KcalStatus.DESSOUS -> MaterialTheme.colorScheme.tertiary
+                        KcalStatus.DESSUS -> MaterialTheme.colorScheme.error
+                        KcalStatus.VIDE -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    }
+                    val fraction = if (d.calories <= 0) 0.04f else (d.calories.toFloat() / top).coerceIn(0.04f, 1f)
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight(fraction)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                            .background(color)
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                days.forEach { d ->
+                    val initial = runCatching { kotlinx.datetime.LocalDate.parse(d.day).dayOfWeek.isoDayNumber }.getOrNull()
+                    Text(
+                        initial?.let { S.t("jour_initiale_$it") } ?: "",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                listOfNotNull(
+                    WeekNutrition.average(days)?.let { avg -> S.f("semaine_moyenne", fmtInt(avg)) + (kcalGoal?.let { S.f("semaine_cible", fmtInt(it)) } ?: "") },
+                    proteinGoal?.let { S.f("semaine_proteines", WeekNutrition.proteinDays(days, it)) }
+                ).joinToString(" · ").ifEmpty { S.t("semaine_vide") },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (kcalGoal != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(S.t("semaine_legende"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }

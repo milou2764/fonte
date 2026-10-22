@@ -1598,5 +1598,11 @@ object En {
         "profil_nutrition" to "Nutrition",
         "profil_reglages" to "Settings",
         "profil_seance" to "SESSION",
+        "semaine_titre" to "LAST 7 DAYS",
+        "semaine_moyenne" to "Average {0} kcal",
+        "semaine_cible" to " (target {0})",
+        "semaine_proteines" to "protein reached {0} days out of 7",
+        "semaine_vide" to "Nothing logged this week.",
+        "semaine_legende" to "Green: on target (± 10%) · blue: below · red: above",
     )
 }

@@ -1598,5 +1598,11 @@ object Fr {
         "profil_nutrition" to "Nutrition",
         "profil_reglages" to "Réglages",
         "profil_seance" to "SÉANCE",
+        "semaine_titre" to "7 DERNIERS JOURS",
+        "semaine_moyenne" to "Moyenne {0} kcal",
+        "semaine_cible" to " (cible {0})",
+        "semaine_proteines" to "protéines atteintes {0} jours sur 7",
+        "semaine_vide" to "Rien de noté cette semaine.",
+        "semaine_legende" to "Vert : dans la cible (± 10 %) · bleu : en dessous · rouge : au-dessus",
     )
 }
