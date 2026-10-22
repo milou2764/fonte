@@ -1594,5 +1594,9 @@ object En {
         "cue_overhead" to "head through the window",
         "cue_row" to "elbows back",
         "cue_push_up" to "push the floor away",
+        "profil_moi" to "Me",
+        "profil_nutrition" to "Nutrition",
+        "profil_reglages" to "Settings",
+        "profil_seance" to "SESSION",
     )
 }

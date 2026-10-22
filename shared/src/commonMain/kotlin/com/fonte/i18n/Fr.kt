@@ -1594,5 +1594,9 @@ object Fr {
         "cue_overhead" to "la tête passe sous la barre",
         "cue_row" to "coudes vers l'arrière",
         "cue_push_up" to "repousse le sol",
+        "profil_moi" to "Moi",
+        "profil_nutrition" to "Nutrition",
+        "profil_reglages" to "Réglages",
+        "profil_seance" to "SÉANCE",
     )
 }

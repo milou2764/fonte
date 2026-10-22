@@ -71,7 +71,9 @@ private data class HomeState(
     /** « 2 étapes sur 5 · prochaine : Ton programme », ou null quand c'est fini ou masqué. */
     val startLabel: String? = null,
     /** « 76 kg vers le 23 octobre 2026 (−3,1 kg) », si un poids est visé. */
-    val arrivalLabel: String? = null
+    val arrivalLabel: String? = null,
+    /** Faux tant que les données ne sont pas lues : on n'affiche pas de cartes vides trompeuses. */
+    val loaded: Boolean = false
 )
 
 /**
@@ -122,7 +124,8 @@ fun HomeScreen(
                 },
                 startLabel = Repo.onboarding().takeIf { !it.complete && !Repo.profile().onboardingDismissed }
                     ?.let { S.f("prochaine", it.label, it.next?.step?.title?.lowercase()) },
-                arrivalLabel = Repo.goalWeightArrival()?.label
+                arrivalLabel = Repo.goalWeightArrival()?.label,
+                loaded = true
             )
         }
     }
@@ -143,6 +146,9 @@ fun HomeScreen(
         )
 
         Spacer(Modifier.height(18.dp))
+        // Pendant la lecture (une fraction de seconde), rien plutôt que « séance libre » et
+        // « aucune pesée » qui laissent croire les données perdues.
+        if (!state.loaded) return@Column
         state.startLabel?.let { label ->
             ActionTile(
                 icon = Res.drawable.ic_target,
