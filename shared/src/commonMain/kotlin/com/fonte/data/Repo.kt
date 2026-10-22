@@ -26,6 +26,19 @@ object Repo {
         val connection = BundledSQLiteDriver().open(databasePath(Schema.NAME))
         db = Db(connection, Lock())
         Schema.open(db)
+        purgeEmptySessions()
+    }
+
+    /**
+     * Supprime les séances des jours passés restées sans aucune série : ouvertes puis
+     * quittées sans rien saisir (ou l'app fermée avant). Elles encombraient le carnet.
+     * Celle d'aujourd'hui reste : elle peut être en cours.
+     */
+    fun purgeEmptySessions() {
+        db.execSQL(
+            "DELETE FROM session WHERE day < ? AND NOT EXISTS (SELECT 1 FROM set_entry e WHERE e.session_id = session.id)",
+            arrayOf(localToday().toString())
+        )
     }
 
     /**
