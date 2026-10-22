@@ -50,6 +50,7 @@ import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
 import com.fonte.data.HistoryDay
 import com.fonte.data.OverloadCheck
+import com.fonte.data.Plates
 import com.fonte.data.Rir
 import com.fonte.data.Taper
 import com.fonte.data.SessionReasons
@@ -117,6 +118,7 @@ fun SessionScreen(
     val taper = remember { Repo.taperAttempt() }
     var whyExpanded by remember { mutableStateOf(false) }
     val bodyweightIds = remember { Repo.bodyweightExerciseIds() }
+    val barbellIds = remember { Repo.barbellExerciseIds() }
     // L'échauffement du jour : replié une fois fait, ou dès que la séance a commencé.
     val warmup = remember(day) { day?.let { d -> Warmup.forDay(d, Repo.exercisesByUsage().associateBy { it.id }) }.orEmpty() }
     var warmupDone by remember(sessionId) { mutableStateOf(setOf<String>()) }
@@ -389,6 +391,7 @@ fun SessionScreen(
                         expanded = item.id in expanded,
                         resting = resting?.takeIf { it.exerciseId == item.exerciseId },
                         bodyweight = item.exerciseId in bodyweightIds,
+                        barbell = item.exerciseId in barbellIds,
                         lastSet = lastSet?.takeIf { it.exerciseId == item.exerciseId },
                         onRir = { rir -> lastSet?.let { Repo.setRir(it.id, rir); reload() } },
                         history = histories[item.exerciseId].orEmpty(),
@@ -603,6 +606,8 @@ private fun PrescriptionCard(
     expanded: Boolean,
     resting: Resting?,
     bodyweight: Boolean,
+    /** Exercice à la barre : on affiche les disques à mettre de chaque côté. */
+    barbell: Boolean,
     /** La dernière série de la séance, quand elle est sur cet exercice : sa marge se note ici. */
     lastSet: SetEntry?,
     onRir: (Int?) -> Unit,
@@ -626,6 +631,8 @@ private fun PrescriptionCard(
         else -> S.t("charge_a_trouver") to S.t("charge_a_trouver_hint")
     }
     val nextIsMax = item.effectiveAmrap && done >= item.effectiveSets - 1 && !complete
+    // La charge affichée : celle de la série précédente, la prescrite, ou la suggérée.
+    val proposed = lastFree ?: item.resolvedWeight ?: item.suggestedFreeLoad
 
     Surface(
         color = if (complete) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainer,
@@ -695,6 +702,16 @@ private fun PrescriptionCard(
                 }
                 Spacer(Modifier.width(12.dp))
                 LogButton(onClick = onLog, complete = complete)
+            }
+            // À la barre : les disques de chaque côté, pour ne pas calculer entre deux séries.
+            val plates = if (barbell) proposed?.let { Plates.perSide(it) } else null
+            if (plates != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (plates.isEmpty()) S.t("barre_seule") else S.f("par_cote", Plates.label(plates)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
             Spacer(Modifier.height(8.dp))
             Text(

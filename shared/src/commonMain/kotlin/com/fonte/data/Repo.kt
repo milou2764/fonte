@@ -1538,6 +1538,11 @@ object Repo {
 
     fun isBodyweight(exerciseId: Long): Boolean = exerciseId in bodyweightExerciseIds()
 
+    /** Les exercices à la barre : c'est pour eux qu'on compte les disques. */
+    fun barbellExerciseIds(): Set<Long> =
+        db.rawQuery("SELECT id FROM exercise WHERE equipment = ?", arrayOf(Equipment.BARRE.name))
+            .use { it.mapAll { c -> c.getLong(0) } }.toSet()
+
     /**
      * Charge système d'une série : le lest plus le corps sur un exercice au poids du
      * corps, la charge seule sinon. C'est elle qu'Epley doit voir : 25 kg de lest sur

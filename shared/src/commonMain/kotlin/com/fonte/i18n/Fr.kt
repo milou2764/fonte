@@ -1561,5 +1561,7 @@ object Fr {
         "courbe_force" to "1RM ESTIMÉ PAR SÉANCE (KG)",
         "courbe_objectif" to "objectif {0}",
         "dernieres_seances" to "DERNIÈRES SÉANCES",
+        "par_cote" to "Par côté : {0} kg",
+        "barre_seule" to "Barre seule (20 kg)",
     )
 }

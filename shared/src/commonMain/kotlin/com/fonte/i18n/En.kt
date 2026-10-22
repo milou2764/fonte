@@ -1561,5 +1561,7 @@ object En {
         "courbe_force" to "ESTIMATED 1RM PER SESSION (KG)",
         "courbe_objectif" to "goal {0}",
         "dernieres_seances" to "LAST SESSIONS",
+        "par_cote" to "Per side: {0} kg",
+        "barre_seule" to "Empty bar (20 kg)",
     )
 }
