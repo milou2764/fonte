@@ -46,6 +46,8 @@ fun LogSetDialog(
     /** La série au max : les reps sont à renseigner, celles prévues ne sont qu'un départ. */
     atMax: Boolean,
     bodyweight: Boolean,
+    /** Exercice à la barre : les disques de chaque côté suivent la charge tapée. */
+    barbell: Boolean = false,
     /** Une tenue chronométrée : les « répétitions » sont des secondes. */
     timed: Boolean,
     onDismiss: () -> Unit,
@@ -69,6 +71,12 @@ fun LogSetDialog(
                     decimal = true,
                     onMinus = { weightText = fmtWeight((w ?: 0.0) - WEIGHT_STEP) },
                     onPlus = { weightText = fmtWeight((w ?: 0.0) + WEIGHT_STEP) }
+                )
+                // À la barre, les disques suivent la charge au fil des − / +.
+                val plates = if (barbell) w?.let { com.fonte.data.Plates.perSide(it) } else null
+                if (plates != null) Text(
+                    if (plates.isEmpty()) S.t("barre_seule") else S.f("par_cote", com.fonte.data.Plates.label(plates)),
+                    style = MaterialTheme.typography.bodyMedium
                 )
                 if (bodyweight) Text(
                     S.t("zero_poids_du_corps"),

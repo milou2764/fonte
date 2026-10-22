@@ -174,6 +174,7 @@ fun SessionScreen(
             reps = draft.item.effectiveReps,
             atMax = draft.atMax,
             bodyweight = draft.bodyweight,
+            barbell = draft.item.exerciseId in barbellIds,
             timed = draft.item.timed,
             onDismiss = { logging = null },
             onConfirm = { weight, reps ->
