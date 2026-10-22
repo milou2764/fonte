@@ -1399,7 +1399,7 @@ object Fr {
         "princ_individualisation_t" to "Individualisation",
         "princ_individualisation_r" to "Le même programme ne donne pas le même résultat chez tout le monde.",
         "princ_individualisation_x" to "À programme identique, les gains varient énormément d'une personne à l'autre : dans l'étude de Hubal (2005) sur 585 personnes, la force gagnée allait de 0 à plus de 250 %. Génétique, âge, niveau, sommeil, stress et alimentation expliquent ces écarts. Un bon programme part de repères généraux, puis s'ajuste à la réponse réelle de la personne.",
-        "princ_individualisation_f" to "Les charges sont calculées sur la force de référence de chacun, pas sur une table générique, et le niveau (débutant, intermédiaire, avancé) est estimé d'après les standards de force, le poids de corps et le sexe. Pas encore fait : ajuster le volume selon la vitesse de progression observée.",
+        "princ_individualisation_f" to "Les charges sont calculées sur ta propre force de référence, et le niveau (débutant, intermédiaire, avancé) est estimé d'après les standards de force, le poids de corps et le sexe. Fonte regarde aussi ta réponse : quand un mouvement visé ne progresse plus depuis 2 cycles, les compléments des jours où il est travaillé gagnent une série. Pas pendant un affûtage, une reprise ou une décharge.",
         "princ_reversibilite_t" to "Réversibilité",
         "princ_reversibilite_r" to "Ce qui n'est plus entraîné se perd, plus ou moins vite.",
         "princ_reversibilite_x" to "À l'arrêt, les adaptations régressent. La force tient assez bien quelques semaines, puis baisse, d'autant plus vite qu'on était entraîné (Bosquet 2013). Le muscle et surtout l'endurance se perdent plus vite. La reprise est en revanche plus rapide que la première construction, et une petite dose d'entraînement (une séance par semaine, peu de séries mais lourdes) suffit à maintenir l'essentiel.",
@@ -1583,5 +1583,6 @@ object Fr {
         "jour_initiale_5" to "V",
         "jour_initiale_6" to "S",
         "jour_initiale_7" to "D",
+        "pq_individualisation" to "{0} ne progresse plus depuis {1} cycles : les compléments du jour gagnent une série. Ta réponse dit que la dose ne suffit pas.",
     )
 }

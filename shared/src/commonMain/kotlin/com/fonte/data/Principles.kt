@@ -103,7 +103,7 @@ object Principles {
             )
         ),
         Principle(
-            "individualisation", PrincipleGroup.FONDAMENTAUX, PrincipleStatus.PARTIEL, listOf(
+            "individualisation", PrincipleGroup.FONDAMENTAUX, PrincipleStatus.APPLIQUE, listOf(
                 Reference("Hubal MJ et al.", 2005, "Variability in muscle size and strength gain after unilateral resistance training",
                     "Med Sci Sports Exerc 37(6):964-972", pmid = "15947721"),
                 Reference("Mann TN et al.", 2014,

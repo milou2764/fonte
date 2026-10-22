@@ -1578,6 +1578,25 @@ object Repo {
         return Variation.rotate(day, cycle, goalIds, alternatives, ::strengthRef)
     }
 
+    /**
+     * Les mouvements visés du programme (en % du 1RM) dont la référence n'a pas monté
+     * depuis le début du cycle d'il y a [Individualization.STALL_CYCLES] cycles.
+     */
+    fun stalledLifts(program: Program): Set<Long> {
+        if (!program.periodized || program.days.isEmpty()) return emptySet()
+        val cycle = cycleIndex(program)
+        if (cycle < Individualization.STALL_CYCLES) return emptySet()
+        val since = programSessionStarts(program.id).getOrNull((cycle - Individualization.STALL_CYCLES) * program.days.size)
+            ?: return emptySet()
+        val then = strengthRefs(before = since)
+        val now = strengthRefs()
+        return program.days.flatMap { it.items }
+            .filter { it.loadKind == LoadKind.POURCENT }
+            .map { it.exerciseId }
+            .filter { Individualization.stalled(then[it]?.weight, now[it]?.weight) }
+            .toSet()
+    }
+
     /** Les dernières séances sur un exercice, hors la séance [exceptSession] (celle en cours). */
     fun exerciseHistory(exerciseId: Long, exceptSession: Long): List<HistoryDay> =
         ExerciseHistory.summarize(exerciseSets(exerciseId).filter { it.sessionId != exceptSession })

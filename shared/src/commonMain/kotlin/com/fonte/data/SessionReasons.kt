@@ -110,6 +110,11 @@ object SessionReasons {
                 )
             }
 
+        // Individualisation : un mouvement visé stagne, les compléments gagnent une série.
+        items.firstOrNull { it.boostedFor != null }?.let { item ->
+            add(SessionReason("individualisation", S.f("pq_individualisation", item.boostedFor!!, Individualization.STALL_CYCLES)))
+        }
+
         // Variation : un complément remplacé par une variante pour ce bloc de cycles.
         items.firstOrNull { it.rotatedFrom != null }?.let { item ->
             add(SessionReason("variation", S.f("pq_variation", item.exerciseName, item.rotatedFrom!!, Variation.CYCLES_PER_VARIANT)))

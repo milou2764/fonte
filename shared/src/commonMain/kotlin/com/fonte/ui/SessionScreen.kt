@@ -49,6 +49,7 @@ import com.fonte.data.ProgramDay
 import com.fonte.data.ProgramItem
 import com.fonte.data.Repo
 import com.fonte.data.HistoryDay
+import com.fonte.data.Individualization
 import com.fonte.data.OverloadCheck
 import com.fonte.data.Plates
 import com.fonte.data.Rir
@@ -113,6 +114,8 @@ fun SessionScreen(
             ?.inPhase(phase, comeback?.factor ?: 1.0)
             // Les compléments tournent d'un bloc de cycles à l'autre (principe de variation).
             ?.let { d -> program?.takeIf { it.periodized }?.let { Repo.rotatedDay(d, it, cycle) } ?: d }
+            // Un mouvement visé qui stagne depuis deux cycles : une série de plus aux compléments.
+            ?.let { d -> program?.let { Individualization.boost(d, Repo.stalledLifts(it), phase) } ?: d }
     }
     // Après une décharge, les mouvements en % dont la référence date d'avant : à retester.
     val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
@@ -256,9 +259,10 @@ fun SessionScreen(
             // qui peut glisser quand l'app n'a pas le droit aux alarmes exactes.
             if (restEnd != null && !rang && now >= restEnd) {
                 rang = true
-                // Pause du podcast seulement à la fin réelle de la récup : rouvrir la
-                // séance une heure plus tard ne doit pas couper ce qu'on écoute.
-                RestTimer.finish(lastSet?.exerciseName ?: "", pauseMedia && now - restEnd < 30_000)
+                // On ne sonne (et ne coupe le podcast) qu'à la fin réelle de la récup :
+                // rouvrir la séance une heure plus tard ne doit ni sonner ni couper le son.
+                if (now - restEnd < 30_000) RestTimer.finish(lastSet?.exerciseName ?: "", pauseMedia)
+                else RestTimer.cancel()
             }
             delay(1000)
         }

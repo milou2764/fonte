@@ -563,7 +563,9 @@ data class ProgramItem(
     /** En reprise, la part des charges habituelles (0,7 à 1). */
     val returnFactor: Double = 1.0,
     /** Variante du cycle : le nom du complément d'origine qu'elle remplace. */
-    val rotatedFrom: String? = null
+    val rotatedFrom: String? = null,
+    /** Une série ajoutée parce que ce mouvement visé stagne : son nom. */
+    val boostedFor: String? = null
 ) {
     fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramItem = copy(phase = phase, returnFactor = returnFactor)
 

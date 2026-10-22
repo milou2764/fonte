@@ -1399,7 +1399,7 @@ object En {
         "princ_individualisation_t" to "Individualisation",
         "princ_individualisation_r" to "The same program does not give everyone the same result.",
         "princ_individualisation_x" to "On an identical program, gains vary enormously between people: in Hubal's study (2005) of 585 people, strength gains ranged from 0 to over 250%. Genetics, age, training level, sleep, stress and diet explain these gaps. A good program starts from general guidelines, then adjusts to how the person actually responds.",
-        "princ_individualisation_f" to "Loads are computed from each person's reference strength, not from a generic table, and the level (beginner, intermediate, advanced) is estimated from strength standards, body weight and sex. Not done yet: adjusting volume to the observed rate of progress.",
+        "princ_individualisation_f" to "Loads are computed from your own reference strength, and the level (beginner, intermediate, advanced) is estimated from strength standards, body weight and sex. Fonte also looks at your response: when a target lift hasn't progressed for 2 cycles, the accessories on its days get one more set. Not during a taper, a comeback or a deload.",
         "princ_reversibilite_t" to "Reversibility",
         "princ_reversibilite_r" to "What is no longer trained is lost, at different speeds.",
         "princ_reversibilite_x" to "When training stops, adaptations regress. Strength holds up fairly well for a few weeks, then declines, faster in well-trained people (Bosquet 2013). Muscle, and endurance even more so, are lost faster. Regaining them is quicker than building them the first time, and a small dose of training (one session a week, few but heavy sets) is enough to keep most of it.",
@@ -1583,5 +1583,6 @@ object En {
         "jour_initiale_5" to "F",
         "jour_initiale_6" to "S",
         "jour_initiale_7" to "S",
+        "pq_individualisation" to "{0} hasn't progressed for {1} cycles: today's accessories get one more set. Your response says the dose isn't enough.",
     )
 }
