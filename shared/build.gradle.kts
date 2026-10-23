@@ -15,7 +15,9 @@ plugins {
 kotlin {
     androidLibrary {
         namespace = "com.fonte.shared"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 26
         // L'icône de notification est une ressource Android classique.
         androidResources.enable = true

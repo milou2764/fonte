@@ -6,12 +6,12 @@ plugins {
 android {
     namespace = "com.fonte"
     compileSdk = 37
-    compileSdkMinor = 0
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.fonte"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
         resValue("string", "app_name", "Fonte")
