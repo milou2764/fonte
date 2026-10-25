@@ -766,20 +766,6 @@ data class ProgramDay(
     fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramDay = copy(items = items.map { it.inPhase(phase, returnFactor) })
 }
 
-/**
- * La décharge : on coupe le volume, pas la barre. La moitié des séries, les mêmes reps,
- * une charge à peine allégée (−10 %) et pas de série au max : l'effort retombe (bien
- * plus de reps en réserve) sans perdre le geste lourd. C'est ce que décrit le consensus
- * de Bell 2023 : le volume et la proximité de l'échec baissent d'abord, la charge peu.
- * À × 0,7, un 5 × 3 à 85 % devenait 4 × 3 à 60 % : un échauffement, sans intérêt.
- */
-object Deload {
-    const val LOAD = 0.9
-
-    /** La moitié des séries, arrondie au-dessus. */
-    fun sets(sets: Int): Int = maxOf(1, (sets + 1) / 2)
-}
-
 /** Sous ce pourcentage, pas de série au max : la charge ne dit plus rien de la force. */
 const val AMRAP_MIN_PERCENT = 70.0
 

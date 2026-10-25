@@ -25,6 +25,8 @@ object SessionReasons {
         taperDaysLeft: Long?,
         /** La reprise en cours après une pause, s'il y en a une. */
         comeback: Comeback? = null,
+        /** La décharge prévue à ce cycle, sautée après deux semaines légères. */
+        skippedDeload: SkippedDeload? = null,
         /** Le jour lourd proposé après une courte pause, quand c'est celui du jour. */
         rested: RestedPick? = null,
         /** Séries difficiles des 7 jours passés par muscle, aujourd'hui exclu. */
@@ -84,6 +86,9 @@ object SessionReasons {
         if (program.periodized && phase != Phase.AFFUTAGE) {
             val id = if (phase == Phase.DECHARGE) "decharge" else "periodisation"
             add(SessionReason(id, S.f("pq_phase", cycle + 1, phase.label, phase.detail)))
+        }
+        if (skippedDeload != null) {
+            add(SessionReason("decharge", S.f("pq_decharge_sautee", skippedDeload.sessions, skippedDeload.expected, Deload.WINDOW_DAYS, S.p("seances", skippedDeload.sessions))))
         }
 
         // Fréquence : un mouvement visé revient plusieurs fois dans le cycle.

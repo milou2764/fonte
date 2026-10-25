@@ -136,6 +136,7 @@ fun SessionScreen(
             day = day, program = program, cycle = cycle, phase = phase,
             taper = taper, taperDaysLeft = taper?.let { Taper.daysLeft(today(), it.day) },
             comeback = comeback,
+            skippedDeload = Repo.skippedDeload(program),
             rested = rested?.takeIf { it.day.id == day.id },
             weekSets = Repo.hardSetsByMuscle(today().minusDays(7).toString(), today().minusDays(1).toString())
                 .associate { it.muscle to it.sets },

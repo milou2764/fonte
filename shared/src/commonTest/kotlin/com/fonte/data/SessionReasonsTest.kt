@@ -56,6 +56,17 @@ class SessionReasonsTest {
     }
 
     @Test
+    fun `a skipped deload says why`() {
+        val reasons = SessionReasons.build(
+            day = day(squat), program = program(true), cycle = 3, phase = Phase.FORCE,
+            taper = null, taperDaysLeft = null, skippedDeload = SkippedDeload(3, 8),
+            goalIds = setOf(1), hasWarmup = true, nameOf = { "Exo $it" }
+        )
+        val text = reasons.first { it.principleId == "decharge" }.text
+        assertTrue("3 séances" in text && "8" in text && "14" in text, text)
+    }
+
+    @Test
     fun `a remedy names the failure and the target lift`() {
         val reason = build(day(squat, remedy)).first { it.principleId == "points_faibles" }
         assertTrue("Exo 9" in reason.text, reason.text)

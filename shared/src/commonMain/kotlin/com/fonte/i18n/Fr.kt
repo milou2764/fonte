@@ -1415,7 +1415,7 @@ object Fr {
         "princ_decharge_t" to "Décharge",
         "princ_decharge_r" to "Alléger régulièrement pour laisser la fatigue s'évacuer.",
         "princ_decharge_x" to "La fatigue s'accumule plus vite qu'elle ne disparaît : au bout de quelques semaines, elle masque les progrès. Une semaine allégée (moins de séries, plus de reps en réserve) la dissipe sans perdre de force. Les entraîneurs consultés par Bell (2023) la placent le plus souvent toutes les 4 à 8 semaines, ou plus tôt quand les performances stagnent et que la fatigue s'installe.",
-        "princ_decharge_f" to "Les programmes générés placent une décharge après chaque bloc de trois cycles : moitié moins de séries, mêmes reps, charges à 90 % et pas de série au max. Comme dans le consensus de Bell (2023), c'est le volume qui baisse, pas la barre : l'effort retombe sans perdre le geste lourd. Elle précède le retest de force. Pas encore fait : proposer une décharge quand les échecs s'enchaînent.",
+        "princ_decharge_f" to "Les programmes générés placent une décharge après chaque bloc de trois cycles : moitié moins de séries, mêmes reps, charges à 90 % et pas de série au max. Comme dans le consensus de Bell (2023), c'est le volume qui baisse, pas la barre : l'effort retombe sans perdre le geste lourd. Elle précède le retest de force. Elle saute quand les deux semaines d'avant ont été légères (moins de la moitié des séances prévues) : la fatigue qu'elle devait dissiper n'est plus là. Pas encore fait : proposer une décharge quand les échecs s'enchaînent.",
         "princ_affutage_t" to "Affûtage",
         "princ_affutage_r" to "Réduire le volume avant une tentative pour arriver frais.",
         "princ_affutage_x" to "Avant une compétition ou un record, on réduit nettement le volume (de 40 à 60 %) pendant une à deux semaines en gardant l'intensité : la fatigue disparaît plus vite que la forme, et la performance culmine. La méta-analyse de Bosquet (2007) montre que c'est la baisse du volume, et non celle de l'intensité ou de la fréquence, qui produit ce gain.",
@@ -1607,5 +1607,6 @@ object Fr {
         "widget_pas_commencee" to "Pas encore commencée",
         "widget_a_faire" to "{0} séries à faire",
         "widget_sans_programme" to "Aucun programme actif",
+        "pq_decharge_sautee" to "Une décharge était prévue à ce cycle, mais tu as fait {0} {3} sur les {2} derniers jours, moins de la moitié des {1} prévues : la fatigue a déjà eu le temps de retomber. Elle compte comme faite, place à la suite du programme.",
     )
 }

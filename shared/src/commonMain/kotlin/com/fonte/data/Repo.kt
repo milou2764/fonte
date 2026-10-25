@@ -1846,8 +1846,24 @@ object Repo {
         comeback() != null -> Phase.REPRISE
         // Une tentative de record prévue dans la semaine prime sur la phase du cycle.
         taperAttempt() != null -> Phase.AFFUTAGE
-        program.periodized -> Coach.phaseFor(cycleIndex(program))
+        // Une décharge qui saute laisse place à la phase du cycle suivant.
+        program.periodized -> cycleIndex(program).let { if (skippedDeload(program) != null) Coach.phaseFor(it + 1) else Coach.phaseFor(it) }
         else -> Phase.FORCE
+    }
+
+    /**
+     * La décharge du cycle en cours, quand elle saute parce que les deux semaines
+     * d'avant ont été légères. Jugée au début du cycle de décharge (sa première séance,
+     * ou aujourd'hui avant elle) : la décision ne change pas en cours de cycle.
+     */
+    fun skippedDeload(program: Program): SkippedDeload? {
+        if (!program.periodized) return null
+        val cycle = cycleIndex(program)
+        if (Coach.phaseFor(cycle) != Phase.DECHARGE) return null
+        val today = localToday()
+        val anchor = programSessionDays(program.id).map { LocalDate.parse(it) }.filter { it < today }.sorted()
+            .getOrNull(cycle * program.days.size) ?: today
+        return Deload.skipped(pastTrainingDays(), anchor, program.days.size)
     }
 
     /**
