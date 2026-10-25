@@ -368,12 +368,17 @@ object Coach {
         fun assistance(members: List<Prilepin.PlanExercise>, rest: Int, already: List<PlanItem>, slot: Int): List<PlanItem> {
             val taken = (mainIds + already.map { it.exercise.id }).toMutableSet()
             val picked = mutableListOf<Prilepin.PlanExercise>()
+            // Une variante au plus par mouvement : pas de couché avec pause puis prise serrée.
+            val lifts = already.mapNotNull { Variation.liftOf(it.exercise.key) }.toMutableSet()
             members.forEach { main ->
-                val candidates = assistanceFor(main).filter { it.id !in taken }
+                val candidates = assistanceFor(main).filter { it.id !in taken && Variation.liftOf(it.key) !in lifts }
                 val rows = candidates.filter { isRow(it.key) }
                 val chosen = if (isPull(main.key) && rows.isNotEmpty()) rows.getOrNull(slot) ?: rows.first()
                 else candidates.getOrNull(slot) ?: candidates.firstOrNull()
-                if (chosen != null && taken.add(chosen.id)) picked += chosen
+                if (chosen != null && taken.add(chosen.id)) {
+                    picked += chosen
+                    Variation.liftOf(chosen.key)?.let { lifts += it }
+                }
             }
             return picked.map { PlanItem(it, sets = ASSIST_SETS, reps = ASSIST_REPS, percent = null, restSeconds = rest, amrap = false) }
         }
@@ -420,6 +425,9 @@ object Coach {
                 .distinctBy { it.id }
                 .filter { c -> c.id !in mainIds && items.none { it.exercise.id == c.id } }
             for (candidate in pool) {
+                // Une variante au plus par mouvement dans la journée.
+                val lift = Variation.liftOf(candidate.key)
+                if (lift != null && items.any { Variation.liftOf(it.exercise.key) == lift }) continue
                 val extra = PlanItem(candidate, ASSIST_SETS, ASSIST_REPS, null, rest, amrap = false)
                 val next = day.copy(items = items + extra)
                 // On s'arrête quand ajouter dépasserait la cible de plus qu'on n'y manque.

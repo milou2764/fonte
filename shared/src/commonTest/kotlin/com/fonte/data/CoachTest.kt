@@ -157,6 +157,24 @@ class CoachTest {
     }
 
     @Test
+    fun `a filled day takes one bench variant, not two`() {
+        val benchMain = Prilepin.PlanExercise(1, "Développé couché", Muscle.PECTORAUX, key = Catalogue.BENCH_PRESS)
+        val paused = Prilepin.PlanExercise(36, "Couché avec pause", Muscle.PECTORAUX, key = Catalogue.PAUSED_BENCH_PRESS)
+        val closeGrip = Prilepin.PlanExercise(37, "Couché prise serrée", Muscle.TRICEPS, key = Catalogue.CLOSE_GRIP_BENCH_PRESS)
+        val pushdown = Prilepin.PlanExercise(24, "Extension triceps", Muscle.TRICEPS, key = Catalogue.TRICEPS_PUSHDOWN)
+        val raise = Prilepin.PlanExercise(26, "Élévations latérales", Muscle.EPAULES, key = Catalogue.LATERAL_RAISE)
+        val plan = Coach.plan(
+            StrengthLevel.INTERMEDIAIRE, listOf(benchMain), targetMinutes = 60,
+            fallbackFor = { listOf(pushdown, raise) }
+        ) { listOf(paused, closeGrip) }
+        assertTrue(plan.days.isNotEmpty())
+        plan.days.forEach { day ->
+            val variants = day.items.count { Variation.liftOf(it.exercise.key) == Catalogue.BENCH_PRESS }
+            assertTrue(variants <= 1, day.items.map { it.exercise.name }.toString())
+        }
+    }
+
+    @Test
     fun `the default layout alternates legs, push, pull through the wave`() {
         val plan = Coach.plan(StrengthLevel.INTERMEDIAIRE, listOf(squat, bench, pull)) { emptyList() }
         assertEquals(9, plan.days.size)

@@ -79,4 +79,39 @@ object Variation {
         }
         return day.copy(items = items)
     }
+
+    /**
+     * Les variantes de chaque grand mouvement : le même geste, chargé lourd. Le couché
+     * suivi d'un couché avec pause puis d'un couché prise serrée, c'est trois fois la
+     * même fatigue : le dernier se fait sans application, et n'apporte plus rien.
+     */
+    val LIFT_VARIANTS: Map<String, List<String>> = mapOf(
+        Catalogue.BENCH_PRESS to listOf(
+            Catalogue.PAUSED_BENCH_PRESS, Catalogue.CLOSE_GRIP_BENCH_PRESS,
+            Catalogue.INCLINE_BENCH_PRESS, Catalogue.DUMBBELL_BENCH_PRESS
+        ),
+        Catalogue.SQUAT to listOf(Catalogue.PAUSED_SQUAT),
+        Catalogue.DEADLIFT to listOf(Catalogue.ROMANIAN_DEADLIFT, Catalogue.PAUSED_DEADLIFT, Catalogue.RACK_PULL),
+        Catalogue.PULL_UPS to listOf(Catalogue.PAUSED_PULL_UP, Catalogue.NEGATIVE_PULL_UP)
+    )
+
+    /** Le grand mouvement dont [key] est une variante, ou null. */
+    fun liftOf(key: String?): String? = LIFT_VARIANTS.entries.firstOrNull { key in it.value }?.key
+
+    /**
+     * Une variante au plus par mouvement dans la journée : les suivantes sautent. Un
+     * remède, un objectif ou une ligne chargée en % ne saute jamais, et compte comme
+     * la variante du jour ; sinon c'est la première dans l'ordre qui reste.
+     */
+    fun oneVariantPerLift(day: ProgramDay, goalIds: Set<Long>): ProgramDay {
+        val kept = day.items.filter { !droppable(it, goalIds) }.mapNotNull { liftOf(it.exerciseKey) }.toMutableSet()
+        val items = day.items.filter { item ->
+            val lift = liftOf(item.exerciseKey)
+            !droppable(item, goalIds) || lift == null || kept.add(lift)
+        }
+        return day.copy(items = items)
+    }
+
+    private fun droppable(item: ProgramItem, goalIds: Set<Long>): Boolean =
+        item.loadKind == LoadKind.LIBRE && !item.isRemedy && item.exerciseId !in goalIds
 }

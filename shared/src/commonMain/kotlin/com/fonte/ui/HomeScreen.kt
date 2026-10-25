@@ -101,6 +101,8 @@ fun HomeScreen(
             val day = program?.let { p ->
                 (sessionId?.let { Repo.sessionProgramDayId(it) }?.let { Repo.programDay(it) } ?: Repo.suggestedProgramDay(p))
                     ?.inPhase(phase!!, Repo.returnFactor())
+                    // Le jour tel que la séance le montre : variantes du cycle, une par mouvement.
+                    ?.let { d -> if (p.periodized) Repo.rotatedDay(d, p, Repo.cycleIndex(p)) else d }
             }
             HomeState(
                 totals = Repo.dayTotals(today.toString()),

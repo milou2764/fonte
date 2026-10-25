@@ -41,4 +41,22 @@ class VariationTest {
         assertEquals(emptyList(), Variation.siblings(Catalogue.SHRUG))
         assertEquals(emptyList(), Variation.siblings(null))
     }
+
+    private fun lift(id: Long, key: String) = item(exerciseId = id, sets = 3, reps = 8).copy(exerciseKey = key)
+
+    @Test
+    fun `one variant per lift and per day`() {
+        val bench = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0).copy(exerciseKey = Catalogue.BENCH_PRESS)
+        val paused = lift(36, Catalogue.PAUSED_BENCH_PRESS)
+        val closeGrip = lift(37, Catalogue.CLOSE_GRIP_BENCH_PRESS)
+        val pushdown = lift(24, Catalogue.TRICEPS_PUSHDOWN)
+        val day = ProgramDay(1, 1, 1, null, listOf(bench, paused, closeGrip, pushdown))
+        // Le couché, sa première variante, le triceps : la prise serrée saute.
+        assertEquals(listOf(1L, 36L, 24L), Variation.oneVariantPerLift(day, emptySet()).items.map { it.exerciseId })
+        // Un objectif reste, et c'est lui la variante du jour.
+        assertEquals(listOf(1L, 37L, 24L), Variation.oneVariantPerLift(day, setOf(37)).items.map { it.exerciseId })
+        // Un remède reste aussi.
+        val remedy = day.copy(items = listOf(bench, paused, closeGrip.copy(remedy = "blocage|1")))
+        assertEquals(listOf(1L, 37L), Variation.oneVariantPerLift(remedy, emptySet()).items.map { it.exerciseId })
+    }
 }

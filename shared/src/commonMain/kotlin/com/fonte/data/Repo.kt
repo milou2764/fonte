@@ -1596,7 +1596,7 @@ object Repo {
                 .filter { it.id !in taken && it.id !in goalIds && it.id !in mainIds }
                 .take(Variation.MAX_OPTIONS)
         }
-        return Variation.rotate(day, cycle, goalIds, alternatives, ::strengthRef)
+        return Variation.oneVariantPerLift(Variation.rotate(day, cycle, goalIds, alternatives, ::strengthRef), goalIds)
     }
 
     /**
