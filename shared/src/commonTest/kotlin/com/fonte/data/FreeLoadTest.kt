@@ -17,7 +17,7 @@ class FreeLoadTest {
     @Test
     fun `the suggestion is lighter in deload and comeback`() {
         val line = item(sets = 3, reps = 8, strength = strength(1, 100.0))
-        assertEquals(52.5, line.inPhase(Phase.DECHARGE).suggestedFreeLoad)
+        assertEquals(67.5, line.inPhase(Phase.DECHARGE).suggestedFreeLoad)   // 75 × 0,9
         assertEquals(60.0, line.inPhase(Phase.REPRISE, 0.8).suggestedFreeLoad)
     }
 

@@ -140,12 +140,12 @@ class PhaseTest {
         assertEquals(4, full.effectiveSets)
 
         val deload = line.inPhase(Phase.DECHARGE)
-        assertEquals(4, deload.effectiveSets)            // 5 × 2/3 arrondi au-dessus
+        assertEquals(3, deload.effectiveSets)            // la moitié de 5, arrondie au-dessus
         assertEquals(3, deload.effectiveReps)
-        assertEquals(59.5, deload.effectivePercent!!, 0.0)
-        assertEquals(60.0, deload.resolvedWeight!!, 0.0)
-        // Le décompte suit la phase : 4 séries de 3 à 60 kg valident le jour de décharge.
-        assertEquals(4, deload.doneIn((1..4).map { set(it.toLong(), 1, 3, 60.0) }))
+        assertEquals(76.5, deload.effectivePercent!!, 0.0)    // la barre reste lourde : 85 × 0,9
+        assertEquals(77.5, deload.resolvedWeight!!, 0.0)
+        // Le décompte suit la phase : 3 séries de 3 à 77,5 kg valident le jour de décharge.
+        assertEquals(3, deload.doneIn((1..3).map { set(it.toLong(), 1, 3, 77.5) }))
     }
 
     @Test
@@ -157,7 +157,7 @@ class PhaseTest {
         val enduranceMax = item(exerciseId = 2, sets = 3, reps = 10, weight = 0.0).copy(amrap = true)
         assertEquals(3, enduranceMax.inPhase(Phase.VOLUME).effectiveSets)
         val fixed = item(exerciseId = 2, sets = 3, reps = 8, weight = 60.0)
-        assertEquals(42.5, fixed.inPhase(Phase.DECHARGE).resolvedWeight!!, 0.0)
+        assertEquals(55.0, fixed.inPhase(Phase.DECHARGE).resolvedWeight!!, 0.0)   // 54 kg au disque près
         val bodyweight = item(exerciseId = 2, sets = 3, reps = 8, weight = 0.0)
         assertEquals(0.0, bodyweight.inPhase(Phase.DECHARGE).resolvedWeight!!, 0.0)
     }
@@ -172,7 +172,7 @@ class AmrapAndDeadliftTest {
         val heavy = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(amrap = true)
         assertTrue(heavy.effectiveAmrap)
         assertTrue(heavy.inPhase(Phase.VOLUME).effectiveAmrap)           // 85 %
-        assertFalse(heavy.inPhase(Phase.DECHARGE).effectiveAmrap)        // 59,5 %
+        assertFalse(heavy.inPhase(Phase.DECHARGE).effectiveAmrap)        // 76,5 %, mais pas de max en décharge
         assertTrue(heavy.prescriptionLabel.contains("dernière au max"))
         assertFalse(heavy.inPhase(Phase.DECHARGE).prescriptionLabel.contains("dernière au max"))
     }

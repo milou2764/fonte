@@ -34,9 +34,9 @@ class DurationTest {
     fun `phases change the estimate with the reshaped sets`() {
         val line = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0).copy(restSeconds = 180)
         val force = Duration.minutes(listOf(line))
-        val deload = Duration.minutes(listOf(line.inPhase(Phase.DECHARGE)))   // 4 séries au lieu de 5
+        val deload = Duration.minutes(listOf(line.inPhase(Phase.DECHARGE)))   // 3 séries au lieu de 5
         assertEquals(24, force)
-        assertEquals(21, deload)
+        assertEquals(17, deload)
         assertTrue(Duration.minutes(listOf(line.inPhase(Phase.VOLUME))) > force)   // une série de plus
     }
 

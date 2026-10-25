@@ -523,7 +523,7 @@ enum class LoadKind { LIBRE, POURCENT, MASSE }
 enum class Phase(val label: String, val detail: String) {
     FORCE("force", S.t("charges_et_series_telles_que_prescrites")),
     VOLUME("volume", S.t("memes_charges_une_serie_de_plus")),
-    DECHARGE(S.t("decharge"), S.t("charges_a_70_un_tiers_de")),
+    DECHARGE(S.t("decharge"), S.t("decharge_detail")),
     /** Les jours avant une tentative de record prévue : prime sur la phase du cycle. */
     AFFUTAGE(S.t("affutage"), S.t("affutage_detail")),
     /** Les premières séances après une pause : charges allégées, remontée progressive. */
@@ -579,7 +579,7 @@ data class ProgramItem(
      * s'éteint donc quand la phase fait descendre la ligne sous ce seuil.
      */
     val effectiveAmrap: Boolean
-        get() = amrap && phase != Phase.AFFUTAGE && phase != Phase.REPRISE && (effectivePercent?.let { it >= AMRAP_MIN_PERCENT } ?: true)
+        get() = amrap && phase != Phase.AFFUTAGE && phase != Phase.REPRISE && phase != Phase.DECHARGE && (effectivePercent?.let { it >= AMRAP_MIN_PERCENT } ?: true)
 
     /**
      * En phase volume, une ligne en % du 1RM garde sa charge et gagne une série, tant
@@ -597,7 +597,7 @@ data class ProgramItem(
         }
 
     /**
-     * Séries à faire dans la phase : deux tiers en décharge ; en volume, la dose de la
+     * Séries à faire dans la phase : la moitié en décharge ; en volume, la dose de la
      * zone pour une ligne en %, et une série de moins (min 2) pour un complément à
      * charge libre — la récupération va aux mouvements visés.
      */
@@ -605,14 +605,14 @@ data class ProgramItem(
         get() = when {
             // L'affûtage passe avant tout, remèdes compris : on arrive frais à la tentative.
             phase == Phase.AFFUTAGE -> Taper.sets(sets, loaded = loadKind != LoadKind.LIBRE && !isRemedy)
-            // La reprise fait comme la décharge : deux tiers des séries, remèdes compris.
+            // La reprise : deux tiers des séries, remèdes compris.
             phase == Phase.REPRISE -> maxOf(1, (sets * 2 + 2) / 3)
             // Un remède se fait tel quel : sa dose est celle qui soigne la cause.
             isRemedy -> sets
             else -> when (phase) {
             Phase.FORCE -> sets
             Phase.VOLUME -> volumePrescription?.sets ?: if (loadKind == LoadKind.LIBRE && !amrap) maxOf(2, sets - 1) else sets
-            Phase.DECHARGE -> maxOf(1, (sets * 2 + 2) / 3)
+            Phase.DECHARGE -> Deload.sets(sets)
             Phase.AFFUTAGE, Phase.REPRISE -> sets
             }
         }
@@ -631,14 +631,14 @@ data class ProgramItem(
             return if (Coach.isDeadlift(exerciseKey)) minOf(base, DEADLIFT_MAX_REPS) else base
         }
 
-    /** Pourcentage du 1RM dans la phase : −10 points en volume, × 0,7 en décharge, au demi-point. */
+    /** Pourcentage du 1RM dans la phase : × [Deload.LOAD] en décharge, au demi-point. */
     val effectivePercent: Double?
         get() = percentOneRm?.let {
             when (phase) {
                 Phase.FORCE -> it
                 // La phase volume ne touche pas à la charge : seule la décharge l'allège.
                 Phase.VOLUME -> it
-                Phase.DECHARGE -> Math.round(it * 0.7 * 2) / 2.0
+                Phase.DECHARGE -> Math.round(it * Deload.LOAD * 2) / 2.0
                 // L'affûtage garde l'intensité : seul le volume baisse.
                 Phase.AFFUTAGE -> it
                 // En reprise, la part des charges habituelles, au demi-point.
@@ -651,7 +651,7 @@ data class ProgramItem(
         get() = weight?.let {
             when {
                 it <= 0 -> it
-                phase == Phase.DECHARGE -> plateRound(it * 0.7)
+                phase == Phase.DECHARGE -> plateRound(it * Deload.LOAD)
                 phase == Phase.REPRISE -> plateRound(it * returnFactor)
                 else -> it
             }
@@ -691,7 +691,7 @@ data class ProgramItem(
             val ref = strength ?: return null
             val system = ref.weight / (1 + (effectiveReps + Rir.FREE_TARGET) / 30.0)
             val factor = when (phase) {
-                Phase.DECHARGE -> 0.7
+                Phase.DECHARGE -> Deload.LOAD
                 Phase.REPRISE -> returnFactor
                 else -> 1.0
             }
@@ -764,6 +764,20 @@ data class ProgramDay(
     val durationLabel: String get() = Duration.label(estimatedMinutes)
 
     fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramDay = copy(items = items.map { it.inPhase(phase, returnFactor) })
+}
+
+/**
+ * La décharge : on coupe le volume, pas la barre. La moitié des séries, les mêmes reps,
+ * une charge à peine allégée (−10 %) et pas de série au max : l'effort retombe (bien
+ * plus de reps en réserve) sans perdre le geste lourd. C'est ce que décrit le consensus
+ * de Bell 2023 : le volume et la proximité de l'échec baissent d'abord, la charge peu.
+ * À × 0,7, un 5 × 3 à 85 % devenait 4 × 3 à 60 % : un échauffement, sans intérêt.
+ */
+object Deload {
+    const val LOAD = 0.9
+
+    /** La moitié des séries, arrondie au-dessus. */
+    fun sets(sets: Int): Int = maxOf(1, (sets + 1) / 2)
 }
 
 /** Sous ce pourcentage, pas de série au max : la charge ne dit plus rien de la force. */
