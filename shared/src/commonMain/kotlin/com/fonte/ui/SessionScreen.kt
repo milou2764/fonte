@@ -69,7 +69,11 @@ import com.fonte.data.today
 import com.fonte.data.minusDays
 import com.fonte.data.Warmup
 import com.fonte.i18n.S
+import com.fonte.platform.KeepScreenOn
 import com.fonte.platform.RestTimer
+import com.fonte.data.Supersets
+import com.fonte.data.Exercise
+import androidx.compose.runtime.collectAsState
 import com.fonte.platform.MediaPause
 import com.fonte.platform.rememberNotificationPermissionRequest
 import kotlinx.coroutines.delay
@@ -109,15 +113,11 @@ fun SessionScreen(
     val comeback = remember { Repo.comeback() }
     // Après 3 à 13 jours sans séance : reposé, le jour lourd est proposé.
     val rested = remember(program) { program?.let { Repo.restedPick(it) } }
-    // Le jour retenu pour la séance, sinon celui qui suit le dernier jour fait.
-    val day = remember(dayId, program) {
-        (dayId?.let { Repo.programDay(it) } ?: program?.let { Repo.suggestedProgramDay(it) })
-            ?.inPhase(phase, comeback?.factor ?: 1.0)
-            // Les compléments tournent d'un bloc de cycles à l'autre (principe de variation).
-            ?.let { d -> program?.takeIf { it.periodized }?.let { Repo.rotatedDay(d, it, cycle) } ?: d }
-            // Un mouvement visé qui stagne depuis deux cycles : une série de plus aux compléments.
-            ?.let { d -> program?.let { Individualization.boost(d, Repo.stalledLifts(it), phase) } ?: d }
-    }
+    // Les remplacements du jour : changer un exercice recompose le jour.
+    var swapsVersion by remember { mutableStateOf(0) }
+    // Le jour retenu pour la séance, sinon celui que l'app propose, tel que Repo le compose :
+    // phase, variantes du cycle, série de plus sur ce qui stagne, remplacements, supersets.
+    val day = remember(dayId, program, swapsVersion) { program?.let { Repo.plannedDay(it, dayId) } }
     // Après une décharge, les mouvements en % dont la référence date d'avant : à retester.
     val retest = remember(program) { program?.let { Repo.retestCandidates(it) }.orEmpty() }
     val expiredRemedies = remember(program) { program?.let { Repo.expiredRemedies(it) }.orEmpty() }
@@ -165,6 +165,33 @@ fun SessionScreen(
     fun reload() {
         sets = Repo.sessionSets(sessionId)
     }
+    // Une série validée depuis la notification : l'écran la montre au retour.
+    val setsChanged by Repo.setsChanged.collectAsState()
+    LaunchedEffect(setsChanged) {
+        reload()
+        if (dayId == null) dayId = Repo.sessionProgramDayId(sessionId)
+    }
+
+    // L'exercice qu'on est en train de remplacer, ouvert depuis sa carte.
+    var swapping by remember { mutableStateOf<ProgramItem?>(null) }
+    swapping?.let { item ->
+        val current = day
+        SwapDialog(
+            item = item,
+            options = remember(item, current) { current?.let { Repo.swapOptions(item, it) }.orEmpty() },
+            onPick = { exercise ->
+                // Un remplacement fixe le jour : il ne doit pas changer sous l'usager.
+                if (dayId == null) {
+                    Repo.setSessionProgramDay(sessionId, item.dayId)
+                    dayId = item.dayId
+                }
+                Repo.swapExercise(item.id, exercise?.id)
+                swapsVersion++
+                swapping = null
+            },
+            onDismiss = { swapping = null }
+        )
+    }
 
     // La série en cours de saisie, ouverte par « + ».
     var logging by remember { mutableStateOf<LogDraft?>(null) }
@@ -185,9 +212,11 @@ fun SessionScreen(
                     Repo.setSessionProgramDay(sessionId, draft.item.dayId)
                     dayId = draft.item.dayId
                 }
-                val rest = draft.item.restSeconds
-                    ?: Repo.restSuggestions(draft.item.exerciseId).firstOrNull()?.value?.toInt() ?: 90
-                Repo.addSet(sessionId, draft.item.exerciseId, reps, weight, rest)
+                // Dans un superset, on passe à l'autre ligne sans attendre ; la récup vient après le tour.
+                val id = Repo.addSet(sessionId, draft.item.exerciseId, reps, weight, 0)
+                val after = Repo.sessionSets(sessionId)
+                val planned = Repo.plannedRest(draft.item)
+                Repo.setRest(id, day?.let { Supersets.restAfter(draft.item, it, after, planned) } ?: planned)
                 logging = null
                 reload()
             }
@@ -210,16 +239,9 @@ fun SessionScreen(
      */
     fun logPrescribed(item: ProgramItem, done: Int) {
         val bodyweight = item.exerciseId in bodyweightIds
-        val weight = when (item.loadKind) {
-            LoadKind.LIBRE -> sets.lastOrNull { it.exerciseId == item.exerciseId }?.weight
-                ?: item.suggestedFreeLoad
-                ?: Repo.lastSetFor(item.exerciseId)?.weight
-                ?: (if (bodyweight) 0.0 else null)
-            else -> item.resolvedWeight ?: Repo.lastSetFor(item.exerciseId)?.weight
-        }
         logging = LogDraft(
             item = item,
-            weight = weight,
+            weight = Repo.proposedWeight(item, sets, bodyweightIds),
             atMax = item.effectiveAmrap && done >= item.effectiveSets - 1,
             bodyweight = bodyweight
         )
@@ -254,6 +276,9 @@ fun SessionScreen(
     val allDone = day != null && day.setCount > 0 &&
         day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } >= day.setCount
     val pauseMedia = pauseSetting && !allDone
+    // L'écran reste allumé pendant la séance, le temps de la finir.
+    val keepOn = remember { Repo.profile().keepScreenOn }
+    KeepScreenOn(keepOn && day != null && !allDone)
     LaunchedEffect(lastAt, restEnd) {
         var rang = false
         while (lastAt != null) {
@@ -415,6 +440,8 @@ fun SessionScreen(
                         onLog = { logPrescribed(item, done) },
                         onToggle = { expanded = if (item.id in expanded) expanded - item.id else expanded + item.id },
                         onGuide = { onGuide(item.exerciseId) },
+                        onSwap = { swapping = item },
+                        supersetWith = Supersets.partnerOf(item, day),
                         onRepeat = ::repeat,
                         onRemove = ::remove
                     )
@@ -636,6 +663,10 @@ private fun PrescriptionCard(
     onLog: () -> Unit,
     onToggle: () -> Unit,
     onGuide: () -> Unit,
+    /** Ouvre le choix d'un autre exercice pour cette ligne, aujourd'hui seulement. */
+    onSwap: () -> Unit,
+    /** L'autre ligne du superset, quand celle-ci en fait partie. */
+    supersetWith: ProgramItem?,
     onRepeat: (ChargeGroup) -> Unit,
     onRemove: (ChargeGroup) -> Unit
 ) {
@@ -704,11 +735,19 @@ private fun PrescriptionCard(
                     modifier = tagModifier
                 )
             }
-            item.rotatedFrom?.let {
+            (item.swappedFrom ?: item.rotatedFrom)?.let {
                 Text(
                     S.f("a_la_place_de", it),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            // Superset : on enchaîne avec l'autre ligne, la récup vient après le tour.
+            if (item.superset != null && supersetWith != null) {
+                Text(
+                    S.f("superset_avec", item.superset.toString(), supersetWith.exerciseName, Supersets.SWITCH_SECONDS),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.tertiary
                 )
             }
             Spacer(Modifier.height(4.dp))
@@ -782,6 +821,10 @@ private fun PrescriptionCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // Rack pris, matériel absent, douleur : un autre exercice pour aujourd'hui.
+                TextButton(onClick = onSwap, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text(if (item.swappedFrom != null) S.t("changer_encore") else S.t("remplacer_exercice"))
+                }
             }
             // Les séries faites restent toujours visibles : on voit d'un coup d'œil où l'on en est.
             if (logged != null) {
@@ -1297,3 +1340,51 @@ private data class LogDraft(
     val atMax: Boolean,
     val bodyweight: Boolean
 )
+
+/**
+ * Un autre exercice pour cette ligne, aujourd'hui seulement : la même famille, les
+ * variantes du même mouvement, puis le même muscle. La prescription reste, la charge
+ * suit la force connue du remplaçant. « Revenir à… » rend l'exercice prévu.
+ */
+@Composable
+private fun SwapDialog(
+    item: ProgramItem,
+    options: List<Exercise>,
+    onPick: (Exercise?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(S.f("remplacer_titre", item.exerciseName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    S.t("remplacer_aide"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                if (options.isEmpty()) Text(S.t("remplacer_aucun"), style = MaterialTheme.typography.bodyMedium)
+                options.forEach { exercise ->
+                    Text(
+                        exercise.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onPick(exercise) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp)
+                    )
+                }
+                item.swappedFrom?.let { original ->
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = { onPick(null) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                        Text(S.f("revenir_a", original))
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(S.t("annuler")) } }
+    )
+}

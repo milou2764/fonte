@@ -42,6 +42,10 @@ import com.fonte.data.fmtWeight
 import com.fonte.data.formatFr
 import com.fonte.data.today
 import com.fonte.i18n.S
+import com.fonte.data.Creatine
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.fonte.res.Res
 import com.fonte.res.ic_program
 import com.fonte.res.ic_target
@@ -98,12 +102,8 @@ fun HomeScreen(
             val sessionId = Repo.sessionFor(today.toString())
             val sets = sessionId?.let { Repo.sessionSets(it) }.orEmpty()
             val phase = program?.let { Repo.phaseFor(it) }
-            val day = program?.let { p ->
-                (sessionId?.let { Repo.sessionProgramDayId(it) }?.let { Repo.programDay(it) } ?: Repo.suggestedProgramDay(p))
-                    ?.inPhase(phase!!, Repo.returnFactor())
-                    // Le jour tel que la séance le montre : variantes du cycle, une par mouvement.
-                    ?.let { d -> if (p.periodized) Repo.rotatedDay(d, p, Repo.cycleIndex(p)) else d }
-            }
+            // Le jour tel que la séance le montre : phase, variantes, remplacements, supersets.
+            val day = program?.let { p -> Repo.plannedDay(p, sessionId?.let { Repo.sessionProgramDayId(it) }) }
             HomeState(
                 totals = Repo.dayTotals(today.toString()),
                 profile = Repo.profile(),
@@ -167,6 +167,10 @@ fun HomeScreen(
         NutritionCard(state, onAdd = onNutrition, onHint = onNeeds)
         Spacer(Modifier.height(12.dp))
         WeightCard(state, onWeigh = onWeigh)
+        if (state.profile.creatine) {
+            Spacer(Modifier.height(12.dp))
+            CreatineCard()
+        }
 
         Spacer(Modifier.height(22.dp))
         SectionHeading(S.t("plan"))
@@ -356,6 +360,47 @@ private fun WeightCard(state: HomeState, onWeigh: () -> Unit) {
             OutlinedButton(onClick = onWeigh, shape = RoundedCornerShape(14.dp), modifier = Modifier.height(44.dp)) {
                 Text(S.t("peser"))
             }
+        }
+    }
+}
+
+/**
+ * La créatine du jour : cochée d'un appui, avec les jours d'affilée. Le rappel du soir
+ * ne part que si elle manque ; la cocher l'annule.
+ */
+@Composable
+private fun CreatineCard() {
+    var taken by remember { mutableStateOf(Repo.creatineTaken()) }
+    val streak = remember(taken) { Creatine.streak(Repo.creatineDays(), today()) }
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    S.t("creatine_titre"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = readable(Color(0xFF8ECAE6))
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (taken) S.t("creatine_prise_aujourdhui") else S.t("creatine_pas_encore"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    if (streak >= 2) S.f("creatine_serie", streak) else S.t("creatine_dose"),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            if (taken) OutlinedButton(
+                onClick = { Repo.setCreatineTaken(false); taken = false },
+                shape = RoundedCornerShape(14.dp), modifier = Modifier.height(44.dp)
+            ) { Text("✓ " + S.t("creatine_prise")) }
+            else Button(
+                onClick = { Repo.setCreatineTaken(true); taken = true },
+                shape = RoundedCornerShape(14.dp), modifier = Modifier.height(44.dp)
+            ) { Text(S.t("creatine_prise")) }
         }
     }
 }

@@ -129,7 +129,11 @@ object Schema {
                 dynamic_colors INTEGER NOT NULL DEFAULT 0,
                 pause_media  INTEGER NOT NULL DEFAULT 1,
                 reminder_days TEXT,
-                reminder_hour INTEGER NOT NULL DEFAULT 18
+                reminder_hour INTEGER NOT NULL DEFAULT 18,
+                keep_screen_on INTEGER NOT NULL DEFAULT 1,
+                supersets INTEGER NOT NULL DEFAULT 1,
+                creatine INTEGER NOT NULL DEFAULT 1,
+                creatine_hour INTEGER NOT NULL DEFAULT 20
             )
             """.trimIndent()
         )
@@ -170,6 +174,7 @@ object Schema {
         seedExercises(db)
         createPrAttempts(db)
         createPlannedAttempts(db)
+        createSwapsAndCreatine(db)
     }
 
     private fun onUpgrade(db: Db, oldVersion: Int, newVersion: Int) {
@@ -218,6 +223,39 @@ object Schema {
             db.execSQL("ALTER TABLE profile ADD COLUMN reminder_days TEXT")
             db.execSQL("ALTER TABLE profile ADD COLUMN reminder_hour INTEGER NOT NULL DEFAULT 18")
         }
+        // v28 : écran allumé en séance, supersets, suivi de la créatine, exercices remplacés du jour.
+        if (oldVersion < 28) {
+            db.execSQL("ALTER TABLE profile ADD COLUMN keep_screen_on INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE profile ADD COLUMN supersets INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE profile ADD COLUMN creatine INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE profile ADD COLUMN creatine_hour INTEGER NOT NULL DEFAULT 20")
+            createSwapsAndCreatine(db)
+        }
+    }
+
+    /**
+     * v28 : les exercices remplacés pour un jour (la ligne du programme et l'exercice
+     * choisi à sa place), et les jours où la créatine a été prise.
+     */
+    private fun createSwapsAndCreatine(db: Db) {
+        db.execSQL(
+            """
+            CREATE TABLE day_swap (
+                day         TEXT NOT NULL,
+                item_id     INTEGER NOT NULL REFERENCES program_item(id) ON DELETE CASCADE,
+                exercise_id INTEGER NOT NULL REFERENCES exercise(id) ON DELETE CASCADE,
+                PRIMARY KEY (day, item_id)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            CREATE TABLE creatine_log (
+                day      TEXT PRIMARY KEY,
+                taken_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     /** v21 → v22 puis v23 : les exercices qui servent de remède après une tentative de record manquée. */
@@ -549,7 +587,7 @@ object Schema {
     }
 
     const val NAME = "fonte.db"
-    private const val VERSION = 27
+    private const val VERSION = 28
 
     private val ROMANIAN_DEADLIFT get() = Catalogue.frenchName(Catalogue.ROMANIAN_DEADLIFT)
     private val PAUSED_BENCH get() = Catalogue.frenchName(Catalogue.PAUSED_BENCH_PRESS)

@@ -63,6 +63,18 @@ expect object Reminders {
 /** Redessine les widgets d'écran d'accueil après un changement des séries du jour. */
 expect fun refreshWidgets()
 
+/** Garde l'écran allumé tant que [on] est vrai et que l'écran qui l'appelle est affiché. */
+@Composable
+expect fun KeepScreenOn(on: Boolean)
+
+/**
+ * Le rappel de créatine : [refresh] (re)pose le rappel d'après le profil et la prise
+ * du jour, et retire la notification quand la prise est cochée.
+ */
+expect object CreatineReminder {
+    fun refresh()
+}
+
 expect object MediaPause {
     fun hold()
     fun release()

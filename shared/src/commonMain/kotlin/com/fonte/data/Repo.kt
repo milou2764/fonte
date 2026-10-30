@@ -129,7 +129,10 @@ object Repo {
             put("weight", weight)
             put("rest_seconds", restSeconds)
             put("performed_at", nowMillis())
-        }).also { com.fonte.platform.refreshWidgets() }
+        }).also {
+            com.fonte.platform.refreshWidgets()
+            setsChanged.value++
+        }
 
     /** Change la récup d'une série (en secondes, 0 au moins) : elle fixe la fin du compte à rebours. */
     fun setRest(setId: Long, seconds: Int) {
@@ -144,7 +147,14 @@ object Repo {
     fun deleteSet(id: Long) {
         db.delete("set_entry", "id = ?", arrayOf(id.toString()))
         com.fonte.platform.refreshWidgets()
+        setsChanged.value++
     }
+
+    /**
+     * Change à chaque série ajoutée ou retirée, d'où qu'elle vienne : l'écran de séance
+     * s'y abonne pour voir aussi les séries validées depuis la notification.
+     */
+    val setsChanged = kotlinx.coroutines.flow.MutableStateFlow(0L)
 
     /** Supprime une séance restée vide (l'usager est entré puis ressorti sans rien saisir). */
     fun deleteSessionIfEmpty(sessionId: Long) {
@@ -908,7 +918,8 @@ object Repo {
             SELECT birth_date, sex, calorie_goal, protein_goal, fat_goal, carbs_goal,
                    height_cm, body_fat, activity, mass_goal, rate_pct, custom_delta, goal_weight,
                    maintenance_mode, target_updated_at, macro_split, onboarding_dismissed,
-                   appearance, dynamic_colors, pause_media, reminder_days, reminder_hour
+                   appearance, dynamic_colors, pause_media, reminder_days, reminder_hour,
+                   keep_screen_on, supersets, creatine, creatine_hour
             FROM profile WHERE id = 1
             """.trimIndent(),
             null
@@ -936,7 +947,11 @@ object Repo {
                 dynamicColors = c.getInt(18) == 1,
                 pauseMedia = c.getInt(19) == 1,
                 reminderDays = c.getStringOrNull(20),
-                reminderHour = c.getInt(21)
+                reminderHour = c.getInt(21),
+                keepScreenOn = c.getInt(22) == 1,
+                supersets = c.getInt(23) == 1,
+                creatine = c.getInt(24) == 1,
+                creatineHour = c.getInt(25)
             )
         }
 
@@ -965,6 +980,10 @@ object Repo {
             put("pause_media", if (profile.pauseMedia) 1 else 0)
             put("reminder_days", profile.reminderDays)
             put("reminder_hour", profile.reminderHour)
+            put("keep_screen_on", if (profile.keepScreenOn) 1 else 0)
+            put("supersets", if (profile.supersets) 1 else 0)
+            put("creatine", if (profile.creatine) 1 else 0)
+            put("creatine_hour", profile.creatineHour)
         }
         db.insertOrReplace("profile", values)
     }
@@ -1600,6 +1619,164 @@ object Repo {
     }
 
     /**
+     * Le jour tel que la séance le montre : le jour retenu ([dayId], sinon celui que
+     * l'app propose), lu dans la phase en cours, ses compléments tournés, une série de
+     * plus sur ce qui stagne, les exercices remplacés aujourd'hui, puis les supersets.
+     * L'écran de séance, l'accueil, le widget et la notification lisent tous celui-ci.
+     */
+    fun plannedDay(program: Program, dayId: Long? = null): ProgramDay? {
+        val phase = phaseFor(program)
+        var day = (dayId?.let { programDay(it) } ?: suggestedProgramDay(program))
+            ?.inPhase(phase, returnFactor()) ?: return null
+        // Les compléments tournent d'un bloc de cycles à l'autre (principe de variation).
+        if (program.periodized) day = rotatedDay(day, program, cycleIndex(program))
+        // Un mouvement visé qui stagne depuis deux cycles : une série de plus aux compléments.
+        day = Individualization.boost(day, stalledLifts(program), phase)
+        day = applySwaps(day)
+        if (profile().supersets) {
+            val goalIds = goals().filter { !it.reached }.map { it.exerciseId }.toSet()
+            day = Supersets.pair(day, goalIds, exerciseMuscles()::get)
+        }
+        return day
+    }
+
+    // ------------------------------------------------ exercices remplacés du jour
+
+    /** Les remplacements d'un jour : ligne du programme → exercice choisi à sa place. */
+    fun swaps(day: String = today()): Map<Long, Long> =
+        db.rawQuery("SELECT item_id, exercise_id FROM day_swap WHERE day = ?", arrayOf(day))
+            .use { c -> c.mapAll { it.getLong(0) to it.getLong(1) }.toMap() }
+
+    /** Remplace la ligne [itemId] par [exerciseId] pour aujourd'hui ; null revient à l'exercice prévu. */
+    fun swapExercise(itemId: Long, exerciseId: Long?, day: String = today()) {
+        db.execSQL("DELETE FROM day_swap WHERE day = ? AND item_id = ?", arrayOf<Any?>(day, itemId))
+        if (exerciseId != null) db.execSQL(
+            "INSERT INTO day_swap (day, item_id, exercise_id) VALUES (?, ?, ?)",
+            arrayOf<Any?>(day, itemId, exerciseId)
+        )
+        com.fonte.platform.refreshWidgets()
+    }
+
+    /**
+     * Le jour avec les remplacements d'aujourd'hui. La ligne garde sa prescription
+     * (séries, reps, %) ; la charge suit la force connue du remplaçant, et ses séries
+     * comptent pour lui : la progression de l'exercice prévu n'est pas faussée.
+     */
+    fun applySwaps(day: ProgramDay): ProgramDay {
+        val swaps = swaps()
+        if (swaps.isEmpty()) return day
+        val byId = exercisesByUsage().associateBy { it.id }
+        return day.copy(items = day.items.map { item ->
+            val ex = swaps[item.id]?.let { byId[it] } ?: return@map item
+            item.copy(
+                exerciseId = ex.id,
+                exerciseName = ex.name,
+                exerciseKey = ex.key,
+                strength = strengthRef(ex.id),
+                swappedFrom = item.exerciseName,
+                rotatedFrom = null
+            )
+        })
+    }
+
+    /**
+     * Les remplaçants proposés pour une ligne : la même famille de mouvements, les
+     * variantes du même grand mouvement, ses compléments, puis le même muscle. Jamais
+     * un exercice déjà dans le jour.
+     */
+    fun swapOptions(item: ProgramItem, day: ProgramDay, limit: Int = 6): List<Exercise> {
+        val catalogue = exercisesByUsage()
+        val byKey = catalogue.filter { it.key != null }.associateBy { it.key!! }
+        val key = item.exerciseKey
+        val lift = Variation.liftOf(key)
+        val keys = Variation.siblings(key) +
+            Variation.LIFT_VARIANTS[key].orEmpty() +
+            listOfNotNull(lift) + lift?.let { Variation.LIFT_VARIANTS[it] }.orEmpty() +
+            key?.let { Coach.COMPLEMENTS[it] }.orEmpty()
+        val muscle = catalogue.firstOrNull { it.id == item.exerciseId }?.muscle
+        val sameMuscle = muscle?.let { m -> catalogue.filter { it.muscle == m } }.orEmpty()
+        val taken = day.items.map { it.exerciseId }.toSet() + item.exerciseId
+        return (keys.mapNotNull { byKey[it] } + sameMuscle)
+            .distinctBy { it.id }
+            .filter { it.id !in taken }
+            .take(limit)
+    }
+
+    // ------------------------------------------------ série suivante, depuis la notification
+
+    /**
+     * La charge proposée d'une ligne : celle du programme ; à charge libre, celle de la
+     * série précédente de la séance, sinon la suggestion, sinon la dernière connue, et
+     * le corps seul au poids du corps. Null quand rien ne permet de la proposer.
+     */
+    fun proposedWeight(item: ProgramItem, sessionSets: List<SetEntry>, bodyweightIds: Set<Long> = bodyweightExerciseIds()): Double? =
+        when (item.loadKind) {
+            LoadKind.LIBRE -> sessionSets.lastOrNull { it.exerciseId == item.exerciseId }?.weight
+                ?: item.suggestedFreeLoad
+                ?: lastSetFor(item.exerciseId)?.weight
+                ?: (if (item.exerciseId in bodyweightIds) 0.0 else null)
+            else -> item.resolvedWeight ?: lastSetFor(item.exerciseId)?.weight
+        }
+
+    /** La récup prévue après une série de [item], hors superset. */
+    fun plannedRest(item: ProgramItem): Int =
+        item.restSeconds ?: restSuggestions(item.exerciseId).firstOrNull()?.value?.toInt() ?: Duration.DEFAULT_REST_SECONDS
+
+    /** La prochaine série de la séance du jour, ou null sans séance, sans programme, ou tout fait. */
+    fun nextSet(): NextSet? {
+        val sessionId = sessionFor() ?: return null
+        val program = activeProgram() ?: return null
+        val day = plannedDay(program, sessionProgramDayId(sessionId)) ?: return null
+        val sets = sessionSets(sessionId)
+        val bodyweightIds = bodyweightExerciseIds()
+        return SessionFlow.next(day, sets) { proposedWeight(it, sets, bodyweightIds) }
+    }
+
+    /** Une série validée depuis la notification : la série faite, sa récup, et la suivante. */
+    data class LoggedSet(val done: NextSet, val restSeconds: Int, val next: NextSet?)
+
+    /**
+     * « Série faite » depuis la notification : enregistre la prochaine série telle que
+     * prévue (charge et reps proposées). Rien quand elle demande un choix : série au
+     * max, ou charge inconnue ; elle se saisit alors dans l'app.
+     */
+    fun logNextSet(): LoggedSet? {
+        val sessionId = sessionFor() ?: return null
+        val program = activeProgram() ?: return null
+        val dayId = sessionProgramDayId(sessionId)
+        val day = plannedDay(program, dayId) ?: return null
+        val bodyweightIds = bodyweightExerciseIds()
+        val before = sessionSets(sessionId)
+        val next = SessionFlow.next(day, before) { proposedWeight(it, before, bodyweightIds) } ?: return null
+        if (!next.loggable) return null
+        // Comme depuis l'écran : la séance n'est rattachée au jour qu'à sa première série.
+        if (dayId == null) setSessionProgramDay(sessionId, next.item.dayId)
+        val id = addSet(sessionId, next.item.exerciseId, next.item.effectiveReps, next.weight!!, 0)
+        val after = sessionSets(sessionId)
+        val rest = Supersets.restAfter(next.item, day, after, plannedRest(next.item))
+        setRest(id, rest)
+        return LoggedSet(next, rest, SessionFlow.next(day, after) { proposedWeight(it, after, bodyweightIds) })
+    }
+
+    // ------------------------------------------------ créatine
+
+    fun creatineTaken(day: LocalDate = localToday()): Boolean =
+        count("SELECT COUNT(*) FROM creatine_log WHERE day = ?", arrayOf(day.toString())) > 0
+
+    /** Coche ou décoche la prise du jour, et repose le rappel en conséquence. */
+    fun setCreatineTaken(taken: Boolean, day: LocalDate = localToday()) {
+        if (taken) db.execSQL(
+            "INSERT OR REPLACE INTO creatine_log (day, taken_at) VALUES (?, ?)",
+            arrayOf<Any?>(day.toString(), nowMillis())
+        ) else db.execSQL("DELETE FROM creatine_log WHERE day = ?", arrayOf<Any?>(day.toString()))
+        com.fonte.platform.CreatineReminder.refresh()
+    }
+
+    /** Les jours de prise, pour la série en cours. */
+    fun creatineDays(): Set<LocalDate> =
+        db.rawQuery("SELECT day FROM creatine_log", null).use { c -> c.mapAll { LocalDate.parse(it.getString(0)) }.toSet() }
+
+    /**
      * Les mouvements visés du programme (en % du 1RM) dont la référence n'a pas monté
      * depuis le début du cycle d'il y a [Individualization.STALL_CYCLES] cycles.
      */
@@ -1637,11 +1814,8 @@ object Repo {
         }
         val phase = phaseFor(program)
         val cycle = cycleIndex(program)
-        val base = (sessionId?.let { sessionProgramDayId(it) }?.let { programDay(it) } ?: suggestedProgramDay(program))
+        val day = plannedDay(program, sessionId?.let { sessionProgramDayId(it) })
             ?: return TodaySummary(program.name, "", S.t("widget_pas_commencee"))
-        var day = base.inPhase(phase, returnFactor())
-        if (program.periodized) day = rotatedDay(day, program, cycle)
-        day = Individualization.boost(day, stalledLifts(program), phase)
         val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
         val detail = listOfNotNull(
             program.takeIf { it.periodized }?.let { S.f("cycle", cycle + 1, phase.label) },

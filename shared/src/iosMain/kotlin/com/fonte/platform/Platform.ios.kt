@@ -36,6 +36,7 @@ import platform.darwin.dispatch_after
 import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_time
 import kotlin.time.Clock
+import kotlinx.datetime.toLocalDateTime
 
 actual class Lock actual constructor() {
     private val lock = NSLock()
@@ -99,8 +100,13 @@ actual object RestTimer {
         val seconds = (endAt - Clock.System.now().toEpochMilliseconds()) / 1000.0
         if (seconds <= 0) return
         val content = UNMutableNotificationContent().apply {
-            setTitle("Récup terminée")
-            setBody(if (label.isBlank()) "À toi de jouer." else "À toi : $label")
+            setTitle(com.fonte.i18n.S.t("recup_terminee"))
+            // La série qui vient, si l'app la connaît : de quoi la faire sans ouvrir l'app.
+            val next = runCatching { com.fonte.data.Repo.nextSet() }.getOrNull()
+            setBody(
+                next?.let { com.fonte.i18n.S.f("a_toi_serie", it.label) }
+                    ?: if (label.isBlank()) com.fonte.i18n.S.t("a_toi_de_jouer") else com.fonte.i18n.S.f("a_toi_serie", label)
+            )
             setSound(UNNotificationSound.defaultSound)
         }
         val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(seconds, repeats = false)
@@ -198,3 +204,46 @@ actual object Reminders {
 
 /** Pas de widget sur iOS pour l'instant. */
 actual fun refreshWidgets() = Unit
+
+@Composable
+actual fun KeepScreenOn(on: Boolean) {
+    androidx.compose.runtime.DisposableEffect(on) {
+        UIApplication.sharedApplication.idleTimerDisabled = on
+        onDispose { UIApplication.sharedApplication.idleTimerDisabled = false }
+    }
+}
+
+/**
+ * Le rappel de créatine sur iOS : une notification unique au prochain rappel (ce soir
+ * si la prise manque, sinon demain soir), reposée à chaque prise cochée et à chaque
+ * ouverture. iOS ne laisse pas l'app vérifier au moment voulu si elle a été prise.
+ */
+actual object CreatineReminder {
+    private const val ID = "fonte.creatine"
+
+    actual fun refresh() {
+        val center = UNUserNotificationCenter.currentNotificationCenter()
+        center.removePendingNotificationRequestsWithIdentifiers(listOf(ID))
+        val profile = com.fonte.data.Repo.profile()
+        val taken = com.fonte.data.Repo.creatineTaken()
+        if (taken) center.removeDeliveredNotificationsWithIdentifiers(listOf(ID))
+        if (!profile.creatine) return
+        val zone = kotlinx.datetime.TimeZone.currentSystemDefault()
+        val now = Clock.System.now().toLocalDateTime(zone)
+        val at = com.fonte.data.Creatine.nextReminder(now, profile.creatineHour, taken)
+        val content = UNMutableNotificationContent().apply {
+            setTitle(com.fonte.i18n.S.t("creatine_titre"))
+            setBody(com.fonte.i18n.S.t("creatine_rappel"))
+            setSound(UNNotificationSound.defaultSound)
+        }
+        val components = NSDateComponents().apply {
+            setYear(at.year.toLong())
+            setMonth(at.month.ordinal.toLong() + 1)
+            setDay(at.day.toLong())
+            setHour(at.hour.toLong())
+            setMinute(0)
+        }
+        val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(components, repeats = false)
+        center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(ID, content, trigger), withCompletionHandler = null)
+    }
+}

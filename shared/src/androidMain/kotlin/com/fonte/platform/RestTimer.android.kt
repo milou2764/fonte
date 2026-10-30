@@ -14,6 +14,10 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.fonte.data.NextSet
+import com.fonte.data.Repo
+import com.fonte.data.nowMillis
+import com.fonte.i18n.S
 import com.fonte.rest.RestAlarmReceiver
 
 /**
@@ -22,6 +26,10 @@ import com.fonte.rest.RestAlarmReceiver
  * Il ne tourne pas dans un service : une notification « chronomètre » du système
  * décompte toute seule dans le volet, et une alarme réveille l'app à l'échéance pour
  * sonner. L'app peut donc être fermée, l'écran éteint, la récup finit quand même.
+ *
+ * Les deux notifications disent la série qui vient, visibles écran verrouillé, avec
+ * « Série faite » pour l'enregistrer telle que prévue sans déverrouiller : la récup
+ * suivante repart aussitôt.
  */
 actual object RestTimer {
 
@@ -33,9 +41,11 @@ actual object RestTimer {
     private const val REQUEST_ALARM = 1
     private const val REQUEST_SKIP = 2
     private const val REQUEST_OPEN = 3
+    private const val REQUEST_LOG = 4
 
     const val ACTION_DONE = "com.fonte.rest.DONE"
     const val ACTION_SKIP = "com.fonte.rest.SKIP"
+    const val ACTION_LOG = "com.fonte.rest.LOG"
     const val EXTRA_LABEL = "label"
     const val EXTRA_PAUSE = "pause_media"
 
@@ -109,19 +119,40 @@ actual object RestTimer {
         if (!canNotify()) return
         ensureChannels(context)
 
+        val next = nextSet()
         val notification = NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(com.fonte.shared.R.drawable.ic_dumbbell)
-            .setContentTitle("Récup terminée")
-            .setContentText(if (label.isBlank()) "À toi de jouer." else "À toi : $label")
+            .setContentTitle(S.t("recup_terminee"))
+            .setContentText(
+                next?.let { S.f("a_toi_serie", it.label) }
+                    ?: if (label.isBlank()) S.t("a_toi_de_jouer") else S.f("a_toi_serie", label)
+            )
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setContentIntent(openApp(context))
+            .apply { if (next?.loggable == true) addAction(0, S.t("serie_faite"), logIntent(context)) }
             .build()
         post(context, notification)
     }
+
+    /**
+     * « Série faite » depuis la notification : la série prévue est enregistrée, et la
+     * récup qui suit repart (le passage à l'autre ligne dans un superset). Une série
+     * qui demande un choix (au max, charge inconnue) n'a pas ce bouton.
+     */
+    fun logFromNotification() {
+        val logged = Repo.logNextSet() ?: return
+        val pause = Repo.profile().pauseMedia && logged.next != null
+        if (logged.restSeconds > 0) schedule(nowMillis() + logged.restSeconds * 1000L, logged.done.item.exerciseName, pause)
+        else cancel()
+    }
+
+    /** La série qui vient ; jamais d'erreur ici, la notification passe avant. */
+    private fun nextSet(): NextSet? = runCatching { Repo.nextSet() }.getOrNull()
 
     private fun postRunning(context: Context, endAt: Long, label: String, pauseMedia: Boolean) {
         if (!canNotify()) return
@@ -130,10 +161,11 @@ actual object RestTimer {
             Intent(context, RestAlarmReceiver::class.java).setAction(ACTION_SKIP).putExtra(EXTRA_PAUSE, pauseMedia),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val next = nextSet()
         val notification = NotificationCompat.Builder(context, CHANNEL_RUNNING)
             .setSmallIcon(com.fonte.shared.R.drawable.ic_dumbbell)
-            .setContentTitle(if (label.isBlank()) "Récupération" else "Récupération · $label")
-            .setContentText("Prochaine série dans…")
+            .setContentTitle(if (label.isBlank()) S.t("recuperation") else S.f("recuperation_de", label))
+            .setContentText(next?.let { S.f("ensuite_serie", it.label) } ?: S.t("prochaine_serie_dans"))
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
             .setWhen(endAt)
@@ -142,8 +174,10 @@ actual object RestTimer {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(openApp(context))
-            .addAction(0, "Passer", skip)
+            .addAction(0, S.t("passer"), skip)
+            .apply { if (next?.loggable == true) addAction(0, S.t("serie_faite"), logIntent(context)) }
             .build()
         post(context, notification)
     }
@@ -160,6 +194,13 @@ actual object RestTimer {
             // La permission a pu être retirée entre le contrôle et l'appel.
         }
     }
+
+    private fun logIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, REQUEST_LOG,
+            Intent(context, RestAlarmReceiver::class.java).setAction(ACTION_LOG),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
     private fun alarmIntent(context: Context, label: String, pauseMedia: Boolean): PendingIntent =
         PendingIntent.getBroadcast(

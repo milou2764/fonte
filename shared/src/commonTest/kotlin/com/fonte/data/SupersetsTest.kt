@@ -1,0 +1,119 @@
+package com.fonte.data
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SupersetsTest {
+    private fun line(id: Long, exerciseId: Long, key: String? = null, sets: Int = 3) =
+        item(exerciseId = exerciseId, sets = sets, reps = 8).copy(id = id, exerciseKey = key, restSeconds = 90)
+
+    private val muscles = mapOf(
+        1L to Muscle.PECTORAUX, 2L to Muscle.DOS, 3L to Muscle.TRICEPS, 4L to Muscle.BICEPS,
+        5L to Muscle.EPAULES, 6L to Muscle.QUADRICEPS, 7L to Muscle.ISCHIOS, 8L to Muscle.TRICEPS
+    )
+
+    @Test
+    fun `antagonists and non competing muscles pair, competing ones do not`() {
+        assertTrue(Supersets.compatible(Muscle.PECTORAUX, Muscle.DOS))
+        assertTrue(Supersets.compatible(Muscle.QUADRICEPS, Muscle.ISCHIOS))
+        assertTrue(Supersets.compatible(Muscle.EPAULES, Muscle.TRICEPS))
+        assertTrue(Supersets.compatible(Muscle.BICEPS, Muscle.QUADRICEPS))
+        // Les pectoraux poussent avec les triceps et les épaules ; le dos tire avec les biceps.
+        assertFalse(Supersets.compatible(Muscle.PECTORAUX, Muscle.TRICEPS))
+        assertFalse(Supersets.compatible(Muscle.PECTORAUX, Muscle.EPAULES))
+        assertFalse(Supersets.compatible(Muscle.DOS, Muscle.BICEPS))
+        assertFalse(Supersets.compatible(Muscle.TRICEPS, Muscle.TRICEPS))
+    }
+
+    @Test
+    fun `a pair sits side by side with one letter, antagonists first`() {
+        val main = item(exerciseId = 9, sets = 5, reps = 3, percent = 85.0).copy(id = 10)
+        val day = ProgramDay(1, 1, 1, null, listOf(main, line(11, 3), line(12, 1), line(13, 5), line(14, 4)))
+        val paired = Supersets.pair(day, emptySet(), muscles::get)
+        // Triceps + biceps (antagonistes), puis pectoraux + épaules ne vont pas ensemble : seuls.
+        assertEquals(listOf(10L, 11L, 14L, 12L, 13L), paired.items.map { it.id })
+        assertEquals(listOf(null, 'A', 'A', null, null), paired.items.map { it.superset })
+    }
+
+    @Test
+    fun `heavy variants, goals and remedies stay alone`() {
+        val paused = line(11, 1, Catalogue.PAUSED_BENCH_PRESS)
+        val day = ProgramDay(1, 1, 1, null, listOf(paused, line(12, 2), line(13, 6), line(14, 7).copy(remedy = "blocage|9")))
+        val paired = Supersets.pair(day, goalIds = setOf(6L), muscleOf = muscles::get)
+        assertTrue(paired.items.all { it.superset == null })
+    }
+
+    @Test
+    fun `within a superset, the first set hands over quickly, the second rests`() {
+        val day = Supersets.pair(ProgramDay(1, 1, 1, null, listOf(line(11, 3), line(12, 4))), emptySet(), muscles::get)
+        val (a, b) = day.items
+        val afterA = listOf(set(1, 3, 8, 30.0))
+        assertEquals(Supersets.SWITCH_SECONDS, Supersets.restAfter(a, day, afterA, 90))
+        val afterB = afterA + set(2, 4, 8, 15.0)
+        assertEquals(90, Supersets.restAfter(b, day, afterB, 90))
+        // La série suivante suit l'alternance : A, B, A…
+        assertEquals(12L, SessionFlow.next(day, afterA) { 30.0 }!!.item.id)
+        assertEquals(11L, SessionFlow.next(day, afterB) { 30.0 }!!.item.id)
+        // B fini avant A : plus de passage rapide, la récup normale.
+        val bDone = (1..3).map { set(it.toLong(), 4, 8, 15.0) } + set(9, 3, 8, 30.0)
+        assertEquals(90, Supersets.restAfter(a, day, bDone, 90))
+    }
+
+    @Test
+    fun `a superset shortens the estimated session`() {
+        val apart = ProgramDay(1, 1, 1, null, listOf(line(11, 3), line(12, 4)))
+        val paired = Supersets.pair(apart, emptySet(), muscles::get)
+        assertTrue(paired.estimatedMinutes < apart.estimatedMinutes, "${paired.estimatedMinutes} vs ${apart.estimatedMinutes}")
+    }
+}
+
+class SessionFlowTest {
+    @Test
+    fun `the next set is the first unfinished line, with its load and number`() {
+        val bench = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(id = 10, exerciseName = "Couché")
+        val day = ProgramDay(1, 1, 1, null, listOf(bench))
+        val next = SessionFlow.next(day, listOf(set(1, 1, 3, 85.0), set(2, 1, 3, 85.0))) { it.resolvedWeight }!!
+        assertEquals(3, next.index)
+        assertEquals(85.0, next.weight)
+        assertTrue(next.loggable)
+        assertTrue(next.label.plain().startsWith("Couché · 85 kg × 3 · série 3/5"), next.label)
+    }
+
+    @Test
+    fun `a max set or an unknown load is not logged from the notification`() {
+        val bench = item(exerciseId = 1, sets = 2, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(id = 10, amrap = true)
+        val day = ProgramDay(1, 1, 1, null, listOf(bench))
+        val atMax = SessionFlow.next(day, listOf(set(1, 1, 3, 85.0))) { it.resolvedWeight }!!
+        assertTrue(atMax.atMax)
+        assertFalse(atMax.loggable)
+        val free = ProgramDay(1, 1, 1, null, listOf(item(exerciseId = 2, sets = 3, reps = 8).copy(id = 11)))
+        assertFalse(SessionFlow.next(free, emptyList()) { null }!!.loggable)
+        assertNull(SessionFlow.next(day, listOf(set(1, 1, 3, 85.0), set(2, 1, 5, 85.0))) { it.resolvedWeight })
+    }
+}
+
+class CreatineTest {
+    private fun at(s: String) = LocalDateTime.parse(s)
+
+    @Test
+    fun `the reminder is tonight when missing, otherwise tomorrow`() {
+        assertEquals(at("2026-10-30T20:00"), Creatine.nextReminder(at("2026-10-30T09:15"), 20, takenToday = false))
+        assertEquals(at("2026-10-31T20:00"), Creatine.nextReminder(at("2026-10-30T09:15"), 20, takenToday = true))
+        // L'heure est passée sans prise : le rappel est parti, le prochain est demain.
+        assertEquals(at("2026-10-31T20:00"), Creatine.nextReminder(at("2026-10-30T20:00"), 20, takenToday = false))
+    }
+
+    @Test
+    fun `the streak counts back from today, or from yesterday while today is pending`() {
+        val d = { s: String -> LocalDate.parse(s) }
+        val days = setOf(d("2026-10-27"), d("2026-10-28"), d("2026-10-29"))
+        assertEquals(3, Creatine.streak(days, d("2026-10-30")))
+        assertEquals(4, Creatine.streak(days + d("2026-10-30"), d("2026-10-30")))
+        assertEquals(0, Creatine.streak(days, d("2026-11-01")))
+    }
+}

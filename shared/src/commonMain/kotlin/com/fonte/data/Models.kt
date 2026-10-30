@@ -306,7 +306,15 @@ data class Profile(
     /** Jours du rappel de séance, « 1,3,5 » (1 = lundi) ; null sans rappel. */
     val reminderDays: String? = null,
     /** Heure du rappel de séance. */
-    val reminderHour: Int = Reminder.DEFAULT_HOUR
+    val reminderHour: Int = Reminder.DEFAULT_HOUR,
+    /** Garder l'écran allumé tant que la séance du jour est affichée et pas finie. */
+    val keepScreenOn: Boolean = true,
+    /** Enchaîner en superset les compléments qui ne se gênent pas. */
+    val supersets: Boolean = true,
+    /** Suivre la prise de créatine, avec un rappel le soir si elle manque. */
+    val creatine: Boolean = true,
+    /** Heure du rappel de créatine. */
+    val creatineHour: Int = Creatine.DEFAULT_HOUR
 ) {
     val age: Int?
         get() = birthDate?.let { yearsBetween(it, today()) }
@@ -565,7 +573,11 @@ data class ProgramItem(
     /** Variante du cycle : le nom du complément d'origine qu'elle remplace. */
     val rotatedFrom: String? = null,
     /** Une série ajoutée parce que ce mouvement visé stagne : son nom. */
-    val boostedFor: String? = null
+    val boostedFor: String? = null,
+    /** Remplacé pour aujourd'hui par l'usager : le nom de l'exercice prévu. */
+    val swappedFrom: String? = null,
+    /** La lettre du superset (« A », « B »…) qui lie cette ligne à sa voisine ; null seule. */
+    val superset: Char? = null
 ) {
     fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramItem = copy(phase = phase, returnFactor = returnFactor)
 
@@ -796,9 +808,31 @@ object Duration {
         return sets * setSeconds(item) + (sets - 1) * rest
     }
 
+    /**
+     * Secondes d'un superset : les séries des deux lignes, le passage de l'une à
+     * l'autre ([Supersets.SWITCH_SECONDS]), et une seule récup par tour, celle de la
+     * seconde ligne. C'est là que le superset fait gagner du temps.
+     */
+    fun pairSeconds(a: ProgramItem, b: ProgramItem): Int {
+        val rounds = maxOf(a.effectiveSets, b.effectiveSets)
+        if (rounds <= 0) return 0
+        val rest = b.restSeconds?.takeIf { it > 0 } ?: DEFAULT_REST_SECONDS
+        return a.effectiveSets * setSeconds(a) + b.effectiveSets * setSeconds(b) +
+            minOf(a.effectiveSets, b.effectiveSets) * Supersets.SWITCH_SECONDS + (rounds - 1) * rest
+    }
+
     fun minutes(items: List<ProgramItem>): Int {
         if (items.isEmpty()) return 0
-        val work = items.sumOf { itemSeconds(it) } + (items.size - 1) * TRANSITION_SECONDS
+        // Les lignes d'un même superset forment un seul poste.
+        val stations = mutableListOf<List<ProgramItem>>()
+        for (item in items) {
+            val last = stations.lastOrNull()
+            if (item.superset != null && last != null && last.size == 1 && last[0].superset == item.superset) {
+                stations[stations.lastIndex] = last + item
+            } else stations += listOf(item)
+        }
+        val work = stations.sumOf { if (it.size == 2) pairSeconds(it[0], it[1]) else itemSeconds(it[0]) } +
+            (stations.size - 1) * TRANSITION_SECONDS
         return Math.round((WARMUP_SECONDS + work) / 60.0).toInt()
     }
 

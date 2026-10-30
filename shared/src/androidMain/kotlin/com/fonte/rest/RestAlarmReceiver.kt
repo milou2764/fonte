@@ -6,7 +6,7 @@ import android.content.Intent
 import com.fonte.platform.MediaPause
 import com.fonte.platform.RestTimer
 
-/** Reçoit l'alarme de fin de récup, et le « Passer » de la notification. */
+/** Reçoit l'alarme de fin de récup, et le « Passer » et le « Série faite » de la notification. */
 class RestAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -19,6 +19,7 @@ class RestAlarmReceiver : BroadcastReceiver() {
                 RestTimer.cancel()
                 if (intent.getBooleanExtra(RestTimer.EXTRA_PAUSE, false)) MediaPause.hold()
             }
+            RestTimer.ACTION_LOG -> RestTimer.logFromNotification()
         }
     }
 }

@@ -105,3 +105,12 @@ actual fun applySystemBars(dark: Boolean) {
 actual fun refreshWidgets() {
     if (AppContext.ready) com.fonte.widget.SessionWidget.refresh(AppContext.context)
 }
+
+@Composable
+actual fun KeepScreenOn(on: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(view, on) {
+        view.keepScreenOn = on
+        onDispose { view.keepScreenOn = false }
+    }
+}

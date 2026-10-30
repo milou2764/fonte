@@ -3,6 +3,8 @@ package com.fonte.reminder
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.fonte.data.Repo
+import com.fonte.platform.CreatineReminder
 import com.fonte.platform.Reminders
 
 /** Reçoit l'alarme du rappel de séance. */
@@ -18,4 +20,14 @@ class ReminderReceiver : BroadcastReceiver() {
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) = Unit
+}
+
+/** Reçoit l'alarme du rappel de créatine, et le « Prise » de sa notification. */
+class CreatineReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            CreatineReminder.ACTION_REMIND -> CreatineReminder.fire()
+            CreatineReminder.ACTION_TAKEN -> Repo.setCreatineTaken(true)
+        }
+    }
 }

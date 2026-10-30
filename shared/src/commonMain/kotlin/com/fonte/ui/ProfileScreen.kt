@@ -321,6 +321,40 @@ fun ProfileScreen(onBack: (() -> Unit)?, onWeigh: () -> Unit, onNutrition: () ->
                         }
                         Switch(checked = profile.pauseMedia, onCheckedChange = { save(profile.copy(pauseMedia = it)) })
                     }
+                    SettingSwitch(
+                        title = S.t("ecran_allume_titre"),
+                        text = S.t("ecran_allume_texte"),
+                        checked = profile.keepScreenOn,
+                        onChange = { save(profile.copy(keepScreenOn = it)) }
+                    )
+                    SettingSwitch(
+                        title = S.t("supersets_titre"),
+                        text = S.t("supersets_texte"),
+                        checked = profile.supersets,
+                        onChange = { save(profile.copy(supersets = it)) }
+                    )
+                    SettingSwitch(
+                        title = S.t("creatine_reglage_titre"),
+                        text = S.t("creatine_reglage_texte"),
+                        checked = profile.creatine,
+                        onChange = {
+                            save(profile.copy(creatine = it))
+                            com.fonte.platform.CreatineReminder.refresh()
+                        }
+                    )
+                    if (profile.creatine) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                save(profile.copy(creatineHour = (profile.creatineHour + 23) % 24))
+                                com.fonte.platform.CreatineReminder.refresh()
+                            }) { Text("−") }
+                            Text(S.f("creatine_heure", profile.creatineHour), style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = {
+                                save(profile.copy(creatineHour = (profile.creatineHour + 1) % 24))
+                                com.fonte.platform.CreatineReminder.refresh()
+                            }) { Text("+") }
+                        }
+                    }
 
                     ReminderSettings(
                         days = Reminder.parseDays(profile.reminderDays),
@@ -389,6 +423,22 @@ fun ProfileScreen(onBack: (() -> Unit)?, onWeigh: () -> Unit, onNutrition: () ->
  * Le rappel de séance : les jours de la semaine (L à D) et l'heure. Choisir un premier
  * jour demande la permission de notifier, là où l'on comprend à quoi elle sert.
  */
+/** Un réglage tout ou rien : son titre, une ligne d'explication, l'interrupteur. */
+@Composable
+private fun SettingSwitch(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
 @Composable
 private fun ReminderSettings(days: Set<Int>, hour: Int, onChange: (Set<Int>, Int) -> Unit) {
     val askPermission = com.fonte.platform.rememberNotificationPermissionRequest { }

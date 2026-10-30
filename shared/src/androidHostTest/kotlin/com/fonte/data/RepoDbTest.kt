@@ -111,4 +111,51 @@ class RepoDbTest {
         assertEquals(OverloadCheck.Status.RELEVEE, check.status)
         assertTrue(check.threshold!! > 116.7)
     }
+
+    @Test
+    fun `a swap replaces the line for today only, and can be undone`() {
+        val p = program()
+        val line = Repo.plannedDay(p)!!.items.single()
+        val legPress = assertNotNull(Repo.exerciseIdByKey(Catalogue.LEG_PRESS))
+        Repo.swapExercise(line.id, legPress)
+        val swapped = Repo.plannedDay(p)!!.items.single()
+        assertEquals(legPress, swapped.exerciseId)
+        assertEquals(line.exerciseName, swapped.swappedFrom)
+        assertEquals(5, swapped.effectiveSets)                      // la prescription reste
+        assertTrue(Repo.swaps(ago(1)).isEmpty())                     // pour aujourd'hui seulement
+        assertTrue(Repo.swapOptions(line, Repo.plannedDay(p)!!).none { it.id == legPress })
+        Repo.swapExercise(line.id, null)
+        assertEquals(squat(), Repo.plannedDay(p)!!.items.single().exerciseId)
+    }
+
+    @Test
+    fun `creatine is ticked per day, and the new settings default to on`() {
+        val profile = Repo.profile()
+        assertTrue(profile.keepScreenOn && profile.supersets && profile.creatine)
+        assertEquals(Creatine.DEFAULT_HOUR, profile.creatineHour)
+        assertTrue(!Repo.creatineTaken())
+        Repo.setCreatineTaken(true)
+        assertTrue(Repo.creatineTaken())
+        assertEquals(setOf(today), Repo.creatineDays())
+        Repo.setCreatineTaken(false)
+        assertTrue(Repo.creatineDays().isEmpty())
+    }
+
+    @Test
+    fun `a set done from the notification follows the plan and attaches the session`() {
+        val id = Repo.createProgram("Fixe")
+        val first = Repo.program(id)!!.days.first()
+        Repo.saveProgramItem(first.id, null, squat(), sets = 3, reps = 5, percent = null, weight = 100.0, restSeconds = 150)
+        Repo.setActiveProgram(id)
+        val s = Repo.openSessionFor(today.toString())
+        assertEquals(1, Repo.nextSet()!!.index)
+        val logged = assertNotNull(Repo.logNextSet())
+        assertEquals(100.0, logged.done.weight)
+        assertEquals(150, logged.restSeconds)
+        assertEquals(2, logged.next!!.index)
+        val set = Repo.sessionSets(s).single()
+        assertEquals(5, set.reps)
+        assertEquals(150, set.restSeconds)
+        assertEquals(first.id, Repo.sessionProgramDayId(s))
+    }
 }

@@ -1,0 +1,101 @@
+package com.fonte.data
+
+/**
+ * Les supersets : deux compléments enchaînés, une série de l'un puis une série de
+ * l'autre, une seule récup par tour. À volume égal, la séance raccourcit nettement
+ * sans perte de charge, tant que les deux muscles ne se gênent pas : des antagonistes
+ * (pectoraux et dos, biceps et triceps, quadriceps et ischios) ou des muscles qui ne
+ * travaillent pas ensemble (Robbins 2010 ; Weakley 2017).
+ *
+ * Seuls les compléments à charge libre s'y prêtent : ni mouvement visé, ni variante
+ * lourde d'un grand mouvement, ni remède, ni série au max, ni tenue chronométrée.
+ */
+object Supersets {
+    /** Le passage d'une ligne à l'autre dans un superset : le temps de changer de poste. */
+    const val SWITCH_SECONDS = 15
+
+    private val ANTAGONISTS = setOf(
+        setOf(Muscle.PECTORAUX, Muscle.DOS),
+        setOf(Muscle.BICEPS, Muscle.TRICEPS),
+        setOf(Muscle.QUADRICEPS, Muscle.ISCHIOS)
+    )
+    private val UPPER = setOf(Muscle.PECTORAUX, Muscle.DOS, Muscle.EPAULES, Muscle.BICEPS, Muscle.TRICEPS)
+    private val LOWER = setOf(Muscle.QUADRICEPS, Muscle.ISCHIOS, Muscle.FESSIERS, Muscle.MOLLETS)
+
+    fun antagonists(a: Muscle, b: Muscle): Boolean = setOf(a, b) in ANTAGONISTS
+
+    /**
+     * Deux muscles qui peuvent s'enchaîner sans que l'un fatigue l'autre : des
+     * antagonistes, le haut et le bas du corps, les abdos ou les mollets avec un autre
+     * muscle, les épaules avec les bras (élévations et triceps, pas les pectoraux, que
+     * les épaules aident à pousser).
+     */
+    fun compatible(a: Muscle, b: Muscle): Boolean = when {
+        a == b || a == Muscle.AUTRE || b == Muscle.AUTRE -> false
+        antagonists(a, b) -> true
+        a == Muscle.ABDOS || b == Muscle.ABDOS || a == Muscle.MOLLETS || b == Muscle.MOLLETS -> true
+        (a in UPPER && b in LOWER) || (a in LOWER && b in UPPER) -> true
+        setOf(a, b).let { Muscle.EPAULES in it && (Muscle.BICEPS in it || Muscle.TRICEPS in it) } -> true
+        else -> false
+    }
+
+    /** Une ligne qui peut entrer dans un superset. */
+    fun eligible(item: ProgramItem, goalIds: Set<Long>): Boolean =
+        item.loadKind == LoadKind.LIBRE && !item.isRemedy && !item.amrap && !item.timed &&
+            item.exerciseId !in goalIds &&
+            Variation.liftOf(item.exerciseKey) == null && item.exerciseKey !in Variation.LIFT_VARIANTS.keys
+
+    /**
+     * Le jour avec ses supersets : les antagonistes d'abord, puis les autres paires
+     * compatibles, dans l'ordre du jour. La seconde ligne d'une paire vient juste après
+     * la première ; les deux portent la même lettre.
+     */
+    fun pair(day: ProgramDay, goalIds: Set<Long>, muscleOf: (Long) -> Muscle?): ProgramDay {
+        val candidates = day.items.filter { eligible(it, goalIds) && muscleOf(it.exerciseId) != null }
+        val partner = mutableMapOf<Long, Long>()
+        fun match(accept: (Muscle, Muscle) -> Boolean) {
+            for (a in candidates) {
+                if (a.id in partner) continue
+                val ma = muscleOf(a.exerciseId)!!
+                val b = candidates.firstOrNull { it.id != a.id && it.id !in partner && accept(ma, muscleOf(it.exerciseId)!!) }
+                    ?: continue
+                partner[a.id] = b.id
+                partner[b.id] = a.id
+            }
+        }
+        match(::antagonists)
+        match(::compatible)
+        if (partner.isEmpty()) return day
+
+        val byId = day.items.associateBy { it.id }
+        val ordered = mutableListOf<ProgramItem>()
+        var letter = 'A'
+        for (item in day.items) {
+            if (ordered.any { it.id == item.id }) continue
+            val other = partner[item.id]?.let { byId[it] }
+            if (other == null) {
+                ordered += item
+            } else {
+                ordered += item.copy(superset = letter)
+                ordered += other.copy(superset = letter)
+                letter++
+            }
+        }
+        return day.copy(items = ordered)
+    }
+
+    /** L'autre ligne du superset de [item], ou null. */
+    fun partnerOf(item: ProgramItem, day: ProgramDay): ProgramItem? =
+        item.superset?.let { s -> day.items.firstOrNull { it.superset == s && it.id != item.id } }
+
+    /**
+     * La récup après une série de [item], [sets] comprenant cette série : le simple
+     * passage à l'autre ligne quand elle est en retard dans le superset, la récup
+     * prévue sinon ([normal]).
+     */
+    fun restAfter(item: ProgramItem, day: ProgramDay, sets: List<SetEntry>, normal: Int): Int {
+        val other = partnerOf(item, day) ?: return normal
+        val otherDone = other.doneIn(sets)
+        return if (otherDone < other.effectiveSets && otherDone < item.doneIn(sets)) SWITCH_SECONDS else normal
+    }
+}
