@@ -41,11 +41,23 @@ class SupersetsTest {
     }
 
     @Test
-    fun `heavy variants, goals and remedies stay alone`() {
-        val paused = line(11, 1, Catalogue.PAUSED_BENCH_PRESS)
-        val day = ProgramDay(1, 1, 1, null, listOf(paused, line(12, 2), line(13, 6), line(14, 7).copy(remedy = "blocage|9")))
+    fun `goals, remedies and big lifts stay alone`() {
+        val squat = line(10, 6, Catalogue.SQUAT)
+        val day = ProgramDay(1, 1, 1, null, listOf(squat, line(12, 7), line(13, 6).copy(id = 13), line(14, 7).copy(remedy = "blocage|9")))
+        // Le squat en charge libre reste un grand mouvement ; l'objectif et le remède restent seuls.
         val paired = Supersets.pair(day, goalIds = setOf(6L), muscleOf = muscles::get)
         assertTrue(paired.items.all { it.superset == null })
+    }
+
+    @Test
+    fun `a heavy variant pairs only with its antagonist`() {
+        // Le jour legs de l'usager : roumain (ischios) et leg extension (quadriceps).
+        val rdl = line(11, 7, Catalogue.ROMANIAN_DEADLIFT)
+        val legs = ProgramDay(1, 1, 1, null, listOf(rdl, line(12, 6, Catalogue.LEG_EXTENSION)))
+        assertEquals(listOf('A', 'A'), Supersets.pair(legs, emptySet(), muscles::get).items.map { it.superset })
+        // Le couché avec pause et un leg extension (haut et bas : compatibles, pas antagonistes) : chacun seul.
+        val push = ProgramDay(1, 1, 1, null, listOf(line(11, 1, Catalogue.PAUSED_BENCH_PRESS), line(12, 6)))
+        assertTrue(Supersets.pair(push, emptySet(), muscles::get).items.all { it.superset == null })
     }
 
     @Test

@@ -1696,9 +1696,10 @@ object Repo {
         val muscle = catalogue.firstOrNull { it.id == item.exerciseId }?.muscle
         val sameMuscle = muscle?.let { m -> catalogue.filter { it.muscle == m } }.orEmpty()
         val taken = day.items.map { it.exerciseId }.toSet() + item.exerciseId
+        // L'exercice prévu se retrouve par « Revenir à… », pas dans la liste.
         return (keys.mapNotNull { byKey[it] } + sameMuscle)
             .distinctBy { it.id }
-            .filter { it.id !in taken }
+            .filter { it.id !in taken && it.name != item.swappedFrom }
             .take(limit)
     }
 

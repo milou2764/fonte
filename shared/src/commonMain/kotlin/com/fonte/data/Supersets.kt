@@ -7,8 +7,8 @@ package com.fonte.data
  * (pectoraux et dos, biceps et triceps, quadriceps et ischios) ou des muscles qui ne
  * travaillent pas ensemble (Robbins 2010 ; Weakley 2017).
  *
- * Seuls les compléments à charge libre s'y prêtent : ni mouvement visé, ni variante
- * lourde d'un grand mouvement, ni remède, ni série au max, ni tenue chronométrée.
+ * Seuls les compléments à charge libre s'y prêtent : ni mouvement visé, ni remède, ni
+ * série au max, ni tenue chronométrée ; une variante lourde, seulement avec son antagoniste.
  */
 object Supersets {
     /** Le passage d'une ligne à l'autre dans un superset : le temps de changer de poste. */
@@ -39,32 +39,38 @@ object Supersets {
         else -> false
     }
 
-    /** Une ligne qui peut entrer dans un superset. */
+    /** Une ligne qui peut entrer dans un superset : un complément, jamais un grand mouvement. */
     fun eligible(item: ProgramItem, goalIds: Set<Long>): Boolean =
         item.loadKind == LoadKind.LIBRE && !item.isRemedy && !item.amrap && !item.timed &&
-            item.exerciseId !in goalIds &&
-            Variation.liftOf(item.exerciseKey) == null && item.exerciseKey !in Variation.LIFT_VARIANTS.keys
+            item.exerciseId !in goalIds && item.exerciseKey !in Variation.LIFT_VARIANTS.keys
 
     /**
-     * Le jour avec ses supersets : les antagonistes d'abord, puis les autres paires
-     * compatibles, dans l'ordre du jour. La seconde ligne d'une paire vient juste après
-     * la première ; les deux portent la même lettre.
+     * Une variante lourde d'un grand mouvement (roumain, couché avec pause…) : elle
+     * n'entre en superset qu'avec son antagoniste, qui ne lui prend rien.
+     */
+    fun heavy(item: ProgramItem): Boolean = Variation.liftOf(item.exerciseKey) != null
+
+    /**
+     * Le jour avec ses supersets : les antagonistes d'abord (variantes lourdes
+     * comprises, le roumain avec le leg extension), puis les autres paires compatibles
+     * entre compléments légers, dans l'ordre du jour. La seconde ligne d'une paire
+     * vient juste après la première ; les deux portent la même lettre.
      */
     fun pair(day: ProgramDay, goalIds: Set<Long>, muscleOf: (Long) -> Muscle?): ProgramDay {
         val candidates = day.items.filter { eligible(it, goalIds) && muscleOf(it.exerciseId) != null }
         val partner = mutableMapOf<Long, Long>()
-        fun match(accept: (Muscle, Muscle) -> Boolean) {
-            for (a in candidates) {
+        fun match(pool: List<ProgramItem>, accept: (Muscle, Muscle) -> Boolean) {
+            for (a in pool) {
                 if (a.id in partner) continue
                 val ma = muscleOf(a.exerciseId)!!
-                val b = candidates.firstOrNull { it.id != a.id && it.id !in partner && accept(ma, muscleOf(it.exerciseId)!!) }
+                val b = pool.firstOrNull { it.id != a.id && it.id !in partner && accept(ma, muscleOf(it.exerciseId)!!) }
                     ?: continue
                 partner[a.id] = b.id
                 partner[b.id] = a.id
             }
         }
-        match(::antagonists)
-        match(::compatible)
+        match(candidates, ::antagonists)
+        match(candidates.filter { !heavy(it) }, ::compatible)
         if (partner.isEmpty()) return day
 
         val byId = day.items.associateBy { it.id }
