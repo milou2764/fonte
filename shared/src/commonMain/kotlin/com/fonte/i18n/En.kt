@@ -1638,5 +1638,6 @@ object En {
         "remplacer_aide" to "For today only. Same sets and reps; the load follows your known strength on the chosen exercise.",
         "remplacer_aucun" to "No other close exercise in the catalogue.",
         "revenir_a" to "Back to {0}",
+        "pour_muscle_a_la_place_de" to "For the {0}, instead of {1}",
     )
 }

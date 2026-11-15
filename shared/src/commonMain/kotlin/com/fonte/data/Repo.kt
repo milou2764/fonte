@@ -1615,7 +1615,25 @@ object Repo {
                 .filter { it.id !in taken && it.id !in goalIds && it.id !in mainIds }
                 .take(Variation.MAX_OPTIONS)
         }
-        return Variation.oneVariantPerLift(Variation.rotate(day, cycle, goalIds, alternatives, ::strengthRef), goalIds)
+        val catalogue = exercisesByUsage()
+        val muscles = catalogue.mapNotNull { e -> e.muscle?.let { e.id to it } }.toMap()
+        // Pour un muscle qui manque : les compléments des mouvements du jour d'abord (le
+        // développé militaire pour le couché), puis les exercices les plus pratiqués.
+        // Jamais un mouvement visé, un grand mouvement ou sa variante, ni une tenue.
+        val pick = { muscle: Muscle, taken: Set<Long> ->
+            val dayKeys = day.items.mapNotNull { it.exerciseKey }
+            val complements = (dayKeys + dayKeys.mapNotNull { Variation.liftOf(it) })
+                .flatMap { Coach.COMPLEMENTS[it].orEmpty() }.mapNotNull { byKey[it] }
+            (complements + catalogue).firstOrNull {
+                it.muscle == muscle && it.id !in taken && it.id !in goalIds && it.id !in mainIds &&
+                    Variation.liftOf(it.key) == null && it.key !in Variation.LIFT_VARIANTS.keys && it.key !in Catalogue.TIMED
+            }
+        }
+        val splitOf = { item: ProgramItem ->
+            Prilepin.splitOf(Prilepin.PlanExercise(item.exerciseId, item.exerciseName, muscles[item.exerciseId], key = item.exerciseKey))
+        }
+        val rotated = Variation.rotate(day, cycle, goalIds, alternatives, ::strengthRef)
+        return Variation.balance(rotated, goalIds, muscles::get, splitOf, pick, ::strengthRef)
     }
 
     /**
@@ -2523,14 +2541,19 @@ object Repo {
         return Freshness.pick(pastTrainingDays(), localToday(), program.days, normal)
     }
 
-    /** Le jour qui suit le dernier jour fait (avec au moins une série), dans l'ordre du programme. */
+    /**
+     * Le jour qui suit le dernier jour fait (avec au moins une série) avant aujourd'hui,
+     * dans l'ordre du programme. La séance du jour n'en fait pas partie : sa première
+     * série ne doit pas déplacer le jour proposé (ni le choix « reposé ») en pleine séance.
+     */
     fun nextProgramDay(program: Program): ProgramDay? {
         if (program.days.isEmpty()) return null
         val sql = """
             SELECT d.position FROM session s JOIN program_day d ON d.id = s.program_day_id
-            WHERE d.program_id = ? AND EXISTS (SELECT 1 FROM set_entry e WHERE e.session_id = s.id) ORDER BY s.started_at DESC LIMIT 1
+            WHERE d.program_id = ? AND s.day < ? AND EXISTS (SELECT 1 FROM set_entry e WHERE e.session_id = s.id)
+            ORDER BY s.started_at DESC LIMIT 1
         """.trimIndent()
-        val last = db.rawQuery(sql, arrayOf(program.id.toString()))
+        val last = db.rawQuery(sql, arrayOf(program.id.toString(), localToday().toString()))
             .use { c -> if (c.moveToFirst()) c.getInt(0) else null }
             ?: return program.days.first()
         return program.days.firstOrNull { it.position == last % program.days.size + 1 }

@@ -68,7 +68,7 @@ object CliReport {
                 "   charge proposée : ${weight?.let { fmtLoad(it) } ?: "à trouver"} · fait ${item.doneIn(sets)}/${item.effectiveSets}" +
                     tags(item, day).joinToString("") { " · $it" }
             )
-            item.strength?.let { appendLine("   référence : ${it.valueLabel} (${it.originLabel}, ${shortDay(localDateOf(it.at))})") }
+            item.strength?.let { appendLine("   référence : ${it.valueLabel} — ${it.originLabel}, ${shortDay(localDateOf(it.at))}") }
             val history = Repo.exerciseHistory(item.exerciseId, sessionId ?: -1)
             if (history.isNotEmpty()) {
                 appendLine("   dernières : " + history.joinToString(" | ") { "${shortDay(parseDay(it.day))} ${it.summary}" })
@@ -115,6 +115,7 @@ object CliReport {
         item.superset?.let { s -> "superset $s avec ${Supersets.partnerOf(item, day)?.exerciseName}" },
         item.swappedFrom?.let { "remplace $it (aujourd'hui)" },
         item.rotatedFrom?.let { "variante de $it" },
+        item.fillsMuscle?.let { m -> "pour les ${m.label.lowercase()}, à la place de ${item.fillsFor}" },
         item.boostedFor?.let { "+1 série car $it stagne" },
         item.remedy?.let { "remède" }
     )
@@ -163,7 +164,7 @@ object CliReport {
             val ref = Repo.strengthRef(id)
             appendLine(
                 "${Repo.exerciseName(id)} : " +
-                    (ref?.let { "${it.valueLabel} (${it.originLabel}, ${shortDay(localDateOf(it.at))})" } ?: "pas de référence")
+                    (ref?.let { "${it.valueLabel} — ${it.originLabel}, ${shortDay(localDateOf(it.at))}" } ?: "pas de référence")
             )
             goals.firstOrNull { it.exerciseId == id }?.let { goal ->
                 appendLine(

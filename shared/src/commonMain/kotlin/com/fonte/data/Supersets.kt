@@ -59,18 +59,19 @@ object Supersets {
     fun pair(day: ProgramDay, goalIds: Set<Long>, muscleOf: (Long) -> Muscle?): ProgramDay {
         val candidates = day.items.filter { eligible(it, goalIds) && muscleOf(it.exerciseId) != null }
         val partner = mutableMapOf<Long, Long>()
-        fun match(pool: List<ProgramItem>, accept: (Muscle, Muscle) -> Boolean) {
+        fun muscle(item: ProgramItem) = muscleOf(item.exerciseId)!!
+        fun match(pool: List<ProgramItem>, accept: (ProgramItem, ProgramItem) -> Boolean) {
             for (a in pool) {
                 if (a.id in partner) continue
-                val ma = muscleOf(a.exerciseId)!!
-                val b = pool.firstOrNull { it.id != a.id && it.id !in partner && accept(ma, muscleOf(it.exerciseId)!!) }
-                    ?: continue
+                val b = pool.firstOrNull { it.id != a.id && it.id !in partner && accept(a, it) } ?: continue
                 partner[a.id] = b.id
                 partner[b.id] = a.id
             }
         }
-        match(candidates, ::antagonists)
-        match(candidates.filter { !heavy(it) }, ::compatible)
+        match(candidates) { a, b -> antagonists(muscle(a), muscle(b)) }
+        match(candidates.filter { !heavy(it) }) { a, b ->
+            compatible(muscle(a), muscle(b)) && !pressWithHelpers(a, muscle(b)) && !pressWithHelpers(b, muscle(a))
+        }
         if (partner.isEmpty()) return day
 
         val byId = day.items.associateBy { it.id }
@@ -89,6 +90,18 @@ object Supersets {
         }
         return day.copy(items = ordered)
     }
+
+    /** Les développés : ils font travailler ensemble pectoraux, épaules et triceps. */
+    private val PRESSES = setOf(Catalogue.OVERHEAD_PRESS, Catalogue.DIPS, Catalogue.PUSH_UPS, Catalogue.PAUSED_PUSH_UP)
+    private val PRESS_HELPERS = setOf(Muscle.PECTORAUX, Muscle.EPAULES, Muscle.TRICEPS)
+
+    /**
+     * Un développé avec un exercice des muscles qui l'aident : le développé militaire
+     * et le triceps poulie se fatiguent l'un l'autre, les élévations latérales et le
+     * triceps poulie non.
+     */
+    private fun pressWithHelpers(item: ProgramItem, other: Muscle): Boolean =
+        item.exerciseKey in PRESSES && other in PRESS_HELPERS
 
     /** L'autre ligne du superset de [item], ou null. */
     fun partnerOf(item: ProgramItem, day: ProgramDay): ProgramItem? =

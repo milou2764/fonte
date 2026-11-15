@@ -83,7 +83,7 @@ object Variation {
     /**
      * Les variantes de chaque grand mouvement : le même geste, chargé lourd. Le couché
      * suivi d'un couché avec pause puis d'un couché prise serrée, c'est trois fois la
-     * même fatigue : le dernier se fait sans application, et n'apporte plus rien.
+     * même fatigue : la seconde variante n'a sa place que si rien d'autre ne manque.
      */
     val LIFT_VARIANTS: Map<String, List<String>> = mapOf(
         Catalogue.BENCH_PRESS to listOf(
@@ -98,20 +98,71 @@ object Variation {
     /** Le grand mouvement dont [key] est une variante, ou null. */
     fun liftOf(key: String?): String? = LIFT_VARIANTS.entries.firstOrNull { key in it.value }?.key
 
+    /** Les muscles qu'un jour de chaque famille doit travailler. */
+    val WANTED: Map<Prilepin.Split, Set<Muscle>> = mapOf(
+        Prilepin.Split.PUSH to setOf(Muscle.PECTORAUX, Muscle.EPAULES, Muscle.TRICEPS),
+        Prilepin.Split.PULL to setOf(Muscle.DOS, Muscle.BICEPS),
+        Prilepin.Split.LEGS to setOf(Muscle.QUADRICEPS, Muscle.ISCHIOS)
+    )
+
     /**
-     * Une variante au plus par mouvement dans la journée : les suivantes sautent. Un
-     * remède, un objectif ou une ligne chargée en % ne saute jamais, et compte comme
-     * la variante du jour ; sinon c'est la première dans l'ordre qui reste.
+     * Les muscles visés d'abord. Un jour de programme travaille les muscles de sa
+     * famille (push : pectoraux, épaules, triceps ; pull : dos, biceps ; legs :
+     * quadriceps, ischios). Quand l'un manque, une ligne cède sa place à un complément
+     * pour lui ([pick]) : d'abord une seconde variante du même grand mouvement (le
+     * couché avec pause puis le couché prise serrée), puis le dernier doublon (deux
+     * compléments du même muscle). Quand tout est couvert, la seconde variante reste :
+     * le temps de la séance la prévoyait.
+     *
+     * Ne cèdent jamais leur place : les lignes en %, les remèdes, les objectifs. [splitOf]
+     * donne la famille d'une ligne : le jour prend celle de ses lignes en %, et n'est pas
+     * touché s'il en mêle plusieurs.
      */
-    fun oneVariantPerLift(day: ProgramDay, goalIds: Set<Long>): ProgramDay {
-        val kept = day.items.filter { !droppable(it, goalIds) }.mapNotNull { liftOf(it.exerciseKey) }.toMutableSet()
-        val items = day.items.filter { item ->
-            val lift = liftOf(item.exerciseKey)
-            !droppable(item, goalIds) || lift == null || kept.add(lift)
+    fun balance(
+        day: ProgramDay,
+        goalIds: Set<Long>,
+        muscleOf: (Long) -> Muscle?,
+        splitOf: (ProgramItem) -> Prilepin.Split,
+        pick: (Muscle, taken: Set<Long>) -> Exercise?,
+        strengthOf: (Long) -> StrengthRef?
+    ): ProgramDay {
+        val split = day.items.filter { it.loadKind == LoadKind.POURCENT }.map(splitOf).toSet().singleOrNull() ?: return day
+        val wanted = WANTED[split].orEmpty()
+        val items = day.items.toMutableList()
+
+        // Les lignes qui peuvent céder leur place, dans l'ordre où elles le font.
+        val seenLifts = items.filter { !yields(it, goalIds) }.mapNotNull { liftOf(it.exerciseKey) }.toMutableSet()
+        val extraVariants = items.indices.filter { i ->
+            val lift = liftOf(items[i].exerciseKey)
+            yields(items[i], goalIds) && lift != null && !seenLifts.add(lift)
+        }
+        // Un doublon : une autre ligne du jour travaille déjà ce muscle ; les derniers partent d'abord.
+        val duplicates = items.indices.filter { i ->
+            val muscle = muscleOf(items[i].exerciseId)
+            yields(items[i], goalIds) && muscle != null && i !in extraVariants &&
+                items.indices.any { it != i && muscleOf(items[it].exerciseId) == muscle }
+        }.reversed()
+        val yielding = ArrayDeque(extraVariants + duplicates)
+
+        for (muscle in wanted) {
+            if (items.any { muscleOf(it.exerciseId) == muscle }) continue
+            val index = yielding.removeFirstOrNull() ?: break
+            val exercise = pick(muscle, items.map { it.exerciseId }.toSet()) ?: continue
+            val replaced = items[index]
+            items[index] = replaced.copy(
+                exerciseId = exercise.id,
+                exerciseName = exercise.name,
+                exerciseKey = exercise.key,
+                strength = strengthOf(exercise.id),
+                rotatedFrom = null,
+                fillsFor = replaced.exerciseName,
+                fillsMuscle = muscle
+            )
         }
         return day.copy(items = items)
     }
 
-    private fun droppable(item: ProgramItem, goalIds: Set<Long>): Boolean =
+    /** Une ligne qui peut laisser sa place : un complément à charge libre, ni remède, ni objectif. */
+    private fun yields(item: ProgramItem, goalIds: Set<Long>): Boolean =
         item.loadKind == LoadKind.LIBRE && !item.isRemedy && item.exerciseId !in goalIds
 }

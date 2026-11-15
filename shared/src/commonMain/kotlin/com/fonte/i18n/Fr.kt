@@ -1638,5 +1638,6 @@ object Fr {
         "remplacer_aide" to "Pour aujourd'hui seulement. Mêmes séries et reps ; la charge suit ta force connue sur l'exercice choisi.",
         "remplacer_aucun" to "Aucun autre exercice proche au catalogue.",
         "revenir_a" to "Revenir à {0}",
+        "pour_muscle_a_la_place_de" to "Pour les {0}, à la place de {1}",
     )
 }

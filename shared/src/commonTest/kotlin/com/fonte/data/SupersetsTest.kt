@@ -61,6 +61,17 @@ class SupersetsTest {
     }
 
     @Test
+    fun `a press does not pair with the muscles that help it`() {
+        // Développé militaire (épaules) et triceps poulie : le militaire fatigue les triceps.
+        val press = line(11, 5, Catalogue.OVERHEAD_PRESS)
+        val day = ProgramDay(1, 1, 1, null, listOf(press, line(12, 3)))
+        assertTrue(Supersets.pair(day, emptySet(), muscles::get).items.all { it.superset == null })
+        // Des élévations (épaules, sans clé de développé) et le triceps poulie : oui.
+        val raises = ProgramDay(1, 1, 1, null, listOf(line(11, 5), line(12, 3)))
+        assertEquals(listOf('A', 'A'), Supersets.pair(raises, emptySet(), muscles::get).items.map { it.superset })
+    }
+
+    @Test
     fun `within a superset, the first set hands over quickly, the second rests`() {
         val day = Supersets.pair(ProgramDay(1, 1, 1, null, listOf(line(11, 3), line(12, 4))), emptySet(), muscles::get)
         val (a, b) = day.items

@@ -44,19 +44,48 @@ class VariationTest {
 
     private fun lift(id: Long, key: String) = item(exerciseId = id, sets = 3, reps = 8).copy(exerciseKey = key)
 
+    // Le jour Push · lourd de l'usager : couché en %, couché avec pause, prise serrée, triceps poulie.
+    private val bench = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0).copy(exerciseKey = Catalogue.BENCH_PRESS)
+    private val paused = lift(36, Catalogue.PAUSED_BENCH_PRESS)
+    private val closeGrip = lift(37, Catalogue.CLOSE_GRIP_BENCH_PRESS)
+    private val skull = lift(38, Catalogue.SKULL_CRUSHER)
+    private val pushdown = lift(24, Catalogue.TRICEPS_PUSHDOWN)
+    private val raise = lift(26, Catalogue.LATERAL_RAISE)
+    private val muscles = mapOf(
+        1L to Muscle.PECTORAUX, 36L to Muscle.PECTORAUX, 37L to Muscle.TRICEPS, 38L to Muscle.TRICEPS,
+        24L to Muscle.TRICEPS, 26L to Muscle.EPAULES, 3L to Muscle.EPAULES
+    )
+    private val press = Exercise(3, "Développé militaire", muscle = Muscle.EPAULES, key = Catalogue.OVERHEAD_PRESS)
+
+    private fun balance(vararg items: ProgramItem, goals: Set<Long> = emptySet(), pick: Exercise? = press) =
+        Variation.balance(
+            ProgramDay(1, 1, 1, null, items.toList()), goals, muscles::get, { Prilepin.Split.PUSH },
+            { muscle, taken -> pick?.takeIf { it.muscle == muscle && it.id !in taken } }, { null }
+        ).items
+
     @Test
-    fun `one variant per lift and per day`() {
-        val bench = item(exerciseId = 1, sets = 5, reps = 3, percent = 85.0).copy(exerciseKey = Catalogue.BENCH_PRESS)
-        val paused = lift(36, Catalogue.PAUSED_BENCH_PRESS)
-        val closeGrip = lift(37, Catalogue.CLOSE_GRIP_BENCH_PRESS)
-        val pushdown = lift(24, Catalogue.TRICEPS_PUSHDOWN)
-        val day = ProgramDay(1, 1, 1, null, listOf(bench, paused, closeGrip, pushdown))
-        // Le couché, sa première variante, le triceps : la prise serrée saute.
-        assertEquals(listOf(1L, 36L, 24L), Variation.oneVariantPerLift(day, emptySet()).items.map { it.exerciseId })
-        // Un objectif reste, et c'est lui la variante du jour.
-        assertEquals(listOf(1L, 37L, 24L), Variation.oneVariantPerLift(day, setOf(37)).items.map { it.exerciseId })
-        // Un remède reste aussi.
-        val remedy = day.copy(items = listOf(bench, paused, closeGrip.copy(remedy = "blocage|1")))
-        assertEquals(listOf(1L, 37L), Variation.oneVariantPerLift(remedy, emptySet()).items.map { it.exerciseId })
+    fun `a missing muscle takes the place of the second variant`() {
+        // Pas d'épaules : la prise serrée (seconde variante du couché) cède sa place au militaire.
+        val items = balance(bench, paused, closeGrip, pushdown)
+        assertEquals(listOf(1L, 36L, 3L, 24L), items.map { it.exerciseId })
+        assertEquals(closeGrip.exerciseName, items[2].fillsFor)
+        assertEquals(Muscle.EPAULES, items[2].fillsMuscle)
+        assertEquals(3, items[2].sets)                                   // la prescription reste
+    }
+
+    @Test
+    fun `with every muscle covered, the second variant stays`() {
+        val items = balance(bench, paused, closeGrip, pushdown, raise)
+        assertEquals(listOf(1L, 36L, 37L, 24L, 26L), items.map { it.exerciseId })
+    }
+
+    @Test
+    fun `without a second variant, the last duplicate gives way`() {
+        // Barre au front et triceps poulie : deux fois les triceps, la seconde laisse la place aux épaules.
+        assertEquals(listOf(1L, 36L, 38L, 3L), balance(bench, paused, skull, pushdown).map { it.exerciseId })
+        // Un objectif ne cède jamais sa place : c'est l'autre doublon des triceps qui part, pas le couché avec pause.
+        assertEquals(listOf(1L, 36L, 3L, 24L), balance(bench, paused, skull, pushdown, goals = setOf(24L)).map { it.exerciseId })
+        // Rien à proposer pour le muscle : le jour reste tel quel.
+        assertEquals(listOf(1L, 36L, 38L, 24L), balance(bench, paused, skull, pushdown, pick = null).map { it.exerciseId })
     }
 }

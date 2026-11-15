@@ -723,9 +723,10 @@ private fun PrescriptionCard(
                     modifier = tagModifier
                 )
             }
-            (item.swappedFrom ?: item.rotatedFrom)?.let {
+            (item.fillsMuscle?.let { m -> item.fillsFor?.let { S.f("pour_muscle_a_la_place_de", m.label.lowercase(), it) } }
+                ?: (item.swappedFrom ?: item.rotatedFrom)?.let { S.f("a_la_place_de", it) })?.let {
                 Text(
-                    S.f("a_la_place_de", it),
+                    it,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -73,6 +73,18 @@ class RepoDbTest {
     }
 
     @Test
+    fun `today's first set does not move the proposed day`() {
+        val p = program()
+        val (d1, d2) = p.days.map { it.id }
+        session(ago(5), d1)
+        assertEquals(d2, Repo.nextProgramDay(p)?.id)
+        // La séance du jour commence sur le jour 2 : le jour proposé reste le 2, pas le suivant
+        // (c'était le bug : le bandeau « reposé » disparaissait à la première série).
+        session(today.toString(), d2)
+        assertEquals(d2, Repo.nextProgramDay(p)?.id)
+    }
+
+    @Test
     fun `empty past sessions are purged, today's is kept`() {
         session(ago(3), null, withSet = false)
         val kept = session(ago(2), null)

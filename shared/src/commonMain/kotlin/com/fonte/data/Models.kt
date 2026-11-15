@@ -577,7 +577,11 @@ data class ProgramItem(
     /** Remplacé pour aujourd'hui par l'usager : le nom de l'exercice prévu. */
     val swappedFrom: String? = null,
     /** La lettre du superset (« A », « B »…) qui lie cette ligne à sa voisine ; null seule. */
-    val superset: Char? = null
+    val superset: Char? = null,
+    /** Mise là pour un muscle visé qui manquait au jour : la ligne qu'elle remplace… */
+    val fillsFor: String? = null,
+    /** … et le muscle qu'elle couvre. */
+    val fillsMuscle: Muscle? = null
 ) {
     fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramItem = copy(phase = phase, returnFactor = returnFactor)
 
