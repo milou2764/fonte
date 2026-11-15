@@ -52,7 +52,7 @@ object CliReport {
                 day.durationLabel
             ).joinToString(" · ")
         )
-        val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
+        val done = day.doneIn(sets)
         appendLine(
             "Avancement : $done/${day.setCount} séries · " +
                 if (dayId == null) "jour proposé par l'app (pas encore commencé)" else "jour en cours"
@@ -117,7 +117,8 @@ object CliReport {
         item.rotatedFrom?.let { "variante de $it" },
         item.fillsMuscle?.let { m -> "pour les ${m.label.lowercase()}, à la place de ${item.fillsFor}" },
         item.boostedFor?.let { "+1 série car $it stagne" },
-        item.remedy?.let { "remède" }
+        item.remedy?.let { "remède" },
+        "bonus : s'il reste du temps, hors avancement".takeIf { item.bonus }
     )
 
     private fun StringBuilder.appendTodaySets(sets: List<SetEntry>) {

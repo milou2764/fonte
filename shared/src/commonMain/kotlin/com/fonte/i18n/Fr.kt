@@ -1639,5 +1639,7 @@ object Fr {
         "remplacer_aucun" to "Aucun autre exercice proche au catalogue.",
         "revenir_a" to "Revenir à {0}",
         "pour_muscle_a_la_place_de" to "Pour les {0}, à la place de {1}",
+        "bonus" to "bonus",
+        "bonus_aide" to "Si tu as tout fini et qu'il te reste du temps : hors de l'avancement de la séance.",
     )
 }

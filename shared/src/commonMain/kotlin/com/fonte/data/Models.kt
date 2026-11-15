@@ -581,7 +581,9 @@ data class ProgramItem(
     /** Mise là pour un muscle visé qui manquait au jour : la ligne qu'elle remplace… */
     val fillsFor: String? = null,
     /** … et le muscle qu'elle couvre. */
-    val fillsMuscle: Muscle? = null
+    val fillsMuscle: Muscle? = null,
+    /** Un bonus, en fin de séance : à faire s'il reste du temps, hors de l'avancement. */
+    val bonus: Boolean = false
 ) {
     fun inPhase(phase: Phase, returnFactor: Double = 1.0): ProgramItem = copy(phase = phase, returnFactor = returnFactor)
 
@@ -771,10 +773,16 @@ data class ProgramDay(
     /** « Jour 2 » ou « Jour 2 · Tirage ». */
     val title: String get() = S.f("jour_2", position) + (name?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
 
-    val setCount: Int get() = items.sumOf { it.effectiveSets }
+    /** Les lignes à faire : les bonus, en fin de séance s'il reste du temps, n'en sont pas. */
+    val required: List<ProgramItem> get() = items.filter { !it.bonus }
 
-    /** Durée estimée de la séance, en minutes ; 0 pour un jour vide. */
-    val estimatedMinutes: Int get() = Duration.minutes(items)
+    val setCount: Int get() = required.sumOf { it.effectiveSets }
+
+    /** Séries faites sur les lignes à faire, sans compter au-delà du prévu de chacune. */
+    fun doneIn(sets: List<SetEntry>): Int = required.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
+
+    /** Durée estimée de la séance, bonus non compris, en minutes ; 0 pour un jour vide. */
+    val estimatedMinutes: Int get() = Duration.minutes(required)
 
     /** « ~55 min », ou « ~1 h 10 ». */
     val durationLabel: String get() = Duration.label(estimatedMinutes)

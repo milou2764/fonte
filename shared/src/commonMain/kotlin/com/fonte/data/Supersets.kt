@@ -41,7 +41,7 @@ object Supersets {
 
     /** Une ligne qui peut entrer dans un superset : un complément, jamais un grand mouvement. */
     fun eligible(item: ProgramItem, goalIds: Set<Long>): Boolean =
-        item.loadKind == LoadKind.LIBRE && !item.isRemedy && !item.amrap && !item.timed &&
+        item.loadKind == LoadKind.LIBRE && !item.isRemedy && !item.amrap && !item.timed && !item.bonus &&
             item.exerciseId !in goalIds && item.exerciseKey !in Variation.LIFT_VARIANTS.keys
 
     /**

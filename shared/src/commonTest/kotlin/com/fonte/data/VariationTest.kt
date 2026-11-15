@@ -3,6 +3,7 @@ package com.fonte.data
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class VariationTest {
     private val row = item(exerciseId = 2, sets = 3, reps = 8).copy(exerciseName = "Rowing barre")
@@ -57,35 +58,63 @@ class VariationTest {
     )
     private val press = Exercise(3, "Développé militaire", muscle = Muscle.EPAULES, key = Catalogue.OVERHEAD_PRESS)
 
-    private fun balance(vararg items: ProgramItem, goals: Set<Long> = emptySet(), pick: Exercise? = press) =
-        Variation.balance(
-            ProgramDay(1, 1, 1, null, items.toList()), goals, muscles::get, { Prilepin.Split.PUSH },
-            { muscle, taken -> pick?.takeIf { it.muscle == muscle && it.id !in taken } }, { null }
-        ).items
+    private fun balance(
+        vararg items: ProgramItem, goals: Set<Long> = emptySet(), pick: Exercise? = press,
+        split: Prilepin.Split = Prilepin.Split.PUSH
+    ) = Variation.balance(
+        ProgramDay(1, 1, 1, null, items.toList()), goals, muscles::get, { split },
+        { muscle, taken -> pick?.takeIf { it.muscle == muscle && it.id !in taken } }, { null }
+    ).items
+
+    private fun List<ProgramItem>.ids() = map { it.exerciseId }
+    private fun List<ProgramItem>.bonus() = filter { it.bonus }.map { it.exerciseId }
 
     @Test
-    fun `a missing muscle takes the place of the second variant`() {
-        // Pas d'épaules : la prise serrée (seconde variante du couché) cède sa place au militaire.
+    fun `a missing muscle takes the place of the second variant, the first becomes a bonus`() {
+        // Pas d'épaules : la prise serrée (seconde variante du couché) cède sa place au militaire,
+        // et le couché avec pause, dont les pectoraux sont déjà travaillés, passe en bonus à la fin.
         val items = balance(bench, paused, closeGrip, pushdown)
-        assertEquals(listOf(1L, 36L, 3L, 24L), items.map { it.exerciseId })
-        assertEquals(closeGrip.exerciseName, items[2].fillsFor)
-        assertEquals(Muscle.EPAULES, items[2].fillsMuscle)
-        assertEquals(3, items[2].sets)                                   // la prescription reste
+        assertEquals(listOf(1L, 3L, 24L, 36L), items.ids())
+        assertEquals(listOf(36L), items.bonus())
+        assertEquals(closeGrip.exerciseName, items[1].fillsFor)
+        assertEquals(Muscle.EPAULES, items[1].fillsMuscle)
+        assertEquals(3, items[1].sets)                                   // la prescription reste
     }
 
     @Test
-    fun `with every muscle covered, the second variant stays`() {
+    fun `with every muscle covered, both variants stay as bonuses`() {
         val items = balance(bench, paused, closeGrip, pushdown, raise)
-        assertEquals(listOf(1L, 36L, 37L, 24L, 26L), items.map { it.exerciseId })
+        assertEquals(listOf(1L, 24L, 26L, 36L, 37L), items.ids())
+        assertEquals(listOf(36L, 37L), items.bonus())
+        // Les bonus ne comptent ni dans les séries à faire ni dans la durée.
+        val day = ProgramDay(1, 1, 1, null, items)
+        assertEquals(5 + 3 + 3, day.setCount)
+        assertTrue(day.estimatedMinutes < ProgramDay(1, 1, 1, null, items.map { it.copy(bonus = false) }).estimatedMinutes)
     }
 
     @Test
     fun `without a second variant, the last duplicate gives way`() {
         // Barre au front et triceps poulie : deux fois les triceps, la seconde laisse la place aux épaules.
-        assertEquals(listOf(1L, 36L, 38L, 3L), balance(bench, paused, skull, pushdown).map { it.exerciseId })
+        assertEquals(listOf(1L, 38L, 3L, 36L), balance(bench, paused, skull, pushdown).ids())
         // Un objectif ne cède jamais sa place : c'est l'autre doublon des triceps qui part, pas le couché avec pause.
-        assertEquals(listOf(1L, 36L, 3L, 24L), balance(bench, paused, skull, pushdown, goals = setOf(24L)).map { it.exerciseId })
-        // Rien à proposer pour le muscle : le jour reste tel quel.
-        assertEquals(listOf(1L, 36L, 38L, 24L), balance(bench, paused, skull, pushdown, pick = null).map { it.exerciseId })
+        assertEquals(listOf(1L, 3L, 24L, 36L), balance(bench, paused, skull, pushdown, goals = setOf(24L)).ids())
+        // Rien à proposer pour le muscle : seul le bonus bouge.
+        assertEquals(listOf(1L, 38L, 24L, 36L), balance(bench, paused, skull, pushdown, pick = null).ids())
+    }
+
+    @Test
+    fun `a variant that alone works its muscle is not a bonus`() {
+        // Le jour legs : le roumain est le seul travail des ischios (le soulevé de terre compte pour le dos).
+        val deadlift = item(exerciseId = 13, sets = 5, reps = 2, percent = 85.0).copy(exerciseKey = Catalogue.DEADLIFT)
+        val squat = lift(14, Catalogue.SQUAT)
+        val rdl = lift(35, Catalogue.ROMANIAN_DEADLIFT)
+        val legExt = lift(17, Catalogue.LEG_EXTENSION)
+        val legs = mapOf(13L to Muscle.DOS, 14L to Muscle.QUADRICEPS, 35L to Muscle.ISCHIOS, 17L to Muscle.QUADRICEPS)
+        val items = Variation.balance(
+            ProgramDay(1, 1, 1, null, listOf(deadlift, squat, rdl, legExt)), emptySet(), legs::get,
+            { Prilepin.Split.LEGS }, { _, _ -> null }, { null }
+        ).items
+        assertEquals(listOf(13L, 14L, 35L, 17L), items.ids())
+        assertTrue(items.none { it.bonus })
     }
 }

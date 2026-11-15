@@ -118,7 +118,7 @@ fun HomeScreen(
                 },
                 // Où l'on en est dans le programme périodisé : « Cycle 3 · volume ».
                 cycleLabel = program?.takeIf { it.periodized }?.let { S.f("cycle", Repo.cycleIndex(it) + 1, phase!!.label) },
-                dayDone = day?.items?.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } ?: 0,
+                dayDone = day?.doneIn(sets) ?: 0,
                 daySets = day?.setCount ?: 0,
                 goalLabel = goalLabel(goals.count { it.reached }, goals.size),
                 checkinHint = Repo.checkin()?.takeIf { it.adjust }?.let {

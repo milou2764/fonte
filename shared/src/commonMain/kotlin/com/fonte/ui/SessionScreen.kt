@@ -262,7 +262,7 @@ fun SessionScreen(
     // Pause des podcasts à la fin de la récup, sauf une fois toutes les séries du jour faites.
     val pauseSetting = remember { Repo.profile().pauseMedia }
     val allDone = day != null && day.setCount > 0 &&
-        day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } >= day.setCount
+        day.doneIn(sets) >= day.setCount
     val pauseMedia = pauseSetting && !allDone
     // L'écran reste allumé pendant la séance, le temps de la finir.
     val keepOn = remember { Repo.profile().keepScreenOn }
@@ -364,7 +364,7 @@ fun SessionScreen(
                 item(key = "taper") { TaperBanner(taper, onBeat = onBeatRecord, inComeback = comeback != null) }
             }
             val dayComplete = day != null && day.setCount > 0 &&
-                day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) } >= day.setCount
+                day.doneIn(sets) >= day.setCount
             if (overload.isNotEmpty() && dayComplete) {
                 item(key = "overload") { OverloadCard(overload, lightened = phase.takeIf { it in LIGHTENED }, onPrinciple = { onPrinciple("surcharge") }) }
             }
@@ -594,7 +594,7 @@ private class Resting(
 /** Le jour de programme en tête de séance : titre, cycle, durée, avancement. */
 @Composable
 private fun DayHeader(programName: String, day: ProgramDay, sets: List<SetEntry>, cycleLabel: String?) {
-    val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
+    val done = day.doneIn(sets)
     val complete = day.setCount > 0 && done >= day.setCount
     Column(Modifier.padding(top = 4.dp, bottom = 2.dp)) {
         Text(
@@ -706,7 +706,12 @@ private fun PrescriptionCard(
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onPrinciple(tagPrinciple) }
                     .padding(horizontal = 4.dp, vertical = 2.dp)
-                if (item.rotatedFrom != null && item.phase == Phase.FORCE) Text(
+                if (item.bonus) Text(
+                    S.t("bonus"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                ) else if (item.rotatedFrom != null && item.phase == Phase.FORCE) Text(
                     S.t("variante"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.tertiary,
@@ -731,6 +736,11 @@ private fun PrescriptionCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            if (item.bonus) Text(
+                S.t("bonus_aide"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             // Superset : on enchaîne avec l'autre ligne, la récup vient après le tour.
             if (item.superset != null && supersetWith != null) {
                 Text(

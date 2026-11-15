@@ -38,7 +38,8 @@ object SessionReasons {
         hasWarmup: Boolean,
         nameOf: (Long) -> String
     ): List<SessionReason> = buildList {
-        val items = day.items
+        // Les bonus, faits seulement s'il reste du temps, ne comptent pas dans ce que la séance apporte.
+        val items = day.required
         if (items.isEmpty()) return@buildList
         val goalItems = items.filter { it.exerciseId in goalIds && !it.isRemedy }
 

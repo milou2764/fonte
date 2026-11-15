@@ -114,6 +114,10 @@ object Variation {
      * compléments du même muscle). Quand tout est couvert, la seconde variante reste :
      * le temps de la séance la prévoyait.
      *
+     * Enfin, une variante d'un grand mouvement du jour dont le muscle est déjà travaillé
+     * par une autre ligne (le couché avec pause après le couché) devient un bonus : en
+     * fin de séance, à faire s'il reste du temps.
+     *
      * Ne cèdent jamais leur place : les lignes en %, les remèdes, les objectifs. [splitOf]
      * donne la famille d'une ligne : le jour prend celle de ses lignes en %, et n'est pas
      * touché s'il en mêle plusieurs.
@@ -159,7 +163,18 @@ object Variation {
                 fillsMuscle = muscle
             )
         }
-        return day.copy(items = items)
+
+        val dayLifts = items.filter { it.loadKind == LoadKind.POURCENT }.mapNotNull { it.exerciseKey }.toSet()
+        val variants = items.indices.filter { i ->
+            yields(items[i], goalIds) && liftOf(items[i].exerciseKey) in dayLifts && muscleOf(items[i].exerciseId) != null
+        }.toSet()
+        val bonus = variants.filter { v ->
+            items.indices.any { it !in variants && muscleOf(items[it].exerciseId) == muscleOf(items[v].exerciseId) }
+        }.toSet()
+        if (bonus.isEmpty()) return day.copy(items = items)
+        val main = items.filterIndexed { i, _ -> i !in bonus }
+        val extra = items.filterIndexed { i, _ -> i in bonus }.map { it.copy(bonus = true) }
+        return day.copy(items = main + extra)
     }
 
     /** Une ligne qui peut laisser sa place : un complément à charge libre, ni remède, ni objectif. */

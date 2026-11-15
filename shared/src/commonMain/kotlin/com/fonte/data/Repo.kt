@@ -1858,7 +1858,7 @@ object Repo {
         val cycle = cycleIndex(program)
         val day = plannedDay(program, sessionId?.let { sessionProgramDayId(it) })
             ?: return TodaySummary(program.name, "", S.t("widget_pas_commencee"))
-        val done = day.items.sumOf { minOf(it.doneIn(sets), it.effectiveSets) }
+        val done = day.doneIn(sets)
         val detail = listOfNotNull(
             program.takeIf { it.periodized }?.let { S.f("cycle", cycle + 1, phase.label) },
             day.durationLabel
