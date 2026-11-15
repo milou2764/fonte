@@ -16,6 +16,9 @@ data class NextSet(
 ) {
     val total: Int get() = item.effectiveSets
 
+    /** La dernière série prévue de l'exercice : la fin de récup l'annonce par un autre signal. */
+    val isLast: Boolean get() = index >= total
+
     /** Une série au max ou sans charge connue se saisit dans l'app : il y a un nombre à choisir. */
     val loggable: Boolean get() = weight != null && !atMax
 

@@ -122,16 +122,17 @@ actual object RestTimer {
      * Idempotent, une seconde fin ne re-sonne pas.
      */
     actual fun finish(label: String, pauseMedia: Boolean) {
-        // La pause du podcast, suivie du signal dans les écouteurs s'il jouait.
-        if (pauseMedia) MediaPause.hold(chime = true)
+        // La pause du podcast, suivie du signal dans les écouteurs s'il jouait : trois
+        // bips au lieu de deux quand la série qui vient est la dernière de l'exercice.
+        val next = nextSet()
+        if (pauseMedia) MediaPause.hold(Chime.announcing(next))
         context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, label, pauseMedia))
         if (!canNotify()) return
         ensureChannels(context)
 
-        val next = nextSet()
         val notification = NotificationCompat.Builder(context, CHANNEL_DONE)
             .setSmallIcon(com.fonte.shared.R.drawable.ic_dumbbell)
-            .setContentTitle(S.t("recup_terminee"))
+            .setContentTitle(if (next?.isLast == true) S.t("recup_terminee_derniere") else S.t("recup_terminee"))
             .setContentText(
                 next?.let { S.f("a_toi_serie", it.label) }
                     ?: if (label.isBlank()) S.t("a_toi_de_jouer") else S.f("a_toi_serie", label)

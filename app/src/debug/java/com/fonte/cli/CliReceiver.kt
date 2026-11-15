@@ -32,6 +32,7 @@ class CliReceiver : BroadcastReceiver() {
                 command == "audio" -> audio(context)
                 command == "notifications" -> notifications(context)
                 command == "fin-recup" -> finishRest()
+                command == "son-test" -> testSound(arg?.toIntOrNull() ?: 30)
                 command == "serie" -> logSet()
                 command == "recup" -> restIn(arg?.toIntOrNull())
                 command == "annuler-serie" -> undoSet()
@@ -77,6 +78,18 @@ class CliReceiver : BroadcastReceiver() {
         RestTimer.finish(last?.exerciseName ?: "", Repo.profile().pauseMedia)
         return "Fin de récup déclenchée" + (last?.let { " (après ${it.exerciseName})" } ?: "") +
             ". Vérifie avec : fonte audio, fonte notifications.\n"
+    }
+
+    /**
+     * Un son discret sur le canal média pendant [seconds] secondes, à la place d'un
+     * podcast : de quoi tester la pause et le signal de fin de récup sans lecteur.
+     */
+    private fun testSound(seconds: Int): String {
+        val duration = seconds.coerceIn(1, 300) * 1000
+        val tone = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 15)
+        tone.startTone(android.media.ToneGenerator.TONE_DTMF_1, duration)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ tone.release() }, duration + 500L)
+        return "Son de test pendant ${duration / 1000} s (comme un podcast). Puis : fonte fin-recup\n"
     }
 
     /** « Série faite » de la notification : la série prévue, enregistrée telle quelle. */

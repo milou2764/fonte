@@ -108,6 +108,19 @@ class SessionFlowTest {
     }
 
     @Test
+    fun `the last set of an exercise has its own signal`() {
+        val bench = item(exerciseId = 1, sets = 3, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(id = 10)
+        val day = ProgramDay(1, 1, 1, null, listOf(bench))
+        val second = SessionFlow.next(day, listOf(set(1, 1, 3, 85.0))) { it.resolvedWeight }
+        val last = SessionFlow.next(day, listOf(set(1, 1, 3, 85.0), set(2, 1, 3, 85.0))) { it.resolvedWeight }
+        assertEquals(com.fonte.platform.Chime.SERIE, com.fonte.platform.Chime.announcing(second))
+        assertEquals(com.fonte.platform.Chime.DERNIERE, com.fonte.platform.Chime.announcing(last))
+        assertEquals(3, com.fonte.platform.Chime.DERNIERE.beeps)
+        // Rien de prévu (séance libre, tout fait) : le signal ordinaire.
+        assertEquals(com.fonte.platform.Chime.SERIE, com.fonte.platform.Chime.announcing(null))
+    }
+
+    @Test
     fun `a max set or an unknown load is not logged from the notification`() {
         val bench = item(exerciseId = 1, sets = 2, reps = 3, percent = 85.0, strength = strength(1, 100.0)).copy(id = 10, amrap = true)
         val day = ProgramDay(1, 1, 1, null, listOf(bench))

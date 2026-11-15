@@ -26,7 +26,9 @@ actual object MediaPause {
 
     /** Le temps que le lecteur coupe le son avant le signal, pour qu'on l'entende net. */
     private const val CHIME_DELAY_MS = 350L
-    private const val CHIME_MS = 400
+    /** Un bip, et l'écart d'un bip au suivant. */
+    private const val BEEP_MS = 150
+    private const val BEEP_GAP_MS = 260L
     private const val CHIME_VOLUME = 80
     private const val TAG = "FonteSon"
 
@@ -46,7 +48,7 @@ actual object MediaPause {
      */
     fun somethingPlaying(): Boolean = audio.isMusicActive
 
-    actual fun hold(chime: Boolean) {
+    actual fun hold(chime: Chime?) {
         handler.post {
             if (request != null) return@post
             // Un podcast jouait-il ? Seulement alors le signal a du sens : sans lui, la
@@ -69,19 +71,24 @@ actual object MediaPause {
             if (audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                 request = focus
                 handler.postDelayed(autoRelease, AUTO_RELEASE_MS)
-                if (chime && playing) handler.postDelayed(::playChime, CHIME_DELAY_MS)
+                if (chime != null && playing) handler.postDelayed({ playChime(chime) }, CHIME_DELAY_MS)
             }
-            Log.i(TAG, "pause du son : signal demandé=$chime, son en cours=$playing, main prise=${request != null}")
+            Log.i(TAG, "pause du son : signal demandé=${chime ?: "aucun"}, son en cours=$playing, main prise=${request != null}")
         }
     }
 
-    /** Deux bips courts sur le son média ; rien de grave s'il ne peut pas sonner. */
-    private fun playChime() {
+    /**
+     * Les bips du signal sur le son média, à intervalle régulier : deux pour la série
+     * suivante, trois pour la dernière de l'exercice. Rien de grave s'il ne peut pas sonner.
+     */
+    private fun playChime(chime: Chime) {
         val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, CHIME_VOLUME) }
             .onFailure { Log.w(TAG, "signal impossible", it) }.getOrNull() ?: return
-        val started = tone.startTone(ToneGenerator.TONE_PROP_BEEP2, CHIME_MS)
-        Log.i(TAG, "signal de fin de récup joué=$started")
-        handler.postDelayed({ tone.release() }, CHIME_MS + 300L)
+        repeat(chime.beeps) { i ->
+            handler.postDelayed({ tone.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_MS) }, i * BEEP_GAP_MS)
+        }
+        Log.i(TAG, "signal de fin de récup : ${chime.beeps} bips ($chime)")
+        handler.postDelayed({ tone.release() }, chime.beeps * BEEP_GAP_MS + 300L)
     }
 
     actual fun release() {

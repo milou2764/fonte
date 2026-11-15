@@ -75,13 +75,24 @@ expect object CreatineReminder {
  * comme un appel entrant : le lecteur de podcasts se met en pause. [release] la
  * rend, et il reprend là où il s'était arrêté.
  *
- * [hold] avec chime : si un podcast jouait, un court signal suit la pause, dans
+ * [hold] avec un [Chime] : si un podcast jouait, un court signal suit la pause, dans
  * les écouteurs et au volume du podcast. Sans lui, impossible de savoir si le
  * silence vient de Fonte ou d'un blanc dans l'émission.
  */
 expect object MediaPause {
-    fun hold(chime: Boolean = false)
+    fun hold(chime: Chime? = null)
     fun release()
+}
+
+/** Le signal de fin de récup : deux bips pour la série suivante, trois pour la dernière de l'exercice. */
+enum class Chime(val beeps: Int) {
+    SERIE(2),
+    DERNIERE(3);
+
+    companion object {
+        /** Le signal qui annonce [next] : la dernière série de l'exercice a le sien. */
+        fun announcing(next: com.fonte.data.NextSet?): Chime = if (next?.isLast == true) DERNIERE else SERIE
+    }
 }
 
 /**

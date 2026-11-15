@@ -1641,5 +1641,6 @@ object En {
         "pour_muscle_a_la_place_de" to "For the {0}, instead of {1}",
         "bonus" to "bonus",
         "bonus_aide" to "If you are done with everything and have time left: not counted in the session's progress.",
+        "recup_terminee_derniere" to "Rest over · last set",
     )
 }

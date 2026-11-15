@@ -23,6 +23,7 @@ Rapports (lecture seule) :
 
 Actions :
   fin-recup             déclenche la fin de récup : pause du podcast, signal, sonnerie
+  son-test [secondes]   un son discret sur le canal média, à la place d'un podcast (30 s)
   serie                 (--ecrire) enregistre la série suivante prévue, comme « Série faite »
   recup <secondes>      (--ecrire) la récup en cours finira dans N secondes
   annuler-serie         (--ecrire) retire la dernière série du jour
@@ -40,7 +41,7 @@ RECEIVER = "com.fonte/com.fonte.cli.CliReceiver"
 PHONE = "09081FDD40014E"
 EMULATOR = "emulator-5556"
 REPORTS = {"resume", "seance", "historique", "forces", "programme", "corps", "audio", "notifications"}
-ACTIONS = {"fin-recup", "serie", "recup", "annuler-serie"}
+ACTIONS = {"fin-recup", "son-test", "serie", "recup", "annuler-serie"}
 WRITES = {"serie", "recup", "annuler-serie"}
 DONE = "fonte-cli-ok"
 
