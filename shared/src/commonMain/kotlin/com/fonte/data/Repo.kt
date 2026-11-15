@@ -1640,6 +1640,29 @@ object Repo {
         return day
     }
 
+    /**
+     * « Pourquoi cette séance ? » pour [day], le jour tel que [plannedDay] le compose :
+     * les principes qu'il met en œuvre, chiffres du jour à l'appui. [hasWarmup] : un
+     * échauffement est proposé avant.
+     */
+    fun sessionReasons(program: Program, day: ProgramDay, hasWarmup: Boolean): List<SessionReason> {
+        val today = localToday()
+        val taper = taperAttempt()
+        return SessionReasons.build(
+            day = day, program = program, cycle = cycleIndex(program), phase = phaseFor(program),
+            taper = taper, taperDaysLeft = taper?.let { Taper.daysLeft(today, it.day) },
+            comeback = comeback(),
+            skippedDeload = skippedDeload(program),
+            rested = restedPick(program)?.takeIf { it.day.id == day.id },
+            weekSets = hardSetsByMuscle(today.minusDays(7).toString(), today.minusDays(1).toString())
+                .associate { it.muscle to it.sets },
+            muscleOf = exerciseMuscles()::get,
+            goalIds = goals().filter { !it.reached }.map { it.exerciseId }.toSet(),
+            hasWarmup = hasWarmup,
+            nameOf = ::exerciseName
+        )
+    }
+
     // ------------------------------------------------ exercices remplacés du jour
 
     /** Les remplacements d'un jour : ligne du programme → exercice choisi à sa place. */

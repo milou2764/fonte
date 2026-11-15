@@ -132,19 +132,7 @@ fun SessionScreen(
     // « Pourquoi cette séance ? » : les principes que le jour met en œuvre, chiffres à l'appui.
     val reasons = remember(day) {
         if (day == null || program == null) emptyList()
-        else SessionReasons.build(
-            day = day, program = program, cycle = cycle, phase = phase,
-            taper = taper, taperDaysLeft = taper?.let { Taper.daysLeft(today(), it.day) },
-            comeback = comeback,
-            skippedDeload = Repo.skippedDeload(program),
-            rested = rested?.takeIf { it.day.id == day.id },
-            weekSets = Repo.hardSetsByMuscle(today().minusDays(7).toString(), today().minusDays(1).toString())
-                .associate { it.muscle to it.sets },
-            muscleOf = Repo.exerciseMuscles()::get,
-            goalIds = Repo.goals().filter { !it.reached }.map { it.exerciseId }.toSet(),
-            hasWarmup = warmup.isNotEmpty(),
-            nameOf = Repo::exerciseName
-        )
+        else Repo.sessionReasons(program, day, hasWarmup = warmup.isNotEmpty())
     }
     // Replié à l'ouverture : les exercices du jour restent visibles ; un appui le déplie.
     var warmupExpanded by remember(sessionId) { mutableStateOf(false) }

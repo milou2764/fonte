@@ -142,6 +142,20 @@ class RepoDbTest {
     }
 
     @Test
+    fun `the command line reports read the same day as the screen`() {
+        val p = program()
+        val s = Repo.openSessionFor(today.toString())
+        Repo.setSessionProgramDay(s, p.days.first().id)
+        Repo.addSet(s, squat(), 4, 100.0, 180)
+        val seance = CliReport.run("seance")
+        assertTrue("Squat" in seance && "fait 1/5" in seance && "jour en cours" in seance, seance)
+        assertTrue("Squat : 100×4" in CliReport.run("historique", "7"))
+        assertTrue("Commande inconnue" in CliReport.run("rien"))
+        // Les autres rapports tiennent sur une base presque vide.
+        listOf("resume", "forces", "programme", "corps").forEach { assertTrue(CliReport.run(it).isNotBlank(), it) }
+    }
+
+    @Test
     fun `a set done from the notification follows the plan and attaches the session`() {
         val id = Repo.createProgram("Fixe")
         val first = Repo.program(id)!!.days.first()

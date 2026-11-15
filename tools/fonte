@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""fonte : lire Fonte sur le téléphone depuis le terminal, sans captures d'écran.
+
+Les rapports sont calculés par l'app elle-même (build debug), avec le même code que
+les écrans : séance du jour composée (phase, variantes, remplacements, supersets),
+références de force, objectifs. Rien n'est écrit dans la base.
+
+Usage :
+  fonte [-s SÉRIE | --emu] <commande> [argument]
+
+Commandes :
+  resume                l'état général (défaut)
+  seance                la séance du jour, ligne par ligne, et pourquoi
+  historique [jours]    les séances des N derniers jours (21 par défaut)
+  forces                références de force et objectifs
+  programme             le programme actif en texte
+  corps                 pesées, nutrition de la semaine, créatine
+  sql "<requête>"       une requête SELECT sur une copie de la base
+  sauvegarde [dossier]  copie la base (~ par défaut) et la vérifie
+
+Appareil : $FONTE_SERIAL, sinon le téléphone 09081FDD40014E ; --emu vise emulator-5556.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+from datetime import datetime
+
+PACKAGE = "com.fonte"
+RECEIVER = "com.fonte/com.fonte.cli.CliReceiver"
+PHONE = "09081FDD40014E"
+EMULATOR = "emulator-5556"
+REPORTS = {"resume", "seance", "historique", "forces", "programme", "corps"}
+DONE = "fonte-cli-ok"
+
+
+def fail(message):
+    print(f"fonte : {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def adb(serial, *args, binary=False):
+    result = subprocess.run(["adb", "-s", serial, *args], capture_output=True)
+    if result.returncode != 0:
+        fail(result.stderr.decode(errors="replace").strip() or f"adb {' '.join(args)} a échoué")
+    return result.stdout if binary else result.stdout.decode(errors="replace")
+
+
+def check_device(serial):
+    devices = subprocess.run(["adb", "devices"], capture_output=True, text=True).stdout
+    if not any(line.split("\t")[0] == serial and line.endswith("device") for line in devices.splitlines()):
+        fail(f"{serial} n'est pas branché (adb devices)")
+
+
+def report(serial, command, arg):
+    extras = ["--es", "cmd", command]
+    if arg:
+        extras += ["--es", "arg", arg]
+    # 0x20 : inclure une app arrêtée, sinon Android ne la réveille pas pour un broadcast.
+    out = adb(serial, "shell", "am", "broadcast", "-n", RECEIVER, "-f", "0x20", *extras)
+    if DONE not in out:
+        fail("l'app installée ne répond pas : installe la dernière build debug (./gradlew :app:assembleDebug)")
+    sys.stdout.write(adb(serial, "exec-out", "run-as", PACKAGE, "cat", "files/cli.txt"))
+
+
+def pull_database(serial, path):
+    data = adb(serial, "exec-out", "run-as", PACKAGE, "cat", "databases/fonte.db", binary=True)
+    if not data.startswith(b"SQLite format 3"):
+        fail("la base lue n'est pas une base SQLite")
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+def sqlite(path, query, header=True):
+    args = ["sqlite3", "-readonly"] + (["-header", "-column"] if header else []) + [path, query]
+    result = subprocess.run(args, capture_output=True, text=True)
+    if result.returncode != 0:
+        fail(result.stderr.strip())
+    return result.stdout
+
+
+def sql(serial, query):
+    if not query.lstrip().lower().startswith(("select", "with", "pragma")):
+        fail("seules les requêtes de lecture sont acceptées (SELECT, WITH, PRAGMA)")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "fonte.db")
+        pull_database(serial, path)
+        sys.stdout.write(sqlite(path, query))
+
+
+def backup(serial, folder):
+    folder = os.path.expanduser(folder or "~")
+    path = os.path.join(folder, f"fonte-phone-backup-{datetime.now():%Y%m%d-%H%M%S}.db")
+    pull_database(serial, path)
+    version = sqlite(path, "pragma user_version;", header=False).strip()
+    sets = sqlite(path, "select count(*) from set_entry;", header=False).strip()
+    integrity = sqlite(path, "pragma integrity_check;", header=False).strip()
+    if integrity != "ok":
+        fail(f"sauvegarde {path} corrompue : {integrity}")
+    print(f"{path} · base v{version} · {sets} séries · intégrité ok")
+
+
+def main(argv):
+    serial = os.environ.get("FONTE_SERIAL", PHONE)
+    while argv and argv[0].startswith("-"):
+        option = argv.pop(0)
+        if option in ("-h", "--help"):
+            print(__doc__.strip())
+            return
+        if option == "--emu":
+            serial = EMULATOR
+        elif option == "-s" and argv:
+            serial = argv.pop(0)
+        else:
+            fail(f"option inconnue : {option}")
+    command = argv[0] if argv else "resume"
+    arg = argv[1] if len(argv) > 1 else None
+    if command not in REPORTS | {"sql", "sauvegarde"}:
+        fail(f"commande inconnue : {command} (fonte --help)")
+    check_device(serial)
+    if command == "sql":
+        if not arg:
+            fail('sql attend une requête : fonte sql "select …"')
+        sql(serial, arg)
+    elif command == "sauvegarde":
+        backup(serial, arg)
+    else:
+        report(serial, command, arg)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
