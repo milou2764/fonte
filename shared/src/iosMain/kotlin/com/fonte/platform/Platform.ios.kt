@@ -125,7 +125,7 @@ actual object RestTimer {
     actual fun finish(label: String, pauseMedia: Boolean) {
         // L'alerte programmée sonne déjà à l'heure ; au premier plan, on coupe le son
         // des autres apps. En arrière-plan, iOS ne laisse pas l'app le faire.
-        if (pauseMedia) MediaPause.hold()
+        if (pauseMedia) MediaPause.hold(chime = true)
         cancel()
     }
 }
@@ -138,7 +138,8 @@ actual object RestTimer {
 actual object MediaPause {
     private var holding = false
 
-    actual fun hold() {
+    // Le signal n'est pas fait sur iOS (mis de côté) : l'alerte programmée sonne déjà.
+    actual fun hold(chime: Boolean) {
         if (holding) return
         val session = AVAudioSession.sharedInstance()
         session.setCategory(AVAudioSessionCategoryPlayback, error = null)

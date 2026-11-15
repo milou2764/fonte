@@ -3,20 +3,29 @@
 
 Les rapports sont calculés par l'app elle-même (build debug), avec le même code que
 les écrans : séance du jour composée (phase, variantes, remplacements, supersets),
-références de force, objectifs. Rien n'est écrit dans la base.
+références de force, objectifs. Les actions remplacent les appuis sur l'écran pour
+tester l'app ; celles qui touchent aux séries exigent --ecrire.
 
 Usage :
-  fonte [-s SÉRIE | --emu] <commande> [argument]
+  fonte [-s SÉRIE | --emu] [--ecrire] <commande> [argument]
 
-Commandes :
+Rapports (lecture seule) :
   resume                l'état général (défaut)
   seance                la séance du jour, ligne par ligne, et pourquoi
   historique [jours]    les séances des N derniers jours (21 par défaut)
   forces                références de force et objectifs
   programme             le programme actif en texte
   corps                 pesées, nutrition de la semaine, créatine
+  audio                 un son joue-t-il, Fonte tient-il le son
+  notifications         les notifications Fonte affichées
   sql "<requête>"       une requête SELECT sur une copie de la base
   sauvegarde [dossier]  copie la base (~ par défaut) et la vérifie
+
+Actions :
+  fin-recup             déclenche la fin de récup : pause du podcast, signal, sonnerie
+  serie                 (--ecrire) enregistre la série suivante prévue, comme « Série faite »
+  recup <secondes>      (--ecrire) la récup en cours finira dans N secondes
+  annuler-serie         (--ecrire) retire la dernière série du jour
 
 Appareil : $FONTE_SERIAL, sinon le téléphone 09081FDD40014E ; --emu vise emulator-5556.
 """
@@ -30,7 +39,9 @@ PACKAGE = "com.fonte"
 RECEIVER = "com.fonte/com.fonte.cli.CliReceiver"
 PHONE = "09081FDD40014E"
 EMULATOR = "emulator-5556"
-REPORTS = {"resume", "seance", "historique", "forces", "programme", "corps"}
+REPORTS = {"resume", "seance", "historique", "forces", "programme", "corps", "audio", "notifications"}
+ACTIONS = {"fin-recup", "serie", "recup", "annuler-serie"}
+WRITES = {"serie", "recup", "annuler-serie"}
 DONE = "fonte-cli-ok"
 
 
@@ -52,10 +63,12 @@ def check_device(serial):
         fail(f"{serial} n'est pas branché (adb devices)")
 
 
-def report(serial, command, arg):
+def report(serial, command, arg, write=False):
     extras = ["--es", "cmd", command]
     if arg:
         extras += ["--es", "arg", arg]
+    if write:
+        extras += ["--ez", "write", "true"]
     # 0x20 : inclure une app arrêtée, sinon Android ne la réveille pas pour un broadcast.
     out = adb(serial, "shell", "am", "broadcast", "-n", RECEIVER, "-f", "0x20", *extras)
     if DONE not in out:
@@ -102,6 +115,7 @@ def backup(serial, folder):
 
 def main(argv):
     serial = os.environ.get("FONTE_SERIAL", PHONE)
+    write = False
     while argv and argv[0].startswith("-"):
         option = argv.pop(0)
         if option in ("-h", "--help"):
@@ -109,13 +123,15 @@ def main(argv):
             return
         if option == "--emu":
             serial = EMULATOR
+        elif option == "--ecrire":
+            write = True
         elif option == "-s" and argv:
             serial = argv.pop(0)
         else:
             fail(f"option inconnue : {option}")
     command = argv[0] if argv else "resume"
     arg = argv[1] if len(argv) > 1 else None
-    if command not in REPORTS | {"sql", "sauvegarde"}:
+    if command not in REPORTS | ACTIONS | {"sql", "sauvegarde"}:
         fail(f"commande inconnue : {command} (fonte --help)")
     check_device(serial)
     if command == "sql":
@@ -125,7 +141,9 @@ def main(argv):
     elif command == "sauvegarde":
         backup(serial, arg)
     else:
-        report(serial, command, arg)
+        if command in WRITES and not write:
+            fail(f"« {command} » modifie les séries : ajoute --ecrire")
+        report(serial, command, arg, write)
 
 
 if __name__ == "__main__":

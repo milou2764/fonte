@@ -38,6 +38,12 @@ actual object RestTimer {
     private const val CHANNEL_RUNNING = "rest_running"
     private const val CHANNEL_DONE = "rest_done"
     private const val NOTIFICATION_ID = 1
+    /**
+     * La fin de récup a son propre identifiant : posée à la place du compte à rebours
+     * (même identifiant, « alerter une fois »), Android la prenait pour une mise à jour
+     * et ne sonnait ni ne vibrait.
+     */
+    private const val DONE_ID = 4
     private const val REQUEST_ALARM = 1
     private const val REQUEST_SKIP = 2
     private const val REQUEST_OPEN = 3
@@ -89,6 +95,7 @@ actual object RestTimer {
     actual fun schedule(endAt: Long, label: String, pauseMedia: Boolean) {
         MediaPause.release()
         ensureChannels(context)
+        NotificationManagerCompat.from(context).cancel(DONE_ID)
         postRunning(context, endAt, label, pauseMedia)
 
         val alarms = context.getSystemService(AlarmManager::class.java)
@@ -107,6 +114,7 @@ actual object RestTimer {
     actual fun cancel() {
         context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, "", false))
         NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        NotificationManagerCompat.from(context).cancel(DONE_ID)
     }
 
     /**
@@ -114,7 +122,8 @@ actual object RestTimer {
      * Idempotent, une seconde fin ne re-sonne pas.
      */
     actual fun finish(label: String, pauseMedia: Boolean) {
-        if (pauseMedia) MediaPause.hold()
+        // La pause du podcast, suivie du signal dans les écouteurs s'il jouait.
+        if (pauseMedia) MediaPause.hold(chime = true)
         context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, label, pauseMedia))
         if (!canNotify()) return
         ensureChannels(context)
@@ -136,7 +145,9 @@ actual object RestTimer {
             .setContentIntent(openApp(context))
             .apply { if (next?.loggable == true) addAction(0, S.t("serie_faite"), logIntent(context)) }
             .build()
-        post(context, notification)
+        // Le compte à rebours s'efface : la fin de récup prend sa place, et sonne.
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        post(context, notification, DONE_ID)
     }
 
     /**
@@ -144,11 +155,12 @@ actual object RestTimer {
      * récup qui suit repart (le passage à l'autre ligne dans un superset). Une série
      * qui demande un choix (au max, charge inconnue) n'a pas ce bouton.
      */
-    fun logFromNotification() {
-        val logged = Repo.logNextSet() ?: return
+    fun logFromNotification(): Repo.LoggedSet? {
+        val logged = Repo.logNextSet() ?: return null
         val pause = Repo.profile().pauseMedia && logged.next != null
         if (logged.restSeconds > 0) schedule(nowMillis() + logged.restSeconds * 1000L, logged.done.item.exerciseName, pause)
         else cancel()
+        return logged
     }
 
     /** La série qui vient ; jamais d'erreur ici, la notification passe avant. */
@@ -183,13 +195,13 @@ actual object RestTimer {
     }
 
     /** Publie la notification si la permission est là ; sinon, silence plutôt qu'un crash. */
-    private fun post(context: Context, notification: android.app.Notification) {
+    private fun post(context: Context, notification: android.app.Notification, id: Int = NOTIFICATION_ID) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) return
         try {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+            NotificationManagerCompat.from(context).notify(id, notification)
         } catch (e: SecurityException) {
             // La permission a pu être retirée entre le contrôle et l'appel.
         }

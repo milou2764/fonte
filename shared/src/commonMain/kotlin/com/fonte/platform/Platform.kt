@@ -48,11 +48,6 @@ expect object RestTimer {
 }
 
 /**
- * Pause des autres apps audio pendant une série. [hold] prend la main sur le son,
- * comme un appel entrant : le lecteur de podcasts se met en pause. [release] la
- * rend, et il reprend là où il s'était arrêté.
- */
-/**
  * Le rappel de séance : [apply] (re)pose le rappel des jours [days] (1 = lundi … 7 =
  * dimanche) à l'heure [hour] ; sans jour, il n'y a plus de rappel.
  */
@@ -75,8 +70,17 @@ expect object CreatineReminder {
     fun refresh()
 }
 
+/**
+ * Pause des autres apps audio pendant une série. [hold] prend la main sur le son,
+ * comme un appel entrant : le lecteur de podcasts se met en pause. [release] la
+ * rend, et il reprend là où il s'était arrêté.
+ *
+ * [hold] avec chime : si un podcast jouait, un court signal suit la pause, dans
+ * les écouteurs et au volume du podcast. Sans lui, impossible de savoir si le
+ * silence vient de Fonte ou d'un blanc dans l'émission.
+ */
 expect object MediaPause {
-    fun hold()
+    fun hold(chime: Boolean = false)
     fun release()
 }
 

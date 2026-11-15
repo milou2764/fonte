@@ -4,8 +4,10 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 
 /**
  * Pause des podcasts et de la musique pendant une série, par le focus audio
@@ -15,9 +17,18 @@ import android.os.Looper
  *
  * Par sécurité, la main est rendue au bout de [AUTO_RELEASE_MS] même sans nouvelle
  * série : une séance oubliée ne doit pas bloquer le podcast.
+ *
+ * Le signal de fin de récup passe par le son « média » : il sort là où sort le
+ * podcast (écouteurs Bluetooth compris), à son volume, juste après la pause.
  */
 actual object MediaPause {
     private const val AUTO_RELEASE_MS = 5 * 60 * 1000L
+
+    /** Le temps que le lecteur coupe le son avant le signal, pour qu'on l'entende net. */
+    private const val CHIME_DELAY_MS = 350L
+    private const val CHIME_MS = 400
+    private const val CHIME_VOLUME = 80
+    private const val TAG = "FonteSon"
 
     private val context: Context get() = AppContext.context
     private val audio: AudioManager get() = context.getSystemService(AudioManager::class.java)
@@ -26,9 +37,21 @@ actual object MediaPause {
 
     private var request: AudioFocusRequest? = null
 
-    actual fun hold() {
+    /** Vrai tant que Fonte tient le son (le podcast est en pause). */
+    val holding: Boolean get() = request != null
+
+    /**
+     * Un son « média » joue-t-il en ce moment ? La liste des lecteurs ne dit pas
+     * lesquels jouent (elle garde aussi ceux à l'arrêt) : seul isMusicActive le sait.
+     */
+    fun somethingPlaying(): Boolean = audio.isMusicActive
+
+    actual fun hold(chime: Boolean) {
         handler.post {
             if (request != null) return@post
+            // Un podcast jouait-il ? Seulement alors le signal a du sens : sans lui, la
+            // notification de fin de récup suffit.
+            val playing = somethingPlaying()
             val attributes = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -46,8 +69,19 @@ actual object MediaPause {
             if (audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                 request = focus
                 handler.postDelayed(autoRelease, AUTO_RELEASE_MS)
+                if (chime && playing) handler.postDelayed(::playChime, CHIME_DELAY_MS)
             }
+            Log.i(TAG, "pause du son : signal demandé=$chime, son en cours=$playing, main prise=${request != null}")
         }
+    }
+
+    /** Deux bips courts sur le son média ; rien de grave s'il ne peut pas sonner. */
+    private fun playChime() {
+        val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, CHIME_VOLUME) }
+            .onFailure { Log.w(TAG, "signal impossible", it) }.getOrNull() ?: return
+        val started = tone.startTone(ToneGenerator.TONE_PROP_BEEP2, CHIME_MS)
+        Log.i(TAG, "signal de fin de récup joué=$started")
+        handler.postDelayed({ tone.release() }, CHIME_MS + 300L)
     }
 
     actual fun release() {
