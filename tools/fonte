@@ -19,7 +19,8 @@ Rapports (lecture seule) :
   audio                 un son joue-t-il, Fonte tient-il le son
   notifications         les notifications Fonte affichées
   sql "<requête>"       une requête SELECT sur une copie de la base
-  sauvegarde [dossier]  copie la base (~ par défaut) et la vérifie
+  sauvegarde [dossier]  copie la base et la vérifie ; dossier par défaut :
+                        $FONTE_SAUVEGARDES, sinon ~/Library/Application Support/Fonte/sauvegardes
 
 Actions :
   fin-recup             déclenche la fin de récup : pause du podcast, signal, sonnerie
@@ -44,6 +45,8 @@ REPORTS = {"resume", "seance", "historique", "forces", "programme", "corps", "au
 ACTIONS = {"fin-recup", "son-test", "serie", "recup", "annuler-serie"}
 WRITES = {"serie", "recup", "annuler-serie"}
 DONE = "fonte-cli-ok"
+# Les sauvegardes vont dans leur dossier, jamais en vrac dans le dossier personnel.
+BACKUPS = os.environ.get("FONTE_SAUVEGARDES", "~/Library/Application Support/Fonte/sauvegardes")
 
 
 def fail(message):
@@ -103,7 +106,8 @@ def sql(serial, query):
 
 
 def backup(serial, folder):
-    folder = os.path.expanduser(folder or "~")
+    folder = os.path.expanduser(folder or BACKUPS)
+    os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, f"fonte-phone-backup-{datetime.now():%Y%m%d-%H%M%S}.db")
     pull_database(serial, path)
     version = sqlite(path, "pragma user_version;", header=False).strip()
