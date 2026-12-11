@@ -24,7 +24,7 @@ name: APK
 
 on:
   push:
-    branches: [principes, apk-signature]  # apk-signature : temporaire, le temps de tester ce correctif
+    branches: [principes]
   workflow_dispatch:
 
 permissions:
