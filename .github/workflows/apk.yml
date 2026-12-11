@@ -9,6 +9,16 @@
 # elle vient du secret DEBUG_KEYSTORE, à créer une fois depuis l'ordinateur :
 #   base64 -i ~/.android/debug.keystore | gh secret set DEBUG_KEYSTORE
 # Sans ce secret, l'APK est compilé (la build est vérifiée) mais pas publié.
+#
+# AGP 9 ne lit pas ~/.android/debug.keystore sur le runner : il y fabriquait sa propre
+# clé, et l'APK publié était refusé par le téléphone (INSTALL_FAILED_UPDATE_INCOMPATIBLE).
+# La clé est donc passée explicitement à Gradle, et un APK qui ne porte pas l'empreinte
+# de l'app du téléphone (PHONE_CERT) n'est jamais publié.
+
+env:
+  # SHA-256 du certificat de l'app installée sur le Pixel 5 (Android Debug, 24/01/2023).
+  # Pour la relire : apksigner verify --print-certs sur l'APK tiré du téléphone.
+  PHONE_CERT: 88D736931D5A4A66DA9BCAF9F5FEDA3D51A78342FD8B4DC2A2D803D79B5FE233
 
 name: APK
 
@@ -53,14 +63,44 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          mkdir -p ~/.android
-          printf '%s' "$DEBUG_KEYSTORE" | base64 --decode --ignore-garbage > ~/.android/debug.keystore
+          keystore="$RUNNER_TEMP/debug.keystore"
+          printf '%s' "$DEBUG_KEYSTORE" | base64 --decode --ignore-garbage > "$keystore"
           # Empreinte à comparer avec celle de l'ordinateur : keytool -list -v -keystore ~/.android/debug.keystore -storepass android
-          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E 'SHA256:'
+          cle=$(keytool -list -v -keystore "$keystore" -storepass android -alias androiddebugkey \
+            | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':[:space:]')
+          echo "::notice::Clé du secret DEBUG_KEYSTORE : SHA-256 ${cle:-illisible}"
+          if [ "$cle" != "$PHONE_CERT" ]; then
+            echo "::error::La clé du secret DEBUG_KEYSTORE (${cle:-illisible}) n'est pas celle de l'app du téléphone ($PHONE_CERT) : Android refuserait la mise à jour."
+            exit 1
+          fi
+          echo "keystore=$keystore" >> "$GITHUB_OUTPUT"
           echo "present=true" >> "$GITHUB_OUTPUT"
 
       - name: Compiler l'APK
-        run: ./gradlew :app:assembleDebug
+        env:
+          KEYSTORE: ${{ steps.key.outputs.keystore }}
+        run: |
+          signature=()
+          if [ -n "$KEYSTORE" ]; then
+            signature=(
+              -Pandroid.injected.signing.store.file="$KEYSTORE"
+              -Pandroid.injected.signing.store.password=android
+              -Pandroid.injected.signing.key.alias=androiddebugkey
+              -Pandroid.injected.signing.key.password=android
+            )
+          fi
+          ./gradlew :app:assembleDebug "${signature[@]}"
+
+      - name: Vérifier la signature
+        if: steps.key.outputs.present == 'true'
+        run: |
+          signe=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'a-f' 'A-F')
+          echo "::notice::APK signé par : SHA-256 ${signe:-illisible}"
+          if [ "$signe" != "$PHONE_CERT" ]; then
+            echo "::error::L'APK est signé par ${signe:-une clé illisible}, pas par la clé de l'app du téléphone ($PHONE_CERT) : il n'est pas publié."
+            exit 1
+          fi
 
       - name: Publier la Release
         if: steps.key.outputs.present == 'true'
