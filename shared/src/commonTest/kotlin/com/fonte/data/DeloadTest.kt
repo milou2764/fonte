@@ -26,8 +26,28 @@ class DeloadTest {
     fun `a full fortnight keeps it`() {
         val busy = days("2026-10-12", "2026-10-13", "2026-10-15", "2026-10-17", "2026-10-19", "2026-10-21", "2026-10-22", "2026-10-24")
         assertNull(Deload.skipped(busy, LocalDate.parse("2026-10-25"), 4))
-        // Pile la moitié (4 sur 8) : la décharge garde son utilité.
-        assertNull(Deload.skipped(busy.take(4), LocalDate.parse("2026-10-25"), 4))
+        // Une séance manquée (7 sur 8) : la décharge garde son utilité.
+        assertNull(Deload.skipped(busy.drop(1), LocalDate.parse("2026-10-25"), 4))
+    }
+
+    @Test
+    fun `two or three sessions a week on a four-day program skip it`() {
+        val anchor = LocalDate.parse("2026-10-25")
+        // 3 + 3 séances : deux de moins que les 8 prévues.
+        val three = days("2026-10-12", "2026-10-14", "2026-10-16", "2026-10-19", "2026-10-21", "2026-10-23")
+        assertEquals(SkippedDeload(sessions = 6, expected = 8), Deload.skipped(three, anchor, 4))
+        // 2 + 2 séances : la moitié, qui suffisait à garder la décharge.
+        val two = days("2026-10-13", "2026-10-16", "2026-10-20", "2026-10-23")
+        assertEquals(SkippedDeload(sessions = 4, expected = 8), Deload.skipped(two, anchor, 4))
+    }
+
+    @Test
+    fun `a three-day program done in full keeps it`() {
+        val anchor = LocalDate.parse("2026-10-25")
+        val full = days("2026-10-12", "2026-10-14", "2026-10-16", "2026-10-19", "2026-10-21", "2026-10-23")
+        assertNull(Deload.skipped(full, anchor, 3))
+        assertNull(Deload.skipped(full.drop(1), anchor, 3))
+        assertEquals(SkippedDeload(sessions = 4, expected = 6), Deload.skipped(full.drop(2), anchor, 3))
     }
 
     @Test
