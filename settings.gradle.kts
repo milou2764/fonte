@@ -15,4 +15,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Fonte"
+include(":shared")
 include(":app")

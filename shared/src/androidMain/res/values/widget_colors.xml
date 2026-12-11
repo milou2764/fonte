@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Couleurs du widget, thème clair (le thème sombre est dans values-night). -->
+<resources>
+    <color name="widget_bg">#FFEFEAE4</color>
+    <color name="widget_text">#FF1F1B17</color>
+    <color name="widget_muted">#FF5F5953</color>
+    <color name="widget_accent">#FFB8471B</color>
+</resources>

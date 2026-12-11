@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 et plus : ce que la sauvegarde automatique envoie sur le Google Drive de
+  l'usager, et ce qui passe lors d'un transfert d'un téléphone à l'autre. Seule la
+  base de Fonte compte : séances, programmes, objectifs, repas, pesées, profil.
+  Le reste (bases techniques d'Android, caches) se reconstruit tout seul.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="fonte.db" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="fonte.db" />
+    </device-transfer>
+</data-extraction-rules>

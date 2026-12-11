@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 et moins : la même règle que data_extraction_rules.xml, dans l'ancien
+  format. Seule la base de Fonte est sauvegardée.
+-->
+<full-backup-content>
+    <include domain="database" path="fonte.db" />
+</full-backup-content>
