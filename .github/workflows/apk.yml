@@ -17,14 +17,14 @@
 
 env:
   # SHA-256 du certificat de l'app installée sur le Pixel 5 (Android Debug, 24/01/2023).
-  # Pour la relire : apksigner verify --print-certs sur l'APK tiré du téléphone.
+  # Pour la relire : tools/apk_cert.py sur l'APK tiré du téléphone (adb shell pm path com.fonte).
   PHONE_CERT: 88D736931D5A4A66DA9BCAF9F5FEDA3D51A78342FD8B4DC2A2D803D79B5FE233
 
 name: APK
 
 on:
   push:
-    branches: [principes]
+    branches: [principes, apk-signature]  # apk-signature : temporaire, le temps de tester ce correctif
   workflow_dispatch:
 
 permissions:
@@ -94,11 +94,10 @@ jobs:
       - name: Vérifier la signature
         if: steps.key.outputs.present == 'true'
         run: |
-          signe=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr 'a-f' 'A-F')
-          echo "::notice::APK signé par : SHA-256 ${signe:-illisible}"
+          signe=$(python3 tools/apk_cert.py app/build/outputs/apk/debug/app-debug.apk 2>&1) || true
+          echo "::notice::APK signé par : SHA-256 $signe"
           if [ "$signe" != "$PHONE_CERT" ]; then
-            echo "::error::L'APK est signé par ${signe:-une clé illisible}, pas par la clé de l'app du téléphone ($PHONE_CERT) : il n'est pas publié."
+            echo "::error::L'APK est signé par $signe, pas par la clé de l'app du téléphone ($PHONE_CERT) : il n'est pas publié."
             exit 1
           fi
 
