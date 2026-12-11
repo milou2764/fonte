@@ -89,7 +89,14 @@ jobs:
               -Pandroid.injected.signing.key.password=android
             )
           fi
-          ./gradlew :app:assembleDebug "${signature[@]}"
+          set -o pipefail
+          if ! ./gradlew :app:assembleDebug "${signature[@]}" 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+            # Le journal ne se lit qu'une fois connecté : l'erreur va aussi dans une annotation.
+            erreur=$(sed -n '/What went wrong/,/^\* Try/p' "$RUNNER_TEMP/gradle.log" | head -25)
+            [ -n "$erreur" ] || erreur=$(tail -15 "$RUNNER_TEMP/gradle.log")
+            echo "::error::Gradle a échoué :%0A$(printf '%s' "$erreur" | tr -d '\r' | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          fi
 
       - name: Vérifier la signature
         if: steps.key.outputs.present == 'true'
